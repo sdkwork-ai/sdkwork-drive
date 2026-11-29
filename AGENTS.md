@@ -69,6 +69,7 @@ Language-specific specs are on-demand and load only for the language being chang
 - API/SDK: `API_SPEC.md`, `SDK_SPEC.md`, `SDK_WORKSPACE_GENERATION_SPEC.md`, `WEB_FRAMEWORK_SPEC.md`, `TEST_SPEC.md`.
 - Security/auth: `IAM_SPEC.md`, `IAM_LOGIN_INTEGRATION_SPEC.md`, `SECURITY_SPEC.md`, `PRIVACY_SPEC.md`.
 - Rust: `RUST_CODE_SPEC.md`; TypeScript/Node: `TYPESCRIPT_CODE_SPEC.md`; frontend: `FRONTEND_CODE_SPEC.md` and the selected UI architecture spec.
+- Asset catalog or asset library work: `ASSET_SPEC.md` section 11. `sdkwork-assets` owns `/app/v3/api/assets*` and the unified asset taxonomy; this repository owns the bytes, spaces, nodes, upload sessions, ACLs, and download grants behind them. The Drive standalone gateway embeds a copy of the catalog route surface: it must not diverge on the fields it already serves, must never declare `/app/v3/api/assets` in Drive's OpenAPI, must never grow asset-library semantics of its own, and must be extended in the same change when a Drive-hosted surface starts consuming `assetType`, `profile`, or `slots`. Verify with `node ../sdkwork-specs/tools/check-asset-standard.mjs --workspace ..`.
 
 ## Int64 Wire Contract (API_SPEC §13.6)
 
