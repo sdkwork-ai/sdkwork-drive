@@ -11,13 +11,12 @@ import {
   Music,
   RefreshCw,
   Search,
-  SlidersHorizontal,
   Video,
   X,
 } from 'lucide-react';
 import type { DriveBackendSdkClient } from 'sdkwork-drive-pc-admin-core';
 import { isDriveRequestCancellationError, type SessionSnapshot } from 'sdkwork-drive-pc-core';
-import { EmptyState, LoadingState, PaginationBar } from '../components/OperationsAdminPrimitives';
+import { CompactFilterPanel, EmptyState, LoadingState, PaginationBar } from '../components/OperationsAdminPrimitives';
 import { createDriveOperationsAdminService } from '../services/driveOperationsAdminService';
 import type { DriveFileAdminView } from '../types/driveOperationsAdminTypes';
 import {
@@ -27,6 +26,7 @@ import {
   GHOST_BUTTON_CLASS,
   INPUT_CLASS,
   PRIMARY_BUTTON_CLASS,
+  SECONDARY_BUTTON_CLASS,
   SELECT_CLASS,
   TABLE_CLASS,
   TABLE_HEAD_CLASS,
@@ -297,112 +297,121 @@ export function FilesAdminPage({ backendSdkClient, getSession, initialSpaceId }:
           </div>
         ) : null}
 
-        <section className={`${CARD_CLASS} overflow-hidden`} aria-labelledby="files-filters-title">
-          <div className={`${CARD_HEADER_CLASS} flex items-center gap-2`}>
-            <SlidersHorizontal aria-hidden="true" className="text-blue-600 dark:text-blue-400" size={16} />
-            <h2 id="files-filters-title" className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">
-              {t('filtersTitle')}
-            </h2>
-            <span className="flex-1" />
-            {/* The reload action belongs to the query it re-runs, not to a page
-                strip that reserved a whole row for one button. */}
-            <button type="button" className={GHOST_BUTTON_CLASS} disabled={loading} onClick={refresh}>
-              <RefreshCw aria-hidden="true" className={loading ? 'animate-spin' : undefined} size={15} />
-              {t('refresh')}
-            </button>
-          </div>
-          <form className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3" onSubmit={applyFilters}>
-            <label className="flex flex-col gap-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">
-              {t('filterKeyword')}
-              <div className="relative">
-                <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" size={15} />
-                <input
-                  className={`${INPUT_CLASS} pl-9`}
-                  onChange={(event) => setDraft((current) => ({ ...current, keyword: event.target.value }))}
-                  placeholder={t('filterKeywordPlaceholder')}
-                  value={draft.keyword}
-                />
+        <form onSubmit={applyFilters}>
+          <CompactFilterPanel
+            actions={(
+              <>
+                <button type="submit" className={PRIMARY_BUTTON_CLASS}>
+                  <Search aria-hidden="true" size={15} />
+                  {t('applyFilters')}
+                </button>
+                <button type="button" className={SECONDARY_BUTTON_CLASS} onClick={resetFilters}>
+                  {t('resetFilters')}
+                </button>
+                <button
+                  aria-label={t('refresh')}
+                  className={SECONDARY_BUTTON_CLASS}
+                  disabled={loading}
+                  title={t('refresh')}
+                  type="button"
+                  onClick={refresh}
+                >
+                  <RefreshCw aria-hidden="true" className={loading ? 'animate-spin' : undefined} size={15} />
+                </button>
+              </>
+            )}
+            advanced={(
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">
+                  {t('filterSpaceId')}
+                  <input
+                    className={`${INPUT_CLASS} font-mono`}
+                    onChange={(event) => setDraft((current) => ({ ...current, spaceId: event.target.value }))}
+                    placeholder={t('filterSpaceIdPlaceholder')}
+                    value={draft.spaceId}
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">
+                  {t('filterNodeType')}
+                  <select
+                    className={SELECT_CLASS}
+                    onChange={(event) => setDraft((current) => ({ ...current, nodeType: event.target.value }))}
+                    value={draft.nodeType}
+                  >
+                    <option value="">{t('allNodeTypes')}</option>
+                    {NODE_TYPES.map((value) => (
+                      <option key={value} value={value}>{t(`nodeType.${value}`)}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">
+                  {t('filterLifecycleStatus')}
+                  <select
+                    className={SELECT_CLASS}
+                    onChange={(event) => setDraft((current) => ({ ...current, lifecycleStatus: event.target.value }))}
+                    value={draft.lifecycleStatus}
+                  >
+                    {LIFECYCLE_STATUSES.map((value) => (
+                      <option key={value} value={value}>{t(`fileStatus.${value}`)}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">
+                  {t('filterContentTypeGroup')}
+                  <select
+                    className={SELECT_CLASS}
+                    onChange={(event) => setDraft((current) => ({ ...current, contentTypeGroup: event.target.value }))}
+                    value={draft.contentTypeGroup}
+                  >
+                    <option value="">{t('allContentTypes')}</option>
+                    {CONTENT_TYPE_GROUPS.map((value) => (
+                      <option key={value} value={value}>{t(`contentTypeGroup.${value}`)}</option>
+                    ))}
+                  </select>
+                </label>
               </div>
-            </label>
-            <label className="flex flex-col gap-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">
-              {t('filterSpaceId')}
+            )}
+            advancedCount={
+              Number(Boolean(draft.spaceId.trim()))
+              + Number(Boolean(draft.nodeType))
+              + Number(Boolean(draft.contentTypeGroup))
+              + Number(draft.lifecycleStatus !== DEFAULT_FILTERS.lifecycleStatus)
+            }
+            advancedLabel={t('moreFilters')}
+            ariaLabel={t('filtersTitle')}
+            collapsedLabel={t('fewerFilters')}
+          >
+            <div className="relative w-full sm:w-72">
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" size={15} />
               <input
-                className={`${INPUT_CLASS} font-mono`}
-                onChange={(event) => setDraft((current) => ({ ...current, spaceId: event.target.value }))}
-                placeholder={t('filterSpaceIdPlaceholder')}
-                value={draft.spaceId}
+                aria-label={t('filterKeyword')}
+                className={`${INPUT_CLASS} pl-9`}
+                onChange={(event) => setDraft((current) => ({ ...current, keyword: event.target.value }))}
+                placeholder={t('filterKeywordPlaceholder')}
+                value={draft.keyword}
               />
-            </label>
-            <label className="flex flex-col gap-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">
-              {t('filterSpaceType')}
-              <select
-                className={SELECT_CLASS}
-                onChange={(event) => setDraft((current) => ({ ...current, spaceType: event.target.value }))}
-                value={draft.spaceType}
-              >
-                <option value="">{t('allSpaceTypes')}</option>
-                {SPACE_TYPES.map((value) => (
-                  <option key={value} value={value}>{t(`spaceType.${value}`)}</option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">
-              {t('filterNodeType')}
-              <select
-                className={SELECT_CLASS}
-                onChange={(event) => setDraft((current) => ({ ...current, nodeType: event.target.value }))}
-                value={draft.nodeType}
-              >
-                <option value="">{t('allNodeTypes')}</option>
-                {NODE_TYPES.map((value) => (
-                  <option key={value} value={value}>{t(`nodeType.${value}`)}</option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">
-              {t('filterLifecycleStatus')}
-              <select
-                className={SELECT_CLASS}
-                onChange={(event) => setDraft((current) => ({ ...current, lifecycleStatus: event.target.value }))}
-                value={draft.lifecycleStatus}
-              >
-                {LIFECYCLE_STATUSES.map((value) => (
-                  <option key={value} value={value}>{t(`fileStatus.${value}`)}</option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">
-              {t('filterContentTypeGroup')}
-              <select
-                className={SELECT_CLASS}
-                onChange={(event) => setDraft((current) => ({ ...current, contentTypeGroup: event.target.value }))}
-                value={draft.contentTypeGroup}
-              >
-                <option value="">{t('allContentTypes')}</option>
-                {CONTENT_TYPE_GROUPS.map((value) => (
-                  <option key={value} value={value}>{t(`contentTypeGroup.${value}`)}</option>
-                ))}
-              </select>
-            </label>
-            <div className="flex items-end gap-2 sm:col-span-2 xl:col-span-3">
-              <button type="submit" className={PRIMARY_BUTTON_CLASS}>
-                <Search aria-hidden="true" size={15} />
-                {t('applyFilters')}
-              </button>
-              <button type="button" className={GHOST_BUTTON_CLASS} onClick={resetFilters}>
-                {t('resetFilters')}
-              </button>
             </div>
-          </form>
-        </section>
+            <select
+              aria-label={t('filterSpaceType')}
+              className={`${SELECT_CLASS} w-full sm:w-44`}
+              onChange={(event) => setDraft((current) => ({ ...current, spaceType: event.target.value }))}
+              value={draft.spaceType}
+            >
+              <option value="">{t('allSpaceTypes')}</option>
+              {SPACE_TYPES.map((value) => (
+                <option key={value} value={value}>{t(`spaceType.${value}`)}</option>
+              ))}
+            </select>
+          </CompactFilterPanel>
+        </form>
 
         <section className={`${CARD_CLASS} overflow-hidden`} aria-labelledby="files-list-title">
           <div className={`${CARD_HEADER_CLASS} flex flex-wrap items-center justify-between gap-3`}>
-            <div>
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
               <h2 id="files-list-title" className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">
                 {t('filesListTitle')}
               </h2>
-              <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">
                 {t('countOf', { filtered: files.length, total })}
               </p>
             </div>
@@ -420,7 +429,7 @@ export function FilesAdminPage({ backendSdkClient, getSession, initialSpaceId }:
                   <th className="w-[14%] px-5 py-3 text-left">{t('colOwner')}</th>
                   <th className="w-[11%] px-5 py-3 text-left">{t('colStatus')}</th>
                   <th className="w-[15%] px-5 py-3 text-left">{t('colUpdated')}</th>
-                  <th className="w-[6%] px-5 py-3 text-right">{t('colActions')}</th>
+                  <th className="w-[8rem] whitespace-nowrap px-5 py-3 text-right">{t('colActions')}</th>
                 </tr>
               </thead>
               <tbody>

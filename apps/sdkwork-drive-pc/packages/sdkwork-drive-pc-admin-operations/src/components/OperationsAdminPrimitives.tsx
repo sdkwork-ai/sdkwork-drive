@@ -1,14 +1,16 @@
-import React, { type ComponentType, type ReactNode } from 'react';
+import React, { useId, useState, type ComponentType, type ReactNode } from 'react';
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
   CircleCheck,
   Inbox,
   LoaderCircle,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { ICON_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from '../utils/uiPrimitives';
+import { CARD_CLASS, ICON_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from '../utils/uiPrimitives';
 
 type IconComponent = ComponentType<{
   'aria-hidden'?: boolean | 'true' | 'false';
@@ -38,6 +40,82 @@ export function OperationsPageHeader({
       {meta ? <div className="flex items-center gap-2">{meta}</div> : <span />}
       {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
+  );
+}
+
+interface CompactFilterPanelProps {
+  /** Primary controls kept in the single visible filter row. */
+  children: ReactNode;
+  /** Secondary controls revealed by the toggle; omit to hide the toggle. */
+  advanced?: ReactNode;
+  /** Number of active secondary filters shown on the toggle. */
+  advancedCount?: number;
+  advancedLabel?: string;
+  ariaLabel: string;
+  collapsedLabel?: string;
+  actions?: ReactNode;
+}
+
+/**
+ * One-row filter toolbar with progressive disclosure.
+ *
+ * The embedded operations pages used a titled filter card stacked above a
+ * multi-row field grid, which pushed the table below the fold. Primary
+ * controls and the apply/reset actions now share one line; the secondary
+ * conditions live behind a "more filters" toggle and stay mounted so their
+ * values survive collapsing.
+ */
+export function CompactFilterPanel({
+  actions,
+  advanced,
+  advancedCount = 0,
+  advancedLabel = 'More filters',
+  ariaLabel,
+  children,
+  collapsedLabel = 'Fewer filters',
+}: CompactFilterPanelProps) {
+  const [expanded, setExpanded] = useState(false);
+  const advancedId = useId();
+  return (
+    <section aria-label={ariaLabel} className={`${CARD_CLASS} p-2`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{children}</div>
+        <div className="flex shrink-0 items-center gap-2">
+          {actions}
+          {advanced ? (
+            <button
+              aria-controls={advancedId}
+              aria-expanded={expanded}
+              className={`${SECONDARY_BUTTON_CLASS} px-3`}
+              type="button"
+              onClick={() => setExpanded((current) => !current)}
+            >
+              <SlidersHorizontal aria-hidden="true" size={15} />
+              {expanded ? collapsedLabel : advancedLabel}
+              {advancedCount > 0 ? (
+                <span className="rounded-full bg-blue-50 px-1.5 text-xs font-semibold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
+                  {advancedCount}
+                </span>
+              ) : null}
+              <ChevronDown
+                aria-hidden="true"
+                className={`transition-transform ${expanded ? 'rotate-180' : ''}`}
+                size={15}
+              />
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {advanced ? (
+        <div
+          className="mt-2 border-t border-neutral-100 pt-3 dark:border-neutral-800"
+          hidden={!expanded}
+          id={advancedId}
+        >
+          {advanced}
+        </div>
+      ) : null}
+    </section>
   );
 }
 

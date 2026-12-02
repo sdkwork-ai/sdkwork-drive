@@ -58,6 +58,8 @@ export default {
   filterOwnerId: 'Owner subject ID',
   applyFilters: 'Apply filters',
   resetFilters: 'Reset',
+  moreFilters: 'More filters',
+  fewerFilters: 'Fewer filters',
   searchLabel: 'Search',
   auditEventsTitle: 'Audit events',
   auditEmpty: 'No audit events match the current filters.',

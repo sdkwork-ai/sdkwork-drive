@@ -58,6 +58,8 @@ export default {
   filterOwnerId: '归属主体 ID',
   applyFilters: '应用筛选',
   resetFilters: '重置',
+  moreFilters: '更多筛选',
+  fewerFilters: '收起筛选',
   searchLabel: '搜索',
   auditEventsTitle: '审计事件',
   auditEmpty: '当前筛选条件下没有审计事件。',

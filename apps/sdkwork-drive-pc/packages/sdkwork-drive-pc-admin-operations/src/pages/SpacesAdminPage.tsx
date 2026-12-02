@@ -6,13 +6,14 @@ import {
   FolderOpen,
   HardDrive,
   RefreshCw,
-  SlidersHorizontal,
+  Search,
   UserRound,
 } from 'lucide-react';
 import type { DriveBackendSdkClient } from 'sdkwork-drive-pc-admin-core';
 import { isDriveRequestCancellationError, type SessionSnapshot } from 'sdkwork-drive-pc-core';
 import { createDriveOperationsAdminService } from '../services/driveOperationsAdminService';
 import type { DriveSpaceAdminView } from '../types/driveOperationsAdminTypes';
+import { CompactFilterPanel } from '../components/OperationsAdminPrimitives';
 import {
   CARD_CLASS,
   CARD_HEADER_CLASS,
@@ -140,6 +141,17 @@ export function SpacesAdminPage({ backendSdkClient, getSession, onOpenFiles }: S
 
   const refresh = () => setRefreshKey((current) => current + 1);
 
+  const resetFilters = () => {
+    setOwnerSubjectType('');
+    setOwnerSubjectId('');
+    setAppliedOwnerSubjectType(undefined);
+    setAppliedOwnerSubjectId(undefined);
+    setPageCursors({ 1: undefined });
+    setNextPageToken(null);
+    setPage(1);
+    setRefreshKey((current) => current + 1);
+  };
+
   const handleFilterSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     applyFilters();
@@ -156,37 +168,58 @@ export function SpacesAdminPage({ backendSdkClient, getSession, onOpenFiles }: S
           </div>
         ) : null}
 
-        <section className={`${CARD_CLASS} overflow-hidden`} aria-labelledby="spaces-filters-title">
-          <div className={`${CARD_HEADER_CLASS} flex items-center gap-2`}>
-            <SlidersHorizontal aria-hidden="true" className="text-blue-600 dark:text-blue-400" size={16} />
-            <h2 id="spaces-filters-title" className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">{t('filtersTitle')}</h2>
-            <span className="flex-1" />
-            <button type="button" className={GHOST_BUTTON_CLASS} disabled={loading} onClick={refresh}>
-              <RefreshCw aria-hidden="true" className={loading ? 'animate-spin' : undefined} size={15} />
-              {t('refresh')}
-            </button>
-          </div>
-          <form className="flex flex-wrap items-end gap-4 p-5" onSubmit={handleFilterSubmit}>
-            <label className="flex min-w-[220px] flex-1 flex-col gap-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">
-              {t('filterOwnerType')}
-              <div className="relative">
-                <UserRound aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" size={15} />
-                <input className={`${INPUT_CLASS} w-full pl-9`} value={ownerSubjectType} onChange={(e) => setOwnerSubjectType(e.target.value)} />
-              </div>
-            </label>
-            <label className="flex min-w-[260px] flex-[1.35] flex-col gap-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">
-              {t('filterOwnerId')}
-              <input className={`${INPUT_CLASS} w-full font-mono`} value={ownerSubjectId} onChange={(e) => setOwnerSubjectId(e.target.value)} />
-            </label>
-            <button type="submit" className={PRIMARY_BUTTON_CLASS}>{t('applyFilters')}</button>
-          </form>
-        </section>
+        <form onSubmit={handleFilterSubmit}>
+          <CompactFilterPanel
+            actions={(
+              <>
+                <button type="submit" className={PRIMARY_BUTTON_CLASS}>
+                  <Search aria-hidden="true" size={15} />
+                  {t('applyFilters')}
+                </button>
+                <button type="button" className={SECONDARY_BUTTON_CLASS} onClick={resetFilters}>
+                  {t('resetFilters')}
+                </button>
+                <button
+                  aria-label={t('refresh')}
+                  className={SECONDARY_BUTTON_CLASS}
+                  disabled={loading}
+                  title={t('refresh')}
+                  type="button"
+                  onClick={refresh}
+                >
+                  <RefreshCw aria-hidden="true" className={loading ? 'animate-spin' : undefined} size={15} />
+                </button>
+              </>
+            )}
+            ariaLabel={t('filtersTitle')}
+          >
+            <div className="relative w-full sm:w-60">
+              <UserRound aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" size={15} />
+              <input
+                aria-label={t('filterOwnerType')}
+                className={`${INPUT_CLASS} pl-9`}
+                placeholder={t('filterOwnerType')}
+                value={ownerSubjectType}
+                onChange={(e) => setOwnerSubjectType(e.target.value)}
+              />
+            </div>
+            <div className="w-full sm:w-72">
+              <input
+                aria-label={t('filterOwnerId')}
+                className={`${INPUT_CLASS} font-mono`}
+                placeholder={t('filterOwnerId')}
+                value={ownerSubjectId}
+                onChange={(e) => setOwnerSubjectId(e.target.value)}
+              />
+            </div>
+          </CompactFilterPanel>
+        </form>
 
         <section className={`${CARD_CLASS} overflow-hidden`} aria-labelledby="spaces-list-title">
           <div className={`${CARD_HEADER_CLASS} flex flex-wrap items-center justify-between gap-3`}>
-            <div>
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
               <h2 id="spaces-list-title" className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">{t('spacesListTitle')}</h2>
-              <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">{t('countOf', { filtered: spaces.length, total })}</p>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">{t('countOf', { filtered: spaces.length, total })}</p>
             </div>
             <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
               {t('pageOf', { page, totalPages })}
