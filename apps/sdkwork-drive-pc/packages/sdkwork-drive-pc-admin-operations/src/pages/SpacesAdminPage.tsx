@@ -147,13 +147,7 @@ export function SpacesAdminPage({ backendSdkClient, getSession, onOpenFiles }: S
 
   return (
     <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
-      <div aria-label={t('spacesPageTitle')} className="flex shrink-0 justify-end px-4 pt-4 sm:px-6 sm:pt-6">
-        <button type="button" className={SECONDARY_BUTTON_CLASS} disabled={loading} onClick={refresh}>
-          <RefreshCw aria-hidden="true" className={loading ? 'animate-spin' : undefined} size={15} />
-          {t('refresh')}
-        </button>
-      </div>
-      <div className="flex-1 space-y-4 overflow-auto p-4 sm:p-6">
+      <div className="flex-1 space-y-4 overflow-auto p-4">
         {error ? (
           <div className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300" role="alert">
             <CircleAlert aria-hidden="true" className="mt-0.5 shrink-0" size={16} />
@@ -166,6 +160,11 @@ export function SpacesAdminPage({ backendSdkClient, getSession, onOpenFiles }: S
           <div className={`${CARD_HEADER_CLASS} flex items-center gap-2`}>
             <SlidersHorizontal aria-hidden="true" className="text-blue-600 dark:text-blue-400" size={16} />
             <h2 id="spaces-filters-title" className="text-sm font-semibold text-neutral-800 dark:text-neutral-100">{t('filtersTitle')}</h2>
+            <span className="flex-1" />
+            <button type="button" className={GHOST_BUTTON_CLASS} disabled={loading} onClick={refresh}>
+              <RefreshCw aria-hidden="true" className={loading ? 'animate-spin' : undefined} size={15} />
+              {t('refresh')}
+            </button>
           </div>
           <form className="flex flex-wrap items-end gap-4 p-5" onSubmit={handleFilterSubmit}>
             <label className="flex min-w-[220px] flex-1 flex-col gap-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400">

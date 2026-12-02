@@ -8,6 +8,7 @@ import {
   type DriveAdminStorageSdkClient,
 } from 'sdkwork-drive-pc-admin-core';
 import { StorageBindingsAdminPage } from '../src/pages/StorageBindingsAdminPage';
+import { SPACE_TYPES } from '../src/utils/spaceTypeConfig';
 
 afterEach(() => cleanup());
 
@@ -90,7 +91,10 @@ function createRequest(
   } = {},
 ) {
   const tenantBinding = options.tenantBinding === undefined ? TENANT_BINDING : options.tenantBinding;
-  const logicalBuckets = options.logicalBuckets ?? [LOGICAL_BUCKET];
+  // A copy, and mutated in place by the update branch below: the page re-reads
+  // the whole logical plane after a save, so a fake that answers with the
+  // pre-save row would report every saved value as still unsaved.
+  const logicalBuckets = [...(options.logicalBuckets ?? [LOGICAL_BUCKET])];
   const businessBindings = options.businessBindings ?? [];
   return vi.fn(async ({ operationId, query, pathParams, body }: any) => {
     if (operationId === 'storageProviders.list') {
@@ -124,7 +128,16 @@ function createRequest(
       return undefined;
     }
     if (operationId === 'storageLogicalBuckets.update') {
-      return { item: logicalBuckets[0] };
+      const index = logicalBuckets.findIndex(
+        (bucket) => (bucket as { id: string }).id === pathParams.logicalBucketId,
+      );
+      const updated = index >= 0
+        ? { ...(logicalBuckets[index] as Record<string, unknown>), ...(body as Record<string, unknown>) }
+        : logicalBuckets[0];
+      if (index >= 0) {
+        logicalBuckets[index] = updated;
+      }
+      return { item: updated };
     }
     if (operationId === 'storageProviderBindings.list') {
       return {
@@ -521,3 +534,102 @@ describe('StorageBindingsAdminPage file browsing', () => {
       ).toBe(true),
     );
   });
+
+/**
+ * Editing a logical bucket used to be one primary button per row, and every
+ * background re-read rebuilt the drafts from the server — so an unsaved edit
+ * either vanished or produced a write with no dirty state to show for it.
+ */
+describe('StorageBindingsAdminPage logical bucket editing', () => {
+  const prefixInput = (card: HTMLElement) =>
+    within(card).getByLabelText(/bindingsObjectPrefixLabel/) as HTMLInputElement;
+
+  it('keeps an unsaved logical bucket edit across a page refresh', async () => {
+    const request = createRequest([]);
+    render(
+      <StorageBindingsAdminPage
+        adminStorageSdkClient={createFakeClient(request)}
+        getSession={getSession}
+      />,
+    );
+
+    const card = await screen.findByTestId('logical-storage-buckets');
+    // A clean card offers no save action at all: the row-level primary buttons
+    // that used to sit here were the page's heaviest visual weight.
+    expect(within(card).queryByRole('button', { name: 'save' })).toBeNull();
+
+    fireEvent.change(prefixInput(card), { target: { value: 'logical/business-edited' } });
+    expect(screen.getByTestId('logical-storage-buckets-dirty')).toBeTruthy();
+
+    const listCallsBefore = request.mock.calls.filter(
+      (call) => call[0].operationId === 'storageLogicalBuckets.list',
+    ).length;
+    fireEvent.click(screen.getByRole('button', { name: 'refresh' }));
+
+    await waitFor(() =>
+      expect(
+        request.mock.calls.filter((call) => call[0].operationId === 'storageLogicalBuckets.list').length,
+      ).toBeGreaterThan(listCallsBefore),
+    );
+
+    // The re-read replaced the baseline, not the operator's edit.
+    const refreshedCard = screen.getByTestId('logical-storage-buckets');
+    await waitFor(() => expect(prefixInput(refreshedCard).value).toBe('logical/business-edited'));
+    expect(screen.getByTestId('logical-storage-buckets-dirty')).toBeTruthy();
+    // Nothing was written just by refreshing.
+    expect(
+      request.mock.calls.some((call) => call[0].operationId === 'storageLogicalBuckets.update'),
+    ).toBe(false);
+  });
+
+  it('commits every edited logical bucket once and clears the dirty bar', async () => {
+    const request = createRequest([]);
+    render(
+      <StorageBindingsAdminPage
+        adminStorageSdkClient={createFakeClient(request)}
+        getSession={getSession}
+      />,
+    );
+
+    const card = await screen.findByTestId('logical-storage-buckets');
+    fireEvent.change(prefixInput(card), { target: { value: 'logical/business-edited' } });
+
+    const dirtyBar = screen.getByTestId('logical-storage-buckets-dirty');
+    fireEvent.click(within(dirtyBar).getByRole('button', { name: 'save' }));
+
+    await waitFor(() =>
+      expect(
+        request.mock.calls.some(
+          (call) =>
+            call[0].operationId === 'storageLogicalBuckets.update'
+            && call[0].pathParams?.logicalBucketId === LOGICAL_BUCKET.id
+            && call[0].body?.objectPrefix === 'logical/business-edited',
+        ),
+      ).toBe(true),
+    );
+
+    // Once the server confirms the value the bar has nothing left to report.
+    await waitFor(() => expect(screen.queryByTestId('logical-storage-buckets-dirty')).toBeNull());
+  });
+
+  it('labels each row filter with how many rows it selects', async () => {
+    const request = createRequest([]);
+    render(
+      <StorageBindingsAdminPage
+        adminStorageSdkClient={createFakeClient(request)}
+        getSession={getSession}
+      />,
+    );
+
+    // Every space type starts unbound, which is exactly the state that reads as
+    // "broken" unless the chip says how many rows it stands for.
+    const unbound = await screen.findByRole('button', { name: /bindingsFilterUnbound/ });
+    expect(within(unbound).getByText(String(SPACE_TYPES.length))).toBeTruthy();
+    const bound = screen.getByRole('button', { name: /bindingsFilterBound/ });
+    expect(within(bound).getByText('0')).toBeTruthy();
+    expect(bound.getAttribute('aria-pressed')).toBe('false');
+    expect(
+      screen.getByRole('button', { name: /bindingsFilterAll/ }).getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+});

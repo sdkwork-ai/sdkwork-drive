@@ -115,6 +115,40 @@ function defaultSpaceRootPrefix(tenantId: string, spaceId: string): string {
   return `sdkwork-drive/v1/tenants/${tenantId}/spaces/${spaceId}`;
 }
 
+/** A logical bucket's editable route: the provider configuration and object prefix behind it. */
+interface LogicalBucketDraft {
+  providerId: string;
+  objectPrefix: string;
+}
+
+/**
+ * Operator edits and their last server-confirmed values in ONE state.
+ *
+ * Keeping both halves together is what turns "unsaved" from a guess into a
+ * fact. A draft that differs from its baseline is an edit a background refresh
+ * must not overwrite; one that matches is not an edit at all. Two separate
+ * states would let a refresh read a stale baseline and either drop an edit or
+ * resurrect one that was already saved.
+ */
+interface LogicalBucketDraftState {
+  values: Record<string, LogicalBucketDraft>;
+  baseline: Record<string, LogicalBucketDraft>;
+}
+
+const EMPTY_LOGICAL_BUCKET_DRAFT_STATE: LogicalBucketDraftState = { values: {}, baseline: {} };
+
+function isLogicalBucketDraftDirty(
+  draft: LogicalBucketDraft | undefined,
+  baseline: LogicalBucketDraft | undefined,
+): boolean {
+  if (!draft) return false;
+  if (!baseline) return draft.providerId !== '' || draft.objectPrefix !== '';
+  return draft.providerId !== baseline.providerId || draft.objectPrefix !== baseline.objectPrefix;
+}
+
+/** The row filters above the space-type table. */
+type BindingFilter = 'all' | 'bound' | 'unbound' | 'system' | 'user';
+
 export function StorageBindingsAdminPage({
   adminStorageSdkClient,
   getSession,
@@ -154,6 +188,15 @@ export function StorageBindingsAdminPage({
   const [tenantBinding, setTenantBinding] = useState<StorageProviderBindingView | undefined>();
 
   const [loading, setLoading] = useState(true);
+  /**
+   * Content-preserving reload state.
+   *
+   * Post-mutation reads must not reuse `loading`: that flag gates every card on
+   * this page, so a save used to collapse the whole surface into a spinner and
+   * rebuild it. `refreshing` only lights the header progress while the current
+   * table stays readable.
+   */
+  const [refreshing, setRefreshing] = useState(false);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; messageKey: string; params?: Record<string, string> } | null>(null);
 
@@ -164,9 +207,9 @@ export function StorageBindingsAdminPage({
   // --- logical storage plane ------------------------------------------------
   const [logicalBuckets, setLogicalBuckets] = useState<StorageLogicalBucketView[]>([]);
   const [businessBindings, setBusinessBindings] = useState<BusinessStorageBindingView[]>([]);
-  const [logicalBucketDrafts, setLogicalBucketDrafts] = useState<
-    Record<string, { providerId: string; objectPrefix: string }>
-  >({});
+  const [logicalBucketDraftState, setLogicalBucketDraftState] = useState<LogicalBucketDraftState>(
+    EMPTY_LOGICAL_BUCKET_DRAFT_STATE,
+  );
 
   // --- space-type binding editor -------------------------------------------
   const [editingType, setEditingType] = useState<string | null>(null);
@@ -181,7 +224,7 @@ export function StorageBindingsAdminPage({
   const [useCustomSpacePrefix, setUseCustomSpacePrefix] = useState(false);
 
   const [clearTarget, setClearTarget] = useState<ClearTarget | null>(null);
-  const [bindingFilter, setBindingFilter] = useState<'all' | 'bound' | 'unbound' | 'system' | 'user'>('all');
+  const [bindingFilter, setBindingFilter] = useState<BindingFilter>('all');
   /**
    * Binding whose stored objects are being browsed. The row is held rather than
    * its provider id so the dialog keeps its title and root prefix even if the
@@ -202,9 +245,39 @@ export function StorageBindingsAdminPage({
     (binding) => binding.scopeType === 'tenant' && binding.lifecycleStatus === 'active',
   );
 
-  const load = (signal?: AbortSignal) => {
-    setLoading(true);
-    Promise.all([
+  /**
+   * Logical buckets whose draft differs from the server value.
+   *
+   * The card used to carry one primary "save" button per row, so the page's
+   * heaviest action sat on the least frequently edited surface. The dirty set
+   * is derived instead: no edit means no button at all.
+   */
+  const dirtyLogicalBucketIds = useMemo(
+    () => logicalBuckets
+      .filter((bucket) => isLogicalBucketDraftDirty(
+        logicalBucketDraftState.values[bucket.id],
+        logicalBucketDraftState.baseline[bucket.id],
+      ))
+      .map((bucket) => bucket.id),
+    [logicalBuckets, logicalBucketDraftState],
+  );
+
+  /**
+   * Read every plane this page renders.
+   *
+   * `mode: 'refresh'` is the post-mutation path: it keeps the rendered layout
+   * and only lights the header progress, because the mutation flow used to
+   * collapse the page into a spinner on every save.
+   */
+  const load = (options?: { signal?: AbortSignal; mode?: 'initial' | 'refresh' }) => {
+    const mode = options?.mode ?? 'initial';
+    const signal = options?.signal;
+    if (mode === 'refresh') {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
+    return Promise.all([
       // Option set, not a table page — see `useProviderOptions`.
       providerOptions.reload(signal),
       service.listBindingsPage({
@@ -230,26 +303,43 @@ export function StorageBindingsAdminPage({
         setTenantProviderId(tenantConfig?.providerId ?? '');
         setLogicalBuckets(logicalBucketPage);
         setBusinessBindings(businessBindingPage);
-        setLogicalBucketDrafts(
-          Object.fromEntries(
+        setLogicalBucketDraftState((current) => {
+          const baseline: Record<string, LogicalBucketDraft> = Object.fromEntries(
             logicalBucketPage.map((bucket) => [
               bucket.id,
               { providerId: bucket.providerId ?? '', objectPrefix: bucket.objectPrefix },
             ]),
-          ),
-        );
+          );
+          const values: Record<string, LogicalBucketDraft> = {};
+          for (const [id, serverDraft] of Object.entries(baseline)) {
+            // An operator's unsaved edit survives the refresh; every other row
+            // takes the server value, so a refresh can neither drop an edit nor
+            // resurrect one that was already saved or abandoned.
+            const edited = current.values[id];
+            values[id] = edited && isLogicalBucketDraftDirty(edited, current.baseline[id])
+              ? edited
+              : serverDraft;
+          }
+          return { values, baseline };
+        });
       })
       .catch((err) => {
         if (!isDriveRequestCancellationError(err)) {
           setNotice({ type: 'error', messageKey: 'bindingsNoticeLoadFailed' });
         }
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (mode === 'refresh') {
+          setRefreshing(false);
+        } else {
+          setLoading(false);
+        }
+      });
   };
 
   useEffect(() => {
     const c = new AbortController();
-    load(c.signal);
+    load({ signal: c.signal });
     return () => c.abort();
   }, [service]);
 
@@ -355,6 +445,31 @@ export function StorageBindingsAdminPage({
 
   const boundCount = spaceTypeBindingRows.filter((b) => b.configured).length;
 
+  /**
+   * Row counts per filter.
+   *
+   * Without them the chips are five unlabelled guesses: an operator cannot see
+   * that ten types are unbound without clicking through every chip, which is
+   * exactly the state that makes the page look broken when it is healthy.
+   */
+  const bindingFilterCounts = useMemo<Record<BindingFilter, number>>(() => {
+    const counts: Record<BindingFilter, number> = { all: 0, bound: 0, unbound: 0, system: 0, user: 0 };
+    for (const row of spaceTypeBindingRows) {
+      counts.all += 1;
+      if (row.configured) {
+        counts.bound += 1;
+      } else {
+        counts.unbound += 1;
+      }
+      if (getSpaceTypeMeta(row.spaceType).isSystem) {
+        counts.system += 1;
+      } else {
+        counts.user += 1;
+      }
+    }
+    return counts;
+  }, [spaceTypeBindingRows]);
+
   const filteredBindings = spaceTypeBindingRows.filter((binding) => {
     const stMeta = getSpaceTypeMeta(binding.spaceType);
     if (bindingFilter === 'bound') return binding.configured;
@@ -383,7 +498,7 @@ export function StorageBindingsAdminPage({
       await service.setDefaultBinding({ providerId: tenantProviderId });
       setNotice({ type: 'success', messageKey: 'bindingsTenantConfigSaved' });
       setEditingTenantConfig(false);
-      load();
+      await load({ mode: 'refresh' });
     } catch (err) {
       setNotice({
         type: 'error',
@@ -427,7 +542,7 @@ export function StorageBindingsAdminPage({
         params: { label: spaceTypeLabel(editingType) },
       });
       setEditingType(null);
-      load();
+      await load({ mode: 'refresh' });
     } catch (err) {
       setNotice({
         type: 'error',
@@ -439,19 +554,32 @@ export function StorageBindingsAdminPage({
     }
   };
 
-  const saveLogicalBucket = async (logicalBucketId: string) => {
-    const draft = logicalBucketDrafts[logicalBucketId];
-    if (!draft) return;
+  /**
+   * Persist every edited logical bucket in one action.
+   *
+   * Batching is what lets the card drop its per-row primary buttons: the
+   * operator edits freely, sees one "N unsaved" bar, and commits once.
+   */
+  const saveDirtyLogicalBuckets = async () => {
+    if (dirtyLogicalBucketIds.length === 0) return;
     setPending(true);
     setNotice(null);
     try {
-      await service.updateLogicalBucket(logicalBucketId, {
-        objectPrefix: draft.objectPrefix,
-        providerId: draft.providerId || undefined,
-      });
+      for (const logicalBucketId of dirtyLogicalBucketIds) {
+        const draft = logicalBucketDraftState.values[logicalBucketId];
+        if (!draft) continue;
+        await service.updateLogicalBucket(logicalBucketId, {
+          objectPrefix: draft.objectPrefix,
+          providerId: draft.providerId || undefined,
+        });
+      }
       setNotice({ type: 'success', messageKey: 'bindingsLogicalBucketSaved' });
-      load();
+      await load({ mode: 'refresh' });
     } catch (err) {
+      // Re-read whatever did land before reporting: a batch that failed on the
+      // second bucket must not keep showing the first as unsaved. The error
+      // notice is set afterwards so a failed refresh cannot mask it.
+      await load({ mode: 'refresh' });
       setNotice({
         type: 'error',
         messageKey: 'bindingsNoticeSaveFailed',
@@ -460,6 +588,11 @@ export function StorageBindingsAdminPage({
     } finally {
       setPending(false);
     }
+  };
+
+  /** Drop every unsaved logical-bucket edit and restore the last server values. */
+  const discardLogicalBucketDrafts = () => {
+    setLogicalBucketDraftState((current) => ({ values: { ...current.baseline }, baseline: current.baseline }));
   };
 
   // --- space-scope handlers -------------------------------------------------
@@ -491,7 +624,7 @@ export function StorageBindingsAdminPage({
         params: { spaceId },
       });
       setEditingSpaceId(null);
-      load();
+      await load({ mode: 'refresh' });
     } catch (err) {
       // The backend validates that the space exists and belongs to this tenant,
       // so its detail is the operator's only useful answer for a typo.
@@ -532,7 +665,7 @@ export function StorageBindingsAdminPage({
         });
       }
       setClearTarget(null);
-      load();
+      await load({ mode: 'refresh' });
     } catch (err) {
       setNotice({
         type: 'error',
@@ -554,14 +687,6 @@ export function StorageBindingsAdminPage({
 
   return (
     <main className="flex h-full flex-1 flex-col overflow-hidden bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
-      <div aria-label={t('bindingsPageTitle')} className="flex shrink-0 items-center justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-6">
-        <span className={`${BADGE_BASE_CLASS} bg-blue-50 text-blue-700 dark:bg-blue-950/30 dark:text-blue-300`}>{t('bindingsSummary', { bound: boundCount, total: SPACE_TYPES.length })}</span>
-        <button type="button" className={SECONDARY_BUTTON_CLASS} disabled={loading} onClick={() => load()}>
-          <RefreshCw aria-hidden="true" className={loading ? 'animate-spin' : undefined} size={15} />
-          {t('refresh')}
-        </button>
-      </div>
-
       <div className="flex-1 overflow-auto p-4 sm:p-6">
         {/* The resolution order is the page's subject: an operator has to know
             which rule wins before editing one of them. */}
@@ -625,18 +750,30 @@ export function StorageBindingsAdminPage({
             </div>
             <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
               {logicalBuckets.map((bucket) => {
-                const draft = logicalBucketDrafts[bucket.id] ?? {
+                const draft = logicalBucketDraftState.values[bucket.id] ?? {
                   providerId: bucket.providerId ?? '',
                   objectPrefix: bucket.objectPrefix,
                 };
+                const dirty = isLogicalBucketDraftDirty(
+                  logicalBucketDraftState.values[bucket.id],
+                  logicalBucketDraftState.baseline[bucket.id],
+                );
                 return (
                   <div
                     key={bucket.id}
-                    className="grid gap-3 px-5 py-3 lg:grid-cols-[1.2fr_1fr_1.2fr_auto] lg:items-end"
+                    className="grid gap-3 px-5 py-3 lg:grid-cols-[1.2fr_1fr_1.2fr] lg:items-end"
                   >
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-                        {bucket.displayName}
+                      <div className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+                        <span className="truncate">{bucket.displayName}</span>
+                        {dirty ? (
+                          <span
+                            className={`${BADGE_BASE_CLASS} shrink-0 bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300`}
+                            title={t('bindingsLogicalBucketDirtyHint')}
+                          >
+                            {t('bindingsUnsavedBadge')}
+                          </span>
+                        ) : null}
                       </div>
                       <div className="font-mono text-[10px] text-neutral-500">
                         {bucket.bucketKey} · {bucket.objectPrefix || '--'}
@@ -645,10 +782,14 @@ export function StorageBindingsAdminPage({
                     <label className="grid gap-1 text-[11px] font-medium text-neutral-500">
                       {t('bindingsObjectPrefixLabel')}
                       <input
+                        aria-label={`${t('bindingsObjectPrefixLabel')} · ${bucket.displayName}`}
                         value={draft.objectPrefix}
-                        onChange={(event) => setLogicalBucketDrafts((current) => ({
+                        onChange={(event) => setLogicalBucketDraftState((current) => ({
                           ...current,
-                          [bucket.id]: { ...draft, objectPrefix: event.target.value },
+                          values: {
+                            ...current.values,
+                            [bucket.id]: { ...draft, objectPrefix: event.target.value },
+                          },
                         }))}
                         className={`${INPUT_CLASS} font-mono text-xs`}
                       />
@@ -656,10 +797,14 @@ export function StorageBindingsAdminPage({
                     <label className="grid gap-1 text-[11px] font-medium text-neutral-500">
                       {t('bindingsSelectProvider')}
                       <select
+                        aria-label={`${t('bindingsSelectProvider')} · ${bucket.displayName}`}
                         value={draft.providerId}
-                        onChange={(event) => setLogicalBucketDrafts((current) => ({
+                        onChange={(event) => setLogicalBucketDraftState((current) => ({
                           ...current,
-                          [bucket.id]: { ...draft, providerId: event.target.value },
+                          values: {
+                            ...current.values,
+                            [bucket.id]: { ...draft, providerId: event.target.value },
+                          },
                         }))}
                         className={SELECT_CLASS}
                       >
@@ -668,18 +813,40 @@ export function StorageBindingsAdminPage({
                         ))}
                       </select>
                     </label>
-                    <button
-                      type="button"
-                      className={PRIMARY_BUTTON_CLASS}
-                      disabled={pending || !draft.providerId}
-                      onClick={() => void saveLogicalBucket(bucket.id)}
-                    >
-                      {t('save')}
-                    </button>
                   </div>
                 );
               })}
             </div>
+            {dirtyLogicalBucketIds.length > 0 ? (
+              <div
+                className="flex flex-wrap items-center gap-3 border-t border-amber-200 bg-amber-50 px-5 py-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
+                data-testid="logical-storage-buckets-dirty"
+                role="status"
+              >
+                <CircleAlert aria-hidden="true" className="shrink-0" size={14} />
+                <span className="min-w-0 flex-1">
+                  {t('bindingsLogicalBucketDirty', { count: dirtyLogicalBucketIds.length })}
+                </span>
+                <button
+                  type="button"
+                  className={SECONDARY_BUTTON_CLASS}
+                  disabled={pending}
+                  onClick={discardLogicalBucketDrafts}
+                >
+                  {t('bindingsDiscard')}
+                </button>
+                <button
+                  type="button"
+                  className={PRIMARY_BUTTON_CLASS}
+                  disabled={pending || dirtyLogicalBucketIds.every(
+                    (id) => !logicalBucketDraftState.values[id]?.providerId,
+                  )}
+                  onClick={() => void saveDirtyLogicalBuckets()}
+                >
+                  {pending ? t('saving') : t('save')}
+                </button>
+              </div>
+            ) : null}
           </div>
         )}
 
@@ -800,16 +967,48 @@ export function StorageBindingsAdminPage({
                 <button
                   key={filter}
                   type="button"
+                  aria-pressed={bindingFilter === filter}
                   onClick={() => setBindingFilter(filter)}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                     bindingFilter === filter
                       ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
                       : 'bg-white text-neutral-600 hover:bg-neutral-100 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800'
                   }`}
                 >
                   {t(labelKey)}
+                  <span
+                    className={`rounded px-1 text-[10px] font-semibold tabular-nums ${
+                      bindingFilter === filter
+                        ? 'bg-blue-200/70 text-blue-800 dark:bg-blue-900/60 dark:text-blue-200'
+                        : 'bg-neutral-200/70 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300'
+                    }`}
+                  >
+                    {bindingFilterCounts[filter]}
+                  </span>
                 </button>
               ))}
+              {/*
+                The page's summary and reload lived in a strip of their own
+                above the scroll area. They belong to this table, so they share
+                its filter row instead of costing a permanent extra line.
+              */}
+              <span className="flex-1" />
+              <span className={`${BADGE_BASE_CLASS} bg-blue-50 text-blue-700 dark:bg-blue-950/30 dark:text-blue-300`}>
+                {t('bindingsSummary', { bound: boundCount, total: SPACE_TYPES.length })}
+              </span>
+              <button
+                type="button"
+                className={SECONDARY_BUTTON_CLASS}
+                disabled={loading || refreshing}
+                onClick={() => void load({ mode: 'refresh' })}
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={loading || refreshing ? 'animate-spin' : undefined}
+                  size={15}
+                />
+                {t('refresh')}
+              </button>
             </div>
             <div className={`${CARD_CLASS} overflow-x-auto`}>
               <table className="w-full min-w-[1180px] text-left text-sm">

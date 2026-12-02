@@ -24,6 +24,7 @@ import {
   BADGE_BASE_CLASS,
   ICON_BUTTON_CLASS,
   CARD_CLASS,
+  CARD_HEADER_CLASS,
 } from '../utils/uiPrimitives';
 import { useTranslation } from '../hooks/useTranslation';
 
@@ -105,25 +106,9 @@ export function StorageProviderKindsAdminPage({
 
   return (
     <main className="flex h-full flex-1 flex-col overflow-hidden bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
-      <div aria-label={t('kindsPageTitle')} className="px-4 pt-4 sm:px-6 sm:pt-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={`${BADGE_BASE_CLASS} bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300`}>{t('kindsSummary', { total: kinds.length, enabled: enabledCount })}</span>
-          </div>
-          <div className="flex w-full shrink-0 items-center justify-end gap-2 sm:!w-auto">
-            <button type="button" className={SECONDARY_BUTTON_CLASS} disabled={loading || pending} onClick={() => reload()}>
-              <RefreshCw aria-hidden="true" className={loading ? 'animate-spin' : undefined} size={15} />
-              {t('refresh')}
-            </button>
-            <button type="button" className={PRIMARY_BUTTON_CLASS} disabled={pending} onClick={initializeKinds}>
-              <RotateCcw aria-hidden="true" size={16} />
-              {t('kindsInitialize')}
-            </button>
-          </div>
-        </div>
-
+      <div className="flex-1 overflow-auto p-4 sm:p-6">
         {notice && (
-          <div className={`mt-4 flex items-center gap-3 rounded-lg border px-4 py-3 text-sm ${
+          <div className={`mb-4 flex items-center gap-3 rounded-lg border px-4 py-3 text-sm ${
             notice.type === 'success'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200'
               : 'border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200'
@@ -133,9 +118,6 @@ export function StorageProviderKindsAdminPage({
             <button type="button" className={ICON_BUTTON_CLASS} aria-label={t('dismiss')} title={t('dismiss')} onClick={() => setNotice(undefined)}><X aria-hidden="true" size={15} /></button>
           </div>
         )}
-      </div>
-
-      <div className="flex-1 overflow-auto p-4 sm:p-6">
         {loading ? (
           <div className="flex min-h-[360px] items-center justify-center rounded-lg border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
             <div className="flex items-center gap-3 text-sm text-neutral-500">
@@ -145,6 +127,21 @@ export function StorageProviderKindsAdminPage({
           </div>
         ) : (
           <div className={`${CARD_CLASS} overflow-x-auto`}>
+            {/* Summary and the page's actions sit in the card header instead of
+                a page-level strip of their own. */}
+            <div className={`${CARD_HEADER_CLASS} flex flex-wrap items-center justify-between gap-3`}>
+              <span className={`${BADGE_BASE_CLASS} bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300`}>{t('kindsSummary', { total: kinds.length, enabled: enabledCount })}</span>
+              <div className="flex items-center gap-2">
+                <button type="button" className={SECONDARY_BUTTON_CLASS} disabled={loading || pending} onClick={() => reload()}>
+                  <RefreshCw aria-hidden="true" className={loading ? 'animate-spin' : undefined} size={15} />
+                  {t('refresh')}
+                </button>
+                <button type="button" className={PRIMARY_BUTTON_CLASS} disabled={pending} onClick={initializeKinds}>
+                  <RotateCcw aria-hidden="true" size={16} />
+                  {t('kindsInitialize')}
+                </button>
+              </div>
+            </div>
             <table className="w-full min-w-[720px] text-left text-sm">
               <thead className="border-b border-neutral-200 bg-neutral-50 text-xs font-medium text-neutral-500 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400">
                 <tr>
