@@ -245,43 +245,57 @@ where
         // The configured bucket is a write target, not an access path: every
         // stored object carries its own bucket locator, so switching the target
         // bucket leaves existing bytes readable through the same provider.
-        // Endpoint/region/path/TLS changes alter how those bytes are reached and
-        // stay blocked until bindings are drained.
-        let changed_field = if current.endpoint_url != endpoint_url {
-            Some("endpoint_url")
-        } else if current.region.as_deref() != region {
-            Some("region")
-        } else if current.path_style != path_style {
-            Some("path_style")
-        } else if current.strict_tls != strict_tls {
-            Some("strict_tls")
-        } else {
-            None
-        };
-        let Some(field_name) = changed_field else {
+        //
+        // Endpoint/region/path-style/TLS are the *access path*: the object
+        // runtime resolves every historical locator against the provider row as
+        // it stands at read time, so flipping one of these fields while objects
+        // live on the provider decides whether those objects stay readable.
+        // This is why the guard is not "bindings exist, therefore frozen": a
+        // binding is a routing rule, and a mistyped endpoint or region has to
+        // stay correctable while the plane is live. What actually forbids the
+        // edit is changing the address that already-stored bytes resolve to.
+        let current_address = StorageAccessAddress::of(current);
+        let next_address = StorageAccessAddress::of_parts(
+            &current.provider_kind,
+            endpoint_url,
+            region,
+            path_style,
+            strict_tls,
+        );
+        let Some(field_name) = current_address.first_difference(&next_address) else {
             return Ok(());
         };
-        if self
-            .store
-            .has_active_storage_provider_bindings(provider_id)
-            .await?
-        {
-            return Err(DriveServiceError::Conflict(format!(
-                "{field_name} cannot be changed while storage provider has active bindings"
-            )));
+        if !current_address.reads_the_same_as(&next_address) {
+            let stored_object_count = self
+                .store
+                .count_storage_provider_objects(provider_id)
+                .await?;
+            if stored_object_count > 0 {
+                return Err(DriveServiceError::Conflict(format!(
+                    "{field_name} cannot be changed: storage provider still holds {stored_object_count} \
+                     object(s) addressed through the current storage configuration; migrate them to \
+                     another provider or delete them first"
+                )));
+            }
+            return Ok(());
         }
-        // A retired (`deleted`) object may still be waiting for the physical
-        // purge sweep. Moving the provider endpoint/bucket before that sweep
-        // would make the old locator unresolvable and leak the bytes.
-        if self
-            .store
-            .count_storage_provider_objects(provider_id)
-            .await?
-            > 0
-        {
-            return Err(DriveServiceError::Conflict(format!(
-                "{field_name} cannot be changed while storage provider still holds objects pending cleanup"
-            )));
+        // The read address is unchanged, so this edit cannot strand anything by
+        // itself: the bytes resolve exactly as before. The only remaining hazard
+        // is the physical purge sweep, which re-derives each location from these
+        // fields and only runs for a provider that is being retired. Guard that
+        // state, and let an `active`/`disabled` provider accept spelling fixes
+        // whenever its objects are still being served.
+        if current.status == "deleted" {
+            let pending_cleanup_object_count = self
+                .store
+                .count_storage_provider_objects(provider_id)
+                .await?;
+            if pending_cleanup_object_count > 0 {
+                return Err(DriveServiceError::Conflict(format!(
+                    "{field_name} cannot be changed while storage provider still holds \
+                     {pending_cleanup_object_count} object(s) pending cleanup"
+                )));
+            }
         }
         Ok(())
     }
@@ -865,6 +879,136 @@ fn normalize_absolute_path(raw: &str) -> Result<String, DriveServiceError> {
         return Ok("/".to_string());
     }
     Ok(format!("/{}", segments.join("/")))
+}
+
+/// The four provider fields that together decide *where* a stored object is
+/// read from.
+///
+/// Extracted as a value so the update path can ask two distinct questions:
+/// "did the operator touch the address at all" (drives the error's field name)
+/// and "does that edit change what bytes resolve to" (drives whether the edit is
+/// safe while objects exist). Keeping both answers on one type stops the
+/// rejection rule from drifting per field, which is how a mis-entered region
+/// ended up uncorrectable.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct StorageAccessAddress {
+    /// The S3 host (or the local data directory) the provider addresses.
+    endpoint_url: String,
+    region: Option<String>,
+    path_style: bool,
+    strict_tls: bool,
+    /// Whether the endpoint is an S3-style URL. A local filesystem endpoint is a
+    /// directory path, not a host, and carries no bucket-host convention, so it
+    /// has its own comparison rule.
+    is_local_path: bool,
+}
+
+impl StorageAccessAddress {
+    fn of(provider: &DriveStorageProvider) -> Self {
+        Self::of_parts(
+            &provider.provider_kind,
+            &provider.endpoint_url,
+            provider.region.as_deref(),
+            provider.path_style,
+            provider.strict_tls,
+        )
+    }
+
+    fn of_parts(
+        provider_kind: &DriveStorageProviderKind,
+        endpoint_url: &str,
+        region: Option<&str>,
+        path_style: bool,
+        strict_tls: bool,
+    ) -> Self {
+        Self {
+            endpoint_url: endpoint_url.trim().to_string(),
+            region: region
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(ToString::to_string),
+            path_style,
+            strict_tls,
+            is_local_path: matches!(provider_kind, DriveStorageProviderKind::LocalFilesystem),
+        }
+    }
+
+    /// The name of the first field that differs, in the order an operator reads
+    /// the editor, or `None` when the address is unchanged.
+    fn first_difference(&self, next: &Self) -> Option<&'static str> {
+        if self.endpoint_url != next.endpoint_url {
+            return Some("endpoint_url");
+        }
+        if self.region != next.region {
+            return Some("region");
+        }
+        if self.path_style != next.path_style {
+            return Some("path_style");
+        }
+        if self.strict_tls != next.strict_tls {
+            return Some("strict_tls");
+        }
+        None
+    }
+
+    /// Whether both addresses reach the same object bytes.
+    ///
+    /// Two deliberate tolerances, both chosen so honest corrections are never
+    /// mistaken for moves:
+    ///
+    /// * Case and a trailing slash on an S3 endpoint are not part of the
+    ///   authority, so `https://Bucket.COS.Example.com/` is the same address as
+    ///   `https://bucket.cos.example.com`.
+    /// * Dropping a region the endpoint already implies keeps the read address.
+    ///   Every S3-compatible vendor this catalog carries derives the signing
+    ///   region from its regional endpoint, so an extra `region` on a
+    ///   custom/vendor host only narrows its bucket inventory.
+    ///
+    /// `path_style` and `strict_tls` are never tolerated: they change the
+    /// request shape (virtual-host vs path addressing) and the TLS verification
+    /// of the same bytes.
+    fn reads_the_same_as(&self, next: &Self) -> bool {
+        if self.path_style != next.path_style || self.strict_tls != next.strict_tls {
+            return false;
+        }
+        // Emptied region: the bytes resolve to the same place, because the
+        // endpoint alone already addresses them. Filling a region in (or
+        // replacing one with a different code) can change the signing region
+        // and is treated as a different address.
+        if next.region.is_none() && self.endpoint_url == next.endpoint_url {
+            return true;
+        }
+        if self.region != next.region {
+            return false;
+        }
+        if self.is_local_path {
+            // A directory path is case-sensitive on every supported platform;
+            // only redundant trailing separators are cosmetic.
+            return strip_trailing_slashes(&self.endpoint_url)
+                == strip_trailing_slashes(&next.endpoint_url);
+        }
+        normalize_s3_endpoint_authority(&self.endpoint_url)
+            == normalize_s3_endpoint_authority(&next.endpoint_url)
+    }
+}
+
+fn strip_trailing_slashes(value: &str) -> &str {
+    value.trim_end_matches('/')
+}
+
+/// Lower-case an S3 endpoint and drop the trailing slash, so a case-only or
+/// slash-only edit to the same host compares equal. Scheme and port are kept:
+/// switching `http` for `https` or moving the port genuinely repoints the read.
+fn normalize_s3_endpoint_authority(endpoint_url: &str) -> String {
+    let value = strip_trailing_slashes(endpoint_url.trim());
+    match value.split_once("://") {
+        Some((scheme, remainder)) => format!(
+            "{}://{}",
+            scheme.to_ascii_lowercase(),
+            remainder.to_ascii_lowercase()
+        ),
+        None => value.to_ascii_lowercase(),
+    }
 }
 
 fn validate_endpoint_url(

@@ -266,6 +266,25 @@ normative and are enforced by the workspace service, not by convention.
      address of an already-written object.
    - Reads resolve through the recorded location, not through the tenant's current default
      binding. Switching the default binding therefore never orphans historical bytes.
+   - `region` is *not* part of the fingerprint, but it is still read at request time: every
+     S3-compatible vendor derives its signing region (and AWS its regional bucket inventory)
+     from the provider row. Renaming the provider is therefore safe at any time, while changing
+     the region is an access-path change and follows rule 2a.
+
+2a. A provider configuration stays correctable while bindings are active.
+   - A binding is a routing rule, not a lock on the configuration. An operator who mistyped the
+     endpoint or region must be able to fix it, including on the provider the tenant currently
+     routes to.
+   - The fields that decide where stored bytes are read from (`endpoint_url`, `region`,
+     `path_style`, `strict_tls`) are freely editable while the provider holds no stored objects.
+   - When stored objects exist, only edits that keep the *same* read address are allowed: case
+     and trailing-slash differences on the endpoint, and removing a region the endpoint already
+     implies. Any edit that repoints the address is rejected with a conflict that names the
+     field, the stored object count, and the remedy (migrate the objects to another provider or
+     delete them first). `path_style` and `strict_tls` are never treated as cosmetic.
+   - Soft delete keeps the stricter rule: a provider whose objects are retired but not yet
+     physically purged stays frozen, because the purge sweep re-derives each location from these
+     same fields.
 
 3. Provider resolution is layered and deterministic.
    - Write-path resolution order is: explicit business-specified provider, explicit request
@@ -485,4 +504,3 @@ process-wide Postgres pool, and that pool is constructed once on first use with 
 caller's configuration; a binary that chains several fixtures can therefore exhaust every pool
 handle and report `PoolTimedOut` in a later fixture. This is a test-harness constraint, not a
 product defect. Run one fixture per binary, or split multi-fixture binaries.
-

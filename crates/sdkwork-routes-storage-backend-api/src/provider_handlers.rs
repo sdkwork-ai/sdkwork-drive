@@ -209,12 +209,16 @@ pub(crate) async fn update_storage_provider(
     let operator_id = ctx.resolve_operator_id()?;
     let tenant_id = ctx.resolve_tenant_id()?;
 
+    // Resolve the row up front so every PATCH is tenant-scoped. This used to
+    // happen only when the patch asked for `active`, which meant a patch that
+    // only renamed or re-pointed the credential skipped the check entirely and
+    // reached a foreign row through the id-only service call.
+    let current = get_provider(&state, &tenant_id, &provider_id).await?;
     if payload
         .status
         .as_deref()
         .is_some_and(|status| status.trim().eq_ignore_ascii_case("active"))
     {
-        let current = get_provider(&state, &tenant_id, &provider_id).await?;
         ensure_provider_kind_available(&state, &current.provider_kind).await?;
     }
     ensure_bindable_provider_account(
@@ -263,6 +267,11 @@ pub(crate) async fn delete_storage_provider(
     let operator_id = ctx.resolve_operator_id()?;
     let tenant_id = ctx.resolve_tenant_id()?;
 
+    // Tenant isolation must be enforced before the destructive service call,
+    // not after: `delete_storage_provider` in the workspace service resolves the
+    // provider by id alone, so without this lookup any tenant could soft-delete
+    // another tenant's storage configuration.
+    let _ = get_provider(&state, &tenant_id, &provider_id).await?;
     let service =
         DriveStorageProviderService::new(SqlStorageProviderStore::new(state.pool.clone()));
     let deleted = service
@@ -286,11 +295,17 @@ pub(crate) async fn delete_storage_provider(
 
 pub(crate) async fn get_storage_provider_capabilities(
     State(state): State<AdminStorageState>,
+    Extension(ctx): Extension<DriveRequestContext>,
     Path(provider_id): Path<String>,
 ) -> Result<
     StorageItemHttpResponse<StorageProviderCapabilitiesResponse>,
     (StatusCode, Json<ProblemDetail>),
 > {
+    // Capabilities describe one tenant's provider configuration, so the row is
+    // resolved through the same tenant choke point as every other provider
+    // route rather than by id alone.
+    let tenant_id = ctx.resolve_tenant_id()?;
+    let _ = get_provider(&state, &tenant_id, &provider_id).await?;
     let service =
         DriveStorageProviderService::new(SqlStorageProviderStore::new(state.pool.clone()));
     let capabilities = service
@@ -383,6 +398,10 @@ pub(crate) async fn rotate_storage_provider_credentials(
     let operator_id = ctx.resolve_operator_id()?;
     let tenant_id = ctx.resolve_tenant_id()?;
 
+    // Same choke point as delete: rotating the credential repoints where the
+    // provider's bytes are read from, which is a cross-tenant takeover if the
+    // caller does not own the row.
+    let _ = get_provider(&state, &tenant_id, &provider_id).await?;
     let service =
         DriveStorageProviderService::new(SqlStorageProviderStore::new(state.pool.clone()));
     let updated = service
@@ -411,8 +430,11 @@ pub(crate) async fn set_storage_provider_status(
     operator_id: String,
     status: &str,
 ) -> Result<StorageItemHttpResponse<StorageProviderResponse>, (StatusCode, Json<ProblemDetail>)> {
+    // Tenant-scope the row for every status transition. Checking it only on the
+    // `active` branch let a caller disable another tenant's provider, which is
+    // a denial of service on that tenant's writes.
+    let current = get_provider(&state, &tenant_id, &provider_id).await?;
     if status == "active" {
-        let current = get_provider(&state, &tenant_id, &provider_id).await?;
         ensure_provider_kind_available(&state, &current.provider_kind).await?;
     }
     let service =

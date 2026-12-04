@@ -3707,6 +3707,150 @@ async fn admin_storage_provider_routes_reject_cross_tenant_access() {
     assert_eq!(get.status(), StatusCode::OK);
 }
 
+/// Every provider-addressing route must apply the same tenant choke point.
+///
+/// The read and bucket paths go through `get_provider`, which 404s a foreign
+/// row. Delete and credential rotation used to call the workspace service
+/// directly, and that service resolves a provider by id alone — so a router
+/// acting for another tenant could soft-delete someone else's storage
+/// configuration or repoint its credential. Both are destructive, so the
+/// assertion is that the foreign row is untouched, not merely that the status
+/// looks like a refusal.
+#[tokio::test]
+async fn admin_storage_provider_destructive_routes_reject_cross_tenant_access() {
+    let Some((pool, _database_guard)) = sdkwork_drive_test_support::postgres_test_database().await
+    else {
+        return;
+    };
+
+    sqlx::query(
+        "INSERT INTO dr_drive_storage_provider (
+            id, tenant_id, provider_kind, name, endpoint_url, region, bucket, path_style,
+            strict_tls, credential_ref, status, version, created_by, updated_by
+        ) VALUES (
+            'provider-foreign-destructive', 'tenant-storage', 's3_compatible', 'Foreign Seed',
+            'http://127.0.0.1:9', 'us-east-1', 'foreign-bucket', true, false,
+            'plain:original:k', 'active', 1, 'admin-storage', 'admin-storage'
+        )",
+    )
+    .execute(&pool)
+    .await
+    .expect("foreign-tenant provider should be seeded");
+
+    let app = build_router_with_pool_without_iam_and_test_tenant(pool.clone(), "tenant-other");
+
+    let capabilities = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/backend/v3/api/drive/storage/providers/provider-foreign-destructive/capabilities")
+                .body(Body::empty())
+                .expect("capabilities request should be built"),
+        )
+        .await
+        .expect("capabilities request should be handled");
+    assert_eq!(
+        capabilities.status(),
+        StatusCode::NOT_FOUND,
+        "capabilities must not describe another tenant's provider"
+    );
+
+    let disable = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/backend/v3/api/drive/storage/providers/provider-foreign-destructive/deactivate")
+                .body(Body::empty())
+                .expect("deactivate request should be built"),
+        )
+        .await
+        .expect("deactivate request should be handled");
+    assert_eq!(
+        disable.status(),
+        StatusCode::NOT_FOUND,
+        "disabling must not reach another tenant's provider"
+    );
+
+    let patch = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri("/backend/v3/api/drive/storage/providers/provider-foreign-destructive")
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"name":"Hijacked"}"#))
+                .expect("patch request should be built"),
+        )
+        .await
+        .expect("patch request should be handled");
+    assert_eq!(
+        patch.status(),
+        StatusCode::NOT_FOUND,
+        "PATCH must not reach another tenant's provider"
+    );
+
+    let rotate = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri(
+                    "/backend/v3/api/drive/storage/providers/provider-foreign-destructive/credentials/rotate",
+                )
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"credentialRef":"plain:attacker:key"}"#))
+                .expect("rotate request should be built"),
+        )
+        .await
+        .expect("rotate request should be handled");
+    assert_eq!(
+        rotate.status(),
+        StatusCode::NOT_FOUND,
+        "credential rotation must not reach another tenant's provider"
+    );
+
+    let credential_ref: Option<String> =
+        sqlx::query_scalar("SELECT credential_ref FROM dr_drive_storage_provider WHERE id=$1")
+            .bind("provider-foreign-destructive")
+            .fetch_one(&pool)
+            .await
+            .expect("credential_ref should be readable");
+    assert_eq!(
+        credential_ref.as_deref(),
+        Some("plain:original:k"),
+        "a cross-tenant rotation must not repoint the stored credential"
+    );
+
+    let delete = app
+        .oneshot(
+            Request::builder()
+                .method(Method::DELETE)
+                .uri("/backend/v3/api/drive/storage/providers/provider-foreign-destructive")
+                .body(Body::empty())
+                .expect("delete request should be built"),
+        )
+        .await
+        .expect("delete request should be handled");
+    assert_eq!(
+        delete.status(),
+        StatusCode::NOT_FOUND,
+        "delete must not reach another tenant's provider"
+    );
+
+    let status: String =
+        sqlx::query_scalar("SELECT status FROM dr_drive_storage_provider WHERE id=$1")
+            .bind("provider-foreign-destructive")
+            .fetch_one(&pool)
+            .await
+            .expect("status should be readable");
+    assert_eq!(
+        status, "active",
+        "a cross-tenant delete must not soft-delete the row"
+    );
+}
+
 /// Read one account-list page as JSON.
 async fn list_provider_accounts_payload(app: Router, uri: &str) -> serde_json::Value {
     let response = app

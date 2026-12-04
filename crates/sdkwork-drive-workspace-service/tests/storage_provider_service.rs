@@ -717,7 +717,7 @@ async fn storage_provider_service_rejects_rotating_credentials_for_deleted_provi
 }
 
 #[tokio::test]
-async fn storage_provider_service_rejects_location_changes_when_active_bindings_exist() {
+async fn storage_provider_service_allows_location_corrections_when_active_bindings_exist() {
     let Some((pool, _database_guard)) = sdkwork_drive_test_support::postgres_test_database().await
     else {
         return;
@@ -761,6 +761,10 @@ async fn storage_provider_service_rejects_location_changes_when_active_bindings_
     .await
     .expect("active provider binding should be seeded");
 
+    // A binding is a routing rule, not a lock on the configuration: an operator
+    // who mistyped the region must be able to correct it while the provider is
+    // the tenant's routing target and still holds no bytes. Every access-path
+    // field is therefore free to change on a provider with zero stored objects.
     for (field_name, patch) in [
         (
             "endpoint_url",
@@ -822,7 +826,12 @@ async fn storage_provider_service_rejects_location_changes_when_active_bindings_
                 provider_id: "provider-location-bound".to_string(),
                 provider_account_id: None,
                 name: None,
-                endpoint_url: None,
+                // TLS is only meaningful on a TLS endpoint: the provider was
+                // created with `http://127.0.0.1:9000`, and `strict_tls=true`
+                // on a plaintext endpoint is correctly rejected as a validation
+                // error. Moving the endpoint and the flag together is what an
+                // operator actually does.
+                endpoint_url: Some("https://storage.example.com".to_string()),
                 region: None,
                 bucket: None,
                 path_style: None,
@@ -835,17 +844,95 @@ async fn storage_provider_service_rejects_location_changes_when_active_bindings_
             },
         ),
     ] {
-        let error = service
+        let corrected = service
             .update_storage_provider(patch)
             .await
-            .expect_err("storage location fields must be immutable while bindings are active");
-        assert_eq!(
-            error,
-            DriveServiceError::Conflict(format!(
-                "{field_name} cannot be changed while storage provider has active bindings"
-            ))
-        );
+            .unwrap_or_else(|error| {
+                panic!("{field_name} must stay correctable while no objects rely on it: {error:?}")
+            });
+        assert_eq!(corrected.id, "provider-location-bound");
     }
+
+    // The rejection that remains is about stored bytes, not about bindings:
+    // once objects live on the provider, repointing the read address would
+    // strand them, so it must fail with a message that names the remedy.
+    // The object row carries a node foreign key and the node carries a space
+    // foreign key, so both rows have to exist before the object is inserted.
+    sqlx::query(
+        "INSERT INTO dr_drive_space (
+             id, tenant_id, owner_subject_type, owner_subject_id, space_type,
+             display_name, lifecycle_status, version, created_by, updated_by
+         ) VALUES (
+             'space-bound-object', 'tenant-storage', 'user', 'admin-002', 'personal',
+             'Bound Object Space', 'active', 1, 'admin-002', 'admin-002'
+         )",
+    )
+    .execute(&pool)
+    .await
+    .expect("stored space should be seeded");
+    sqlx::query(
+        "INSERT INTO dr_drive_node (
+             id, tenant_id, space_id, space_type, node_type, node_name,
+             content_state, head_content_type, head_content_type_group,
+             head_content_length, head_version_no, head_checksum_sha256_hex,
+             lifecycle_status, version, created_by, updated_by
+         ) VALUES (
+             'node-bound-object', 'tenant-storage', 'space-bound-object', 'personal',
+             'file', 'one.bin', 'ready', 'application/octet-stream', 'binary',
+             16, 1,
+             'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+             'active', 1, 'admin-002', 'admin-002'
+         )",
+    )
+    .execute(&pool)
+    .await
+    .expect("stored file node should be seeded");
+    sqlx::query(
+        "INSERT INTO dr_drive_storage_object (
+             id, tenant_id, node_id, version_no, storage_provider_id, bucket, object_key,
+             content_type, content_length, checksum_sha256_hex,
+             lifecycle_status, created_by, updated_by
+         ) VALUES (
+             'provider-location-bound-object', 'tenant-storage', 'node-bound-object', 1,
+             'provider-location-bound', 'drive-bucket-new', 'objects/one.bin',
+             'application/octet-stream', 16,
+             'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+             'active', 'admin-002', 'admin-002'
+         )",
+    )
+    .execute(&pool)
+    .await
+    .expect("stored object should be seeded");
+
+    let repoint_error = service
+        .update_storage_provider(UpdateStorageProviderCommand {
+            provider_id: "provider-location-bound".to_string(),
+            provider_account_id: None,
+            name: None,
+            endpoint_url: None,
+            region: Some("eu-central-1".to_string()),
+            bucket: None,
+            path_style: None,
+            strict_tls: None,
+            credential_ref: None,
+            server_side_encryption_mode: None,
+            default_storage_class: None,
+            status: None,
+            operator_id: "admin-002".to_string(),
+        })
+        .await
+        .expect_err("repointing the read address must be refused while objects still resolve through it");
+    // The message names the field the bytes actually follow. By this point the
+    // earlier corrections in this test already moved the endpoint, so the only
+    // remaining difference here is the region — and the region is exactly what
+    // the S3 adapter signs with and derives the bucket endpoint from.
+    assert!(
+        matches!(&repoint_error, DriveServiceError::Conflict(message)
+            if message.contains("cannot be changed")
+                && message.contains("1 object(s)")
+                && message.contains("migrate")),
+        "unexpected error: {repoint_error:?}"
+    );
 
     let bucket_switched = service
         .update_storage_provider(UpdateStorageProviderCommand {
@@ -890,10 +977,150 @@ async fn storage_provider_service_rejects_location_changes_when_active_bindings_
         updated.credential_ref.as_deref(),
         Some("plain:new-access:new-secret")
     );
-    assert_eq!(updated.endpoint_url, "http://127.0.0.1:9000");
+    // The correction loop above legitimately moved the endpoint to its https
+    // form; this assertion guards that the later edits did not disturb it.
+    assert_eq!(updated.endpoint_url, "https://storage.example.com");
     assert_eq!(updated.bucket, "drive-bucket-new");
-    assert!(updated.path_style);
-    assert!(!updated.strict_tls);
+    // Path style was flipped to virtual-host by the correction loop; the later
+    // edits must not have reverted it.
+    assert!(!updated.path_style);
+    // `strict_tls` was raised with the https endpoint and must stay raised.
+    assert!(updated.strict_tls);
+}
+
+/// A provider that still holds bytes must refuse every address change, and each
+/// refusal has to name the field so the operator knows what to migrate away
+/// from. This is the guard that replaces the old "any active binding freezes the
+/// configuration" rule, so it is asserted field by field on a clean provider.
+#[tokio::test]
+async fn storage_provider_service_rejects_address_changes_while_objects_remain() {
+    let Some((pool, _database_guard)) = sdkwork_drive_test_support::postgres_test_database().await
+    else {
+        return;
+    };
+
+    let service = DriveStorageProviderService::new(SqlStorageProviderStore::new(pool.clone()));
+    service
+        .create_storage_provider(CreateStorageProviderCommand {
+            id: "provider-address-occupied".to_string(),
+            tenant_id: "tenant-storage".to_string(),
+            provider_account_id: None,
+            provider_kind: DriveStorageProviderKind::S3Compatible,
+            name: "Provider Address Occupied".to_string(),
+            endpoint_url: "https://storage.example.com".to_string(),
+            region: Some("us-east-1".to_string()),
+            bucket: "drive-bucket".to_string(),
+            path_style: Some(true),
+            strict_tls: Some(true),
+            credential_ref: Some("plain:access:secret".to_string()),
+            server_side_encryption_mode: None,
+            default_storage_class: None,
+            status: Some("active".to_string()),
+            operator_id: "admin-001".to_string(),
+        })
+        .await
+        .expect("provider should be created");
+
+    sqlx::query(
+        "INSERT INTO dr_drive_space (
+             id, tenant_id, owner_subject_type, owner_subject_id, space_type,
+             display_name, lifecycle_status, version, created_by, updated_by
+         ) VALUES (
+             'space-address-occupied', 'tenant-storage', 'user', 'admin-002', 'personal',
+             'Address Occupied Space', 'active', 1, 'admin-002', 'admin-002'
+         )",
+    )
+    .execute(&pool)
+    .await
+    .expect("stored space should be seeded");
+    sqlx::query(
+        "INSERT INTO dr_drive_node (
+             id, tenant_id, space_id, space_type, node_type, node_name,
+             content_state, head_content_type, head_content_type_group,
+             head_content_length, head_version_no, head_checksum_sha256_hex,
+             lifecycle_status, version, created_by, updated_by
+         ) VALUES (
+             'node-address-occupied', 'tenant-storage', 'space-address-occupied', 'personal',
+             'file', 'two.bin', 'ready', 'application/octet-stream', 'binary',
+             32, 1,
+             'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+             'active', 1, 'admin-002', 'admin-002'
+         )",
+    )
+    .execute(&pool)
+    .await
+    .expect("stored file node should be seeded");
+    sqlx::query(
+        "INSERT INTO dr_drive_storage_object (
+             id, tenant_id, node_id, version_no, storage_provider_id, bucket, object_key,
+             content_type, content_length, checksum_sha256_hex,
+             lifecycle_status, created_by, updated_by
+         ) VALUES (
+             'provider-address-occupied-object', 'tenant-storage', 'node-address-occupied', 1,
+             'provider-address-occupied', 'drive-bucket', 'objects/two.bin',
+             'application/octet-stream', 32,
+             'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+             'active', 'admin-002', 'admin-002'
+         )",
+    )
+    .execute(&pool)
+    .await
+    .expect("stored object should be seeded");
+
+    // Fields whose change re-points where the bytes are read from.
+    for (field_name, endpoint_url, region) in [
+        ("endpoint_url", Some("https://other.example.com"), None),
+        ("region", None, Some("eu-west-1")),
+    ] {
+        let error = service
+            .update_storage_provider(UpdateStorageProviderCommand {
+                provider_id: "provider-address-occupied".to_string(),
+                provider_account_id: None,
+                name: None,
+                endpoint_url: endpoint_url.map(ToString::to_string),
+                region: region.map(ToString::to_string),
+                bucket: None,
+                path_style: None,
+                strict_tls: None,
+                credential_ref: None,
+                server_side_encryption_mode: None,
+                default_storage_class: None,
+                status: None,
+                operator_id: "admin-002".to_string(),
+            })
+            .await
+            .expect_err("an address change must be refused while objects remain");
+        assert!(
+            matches!(&error, DriveServiceError::Conflict(message)
+                if message.contains(field_name)
+                    && message.contains("1 object(s)")
+                    && message.contains("migrate")),
+            "expected the {field_name} refusal to name itself and the remedy, got {error:?}"
+        );
+    }
+
+    // Cosmetic edits to the same read address stay allowed even with objects:
+    // here the region is voided while the endpoint keeps addressing the bytes.
+    let corrected = service
+        .update_storage_provider(UpdateStorageProviderCommand {
+            provider_id: "provider-address-occupied".to_string(),
+            provider_account_id: None,
+            name: Some("Provider Address Occupied Renamed".to_string()),
+            endpoint_url: None,
+            region: Some(String::new()),
+            bucket: None,
+            path_style: None,
+            strict_tls: None,
+            credential_ref: None,
+            server_side_encryption_mode: None,
+            default_storage_class: None,
+            status: None,
+            operator_id: "admin-002".to_string(),
+        })
+        .await
+        .expect("clearing an unreachable region must stay correctable");
+    assert_eq!(corrected.region, None);
+    assert_eq!(corrected.endpoint_url, "https://storage.example.com");
 }
 
 #[tokio::test]

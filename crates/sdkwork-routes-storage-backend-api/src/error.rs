@@ -47,22 +47,46 @@ pub(crate) fn payload_too_large_problem(
     )
 }
 
+/// Map an object-store failure onto the admin storage problem shape.
+///
+/// `DriveObjectStoreErrorKind::PermissionDenied` here is the **vendor** refusing
+/// the call — the S3 adapter maps a `AccessDenied` service code onto it, which is
+/// what an invalid key pair, a bucket the account cannot create, or a key policy
+/// that omits `s3:CreateBucket` all look like on the wire. It is deliberately NOT
+/// the platform caller's permission: the operator's session and ACL already passed
+/// long before a store was built.
+///
+/// Reporting it as `403 / 40301 permission required` told every operator "you are
+/// not allowed", while the real cause lived in the storage account — so they went
+/// auditing their own roles instead of the vendor credential. 422 keeps it a
+/// client-visible, non-retryable failure (never a 5xx, which reads as a platform
+/// outage) while naming what actually broke. The vendor's own message stays in
+/// `detail`, so the operator sees which credential or bucket to fix.
 pub(crate) fn map_object_store_route_error(
     error: DriveObjectStoreError,
 ) -> (StatusCode, Json<ProblemDetail>) {
-    map_service_error(match error.kind {
-        DriveObjectStoreErrorKind::NotFound => DriveServiceError::NotFound(error.message),
-        DriveObjectStoreErrorKind::InvalidRequest => DriveServiceError::Validation(error.message),
-        DriveObjectStoreErrorKind::Conflict => DriveServiceError::Conflict(error.message),
-        DriveObjectStoreErrorKind::PermissionDenied => {
-            DriveServiceError::PermissionDenied(error.message)
-        }
-        DriveObjectStoreErrorKind::NotSupported => DriveServiceError::Conflict(error.message),
-        // 读到的字节数与 head 声明不一致（对象在读取期间被并发改写）：
-        // 映射为冲突而不是 500，调用方可重试而非误判为服务故障。
-        DriveObjectStoreErrorKind::IntegrityFailed => DriveServiceError::Conflict(error.message),
-        _ => DriveServiceError::Internal(error.message),
-    })
+    match error.kind {
+        DriveObjectStoreErrorKind::PermissionDenied => problem(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "storage target rejected the request",
+            error.message,
+            SdkWorkResultCode::UnprocessableEntity,
+        ),
+        _ => map_service_error(match error.kind {
+            DriveObjectStoreErrorKind::NotFound => DriveServiceError::NotFound(error.message),
+            DriveObjectStoreErrorKind::InvalidRequest => {
+                DriveServiceError::Validation(error.message)
+            }
+            DriveObjectStoreErrorKind::Conflict => DriveServiceError::Conflict(error.message),
+            DriveObjectStoreErrorKind::NotSupported => DriveServiceError::Conflict(error.message),
+            // 读到的字节数与 head 声明不一致（对象在读取期间被并发改写）：
+            // 映射为冲突而不是 500，调用方可重试而非误判为服务故障。
+            DriveObjectStoreErrorKind::IntegrityFailed => {
+                DriveServiceError::Conflict(error.message)
+            }
+            _ => DriveServiceError::Internal(error.message),
+        }),
+    }
 }
 
 pub(crate) fn map_service_error(error: DriveServiceError) -> (StatusCode, Json<ProblemDetail>) {
@@ -150,4 +174,72 @@ pub(crate) fn problem(
     code: SdkWorkResultCode,
 ) -> (StatusCode, Json<ProblemDetail>) {
     shared_problem(status, title, detail, code)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A vendor `AccessDenied` must not be reported as the platform caller
+    /// lacking permission.
+    ///
+    /// This is the regression that made the storage-center "initialize" button
+    /// fail with `403 permission denied / errors.result.40301` while the
+    /// operator's own account was entirely healthy: the S3 adapter classifies a
+    /// Tencent COS `AccessDenied` (an unset key pair, or a bucket the account
+    /// cannot create) as `PermissionDenied`, and that kind used to be forwarded
+    /// verbatim as a 403. Every operator read it as an authorization problem with
+    /// their own session and went looking in the wrong system.
+    #[test]
+    fn a_vendor_access_denied_is_not_the_callers_permission_error() {
+        let (status, body) = map_object_store_route_error(DriveObjectStoreError::new(
+            DriveObjectStoreErrorKind::PermissionDenied,
+            "create bucket failed: Access Denied.",
+        ));
+        assert_eq!(
+            status,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "a vendor rejection is a storage-target problem, not a caller-permission 403"
+        );
+        // `SdkWorkProblemDetail` keeps its fields private to the shared http
+        // crate, so assert on the wire shape the client actually receives.
+        let wire = serde_json::to_value(&body.0).expect("problem detail must serialize");
+        assert_eq!(
+            wire["code"],
+            serde_json::json!(SdkWorkResultCode::UnprocessableEntity.as_i32()),
+            "the wire code must not be the caller-permission code"
+        );
+        assert_ne!(
+            wire["code"],
+            serde_json::json!(SdkWorkResultCode::PermissionRequired.as_i32()),
+            "40301 told operators to audit their own roles instead of the vendor credential"
+        );
+        // The vendor's own words must survive so the operator can see which
+        // credential or bucket to fix.
+        assert!(
+            wire["detail"]
+                .as_str()
+                .is_some_and(|detail| detail.contains("Access Denied.")),
+            "the vendor message must reach the operator, got: {}",
+            wire["detail"]
+        );
+    }
+
+    /// The credential-free kinds keep their existing meaning: a missing bucket is
+    /// a 404 and a bad request is a 400, so the remap above did not flatten the
+    /// whole mapping into one status.
+    #[test]
+    fn other_object_store_kinds_keep_their_distinct_statuses() {
+        let (missing, _) = map_object_store_route_error(DriveObjectStoreError::new(
+            DriveObjectStoreErrorKind::NotFound,
+            "no such key",
+        ));
+        assert_eq!(missing, StatusCode::NOT_FOUND);
+
+        let (invalid, _) = map_object_store_route_error(DriveObjectStoreError::new(
+            DriveObjectStoreErrorKind::InvalidRequest,
+            "bucket must be trimmed",
+        ));
+        assert_eq!(invalid, StatusCode::BAD_REQUEST);
+    }
 }
