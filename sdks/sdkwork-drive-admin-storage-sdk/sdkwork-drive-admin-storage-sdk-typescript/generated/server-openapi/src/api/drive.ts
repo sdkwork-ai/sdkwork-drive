@@ -70,7 +70,7 @@ export class DriveStorageLogicalBucketsApi {
 export interface DriveStorageMigrationsItemsListParams {
   status?: string;
   pageSize?: number;
-  pageToken?: string;
+  cursor?: string;
 }
 
 export class DriveStorageMigrationsItemsApi {
@@ -84,8 +84,8 @@ export class DriveStorageMigrationsItemsApi {
 async list(migrationId: string, params?: DriveStorageMigrationsItemsListParams, requestOptions?: ApiRequestOptions): Promise<StorageMigrationsItemsListResponse> {
     const query = buildQueryString([
       { name: 'status', value: params?.status, style: 'form', explode: true, allowReserved: false },
-      { name: 'pageSize', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
-      { name: 'pageToken', value: params?.pageToken, style: 'form', explode: true, allowReserved: false },
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
+      { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
     ]);
     return this.client.request<StorageMigrationsItemsListResponse>(appendQueryString(customApiPath(`/drive/storage/migrations/${serializePathParameter(migrationId, { name: 'migrationId', style: 'simple', explode: false })}/items`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any });
   }
@@ -94,7 +94,7 @@ async list(migrationId: string, params?: DriveStorageMigrationsItemsListParams, 
 export interface DriveStorageMigrationsListParams {
   status?: string;
   pageSize?: number;
-  pageToken?: string;
+  cursor?: string;
 }
 
 export class DriveStorageMigrationsApi {
@@ -110,8 +110,8 @@ export class DriveStorageMigrationsApi {
 async list(params?: DriveStorageMigrationsListParams, requestOptions?: ApiRequestOptions): Promise<StorageMigrationsListResponse> {
     const query = buildQueryString([
       { name: 'status', value: params?.status, style: 'form', explode: true, allowReserved: false },
-      { name: 'pageSize', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
-      { name: 'pageToken', value: params?.pageToken, style: 'form', explode: true, allowReserved: false },
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
+      { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
     ]);
     return this.client.request<StorageMigrationsListResponse>(appendQueryString(customApiPath(`/drive/storage/migrations`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any });
   }
@@ -176,8 +176,8 @@ export interface DriveStorageProviderAccountsListParams {
   mine?: boolean;
   includePlatform?: boolean;
   capabilityCode?: string;
-  bucket?: string;
-  region?: string;
+  cursor?: string;
+  pageSize?: number;
 }
 
 export class DriveStorageProviderAccountsApi {
@@ -198,8 +198,8 @@ async list(params?: DriveStorageProviderAccountsListParams, requestOptions?: Api
       { name: 'mine', value: params?.mine, style: 'form', explode: true, allowReserved: false },
       { name: 'includePlatform', value: params?.includePlatform, style: 'form', explode: true, allowReserved: false },
       { name: 'capabilityCode', value: params?.capabilityCode, style: 'form', explode: true, allowReserved: false },
-      { name: 'bucket', value: params?.bucket, style: 'form', explode: true, allowReserved: false },
-      { name: 'region', value: params?.region, style: 'form', explode: true, allowReserved: false },
+      { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
     ]);
     return this.client.request<StorageProviderAccountsListResponse>(appendQueryString(customApiPath(`/drive/storage/provider-accounts`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any });
   }
@@ -258,6 +258,11 @@ export interface DriveStorageProvidersObjectsContentRetrieveParams {
   region?: string;
 }
 
+export interface DriveStorageProvidersObjectsContentUpdateParams {
+  bucket?: string;
+  region?: string;
+}
+
 export class DriveStorageProvidersObjectsContentApi {
   private client: HttpClient;
 
@@ -276,8 +281,12 @@ export class DriveStorageProvidersObjectsContentApi {
   }
 
 /** Write provider object content */
-  async update(providerId: string, objectKey: string, body: UpdateProviderObjectContent, requestOptions?: ApiRequestOptions): Promise<StorageProvidersObjectsContentUpdateResponse> {
-    return this.client.request<StorageProvidersObjectsContentUpdateResponse>(customApiPath(`/drive/storage/providers/${serializePathParameter(providerId, { name: 'providerId', style: 'simple', explode: false })}/object-contents/${serializePathParameter(objectKey, { name: 'objectKey', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'PUT' as any, body, contentType: 'application/json' });
+  async update(providerId: string, objectKey: string, body: UpdateProviderObjectContent, params?: DriveStorageProvidersObjectsContentUpdateParams, requestOptions?: ApiRequestOptions): Promise<StorageProvidersObjectsContentUpdateResponse> {
+    const query = buildQueryString([
+      { name: 'bucket', value: params?.bucket, style: 'form', explode: true, allowReserved: false },
+      { name: 'region', value: params?.region, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<StorageProvidersObjectsContentUpdateResponse>(appendQueryString(customApiPath(`/drive/storage/providers/${serializePathParameter(providerId, { name: 'providerId', style: 'simple', explode: false })}/object-contents/${serializePathParameter(objectKey, { name: 'objectKey', style: 'simple', explode: false })}`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'PUT' as any, body, contentType: 'application/json' });
   }
 }
 
@@ -488,6 +497,8 @@ async list(providerId: string, requestOptions?: ApiRequestOptions): Promise<Stor
 export interface DriveStorageProvidersListParams {
   providerKind?: string;
   status?: string;
+  cursor?: string;
+  pageSize?: number;
 }
 
 export class DriveStorageProvidersApi {
@@ -510,6 +521,8 @@ async list(params?: DriveStorageProvidersListParams, requestOptions?: ApiRequest
     const query = buildQueryString([
       { name: 'provider_kind', value: params?.providerKind, style: 'form', explode: true, allowReserved: false },
       { name: 'status', value: params?.status, style: 'form', explode: true, allowReserved: false },
+      { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
     ]);
     return this.client.request<StorageProvidersListResponse>(appendQueryString(customApiPath(`/drive/storage/providers`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any });
   }
@@ -593,6 +606,8 @@ export interface DriveStorageProviderBindingsListParams {
   spaceId?: string;
   providerId?: string;
   lifecycleStatus?: 'active' | 'disabled' | 'deleted';
+  cursor?: string;
+  pageSize?: number;
 }
 
 export class DriveStorageProviderBindingsApi {
@@ -612,6 +627,8 @@ export class DriveStorageProviderBindingsApi {
       { name: 'spaceId', value: params?.spaceId, style: 'form', explode: true, allowReserved: false },
       { name: 'providerId', value: params?.providerId, style: 'form', explode: true, allowReserved: false },
       { name: 'lifecycleStatus', value: params?.lifecycleStatus, style: 'form', explode: true, allowReserved: false },
+      { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
     ]);
     return this.client.request<StorageProviderBindingsListResponse>(appendQueryString(customApiPath(`/drive/storage/bindings`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any });
   }

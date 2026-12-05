@@ -3278,7 +3278,7 @@ async fn admin_storage_provider_kinds_list_and_initialize() {
     let init_body_bytes = to_bytes(init_response.into_body(), usize::MAX)
         .await
         .expect("initialize provider kinds response body should be read");
-    assert_eq!(init_status, StatusCode::OK);
+    assert_eq!(init_status, StatusCode::CREATED);
     let init_payload: serde_json::Value = serde_json::from_slice(&init_body_bytes)
         .expect("initialize provider kinds response should be json");
     assert_eq!(

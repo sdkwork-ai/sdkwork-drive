@@ -39,10 +39,12 @@ impl DriveApi {
         self.client.delete(&path, None, None).await
     }
 
-    pub async fn storage_providers_list(&self, provider_kind: Option<&str>, status: Option<&str>) -> Result<StorageProvidersListResponse, SdkworkError> {
+    pub async fn storage_providers_list(&self, provider_kind: Option<&str>, status: Option<&str>, cursor: Option<&str>, page_size: Option<i64>) -> Result<StorageProvidersListResponse, SdkworkError> {
         let query = build_query_string(&[
             QueryParameterSpec::new("provider_kind", provider_kind, "form", true, false, None),
             QueryParameterSpec::new("status", status, "form", true, false, None),
+            QueryParameterSpec::new("cursor", cursor, "form", true, false, None),
+            QueryParameterSpec::new("page_size", page_size, "form", true, false, None),
         ]);
         let path = append_query_string(custom_path(&"/drive/storage/providers".to_string()), &query);
         self.client.get(&path, None, None).await
@@ -196,12 +198,14 @@ impl DriveApi {
     }
 
     /// List Drive storage provider bindings
-    pub async fn storage_provider_bindings_list(&self, binding_scope: Option<&str>, space_id: Option<&str>, provider_id: Option<&str>, lifecycle_status: Option<&str>) -> Result<StorageProviderBindingsListResponse, SdkworkError> {
+    pub async fn storage_provider_bindings_list(&self, binding_scope: Option<&str>, space_id: Option<&str>, provider_id: Option<&str>, lifecycle_status: Option<&str>, cursor: Option<&str>, page_size: Option<i64>) -> Result<StorageProviderBindingsListResponse, SdkworkError> {
         let query = build_query_string(&[
             QueryParameterSpec::new("binding_scope", binding_scope, "form", true, false, None),
             QueryParameterSpec::new("spaceId", space_id, "form", true, false, None),
             QueryParameterSpec::new("providerId", provider_id, "form", true, false, None),
             QueryParameterSpec::new("lifecycleStatus", lifecycle_status, "form", true, false, None),
+            QueryParameterSpec::new("cursor", cursor, "form", true, false, None),
+            QueryParameterSpec::new("page_size", page_size, "form", true, false, None),
         ]);
         let path = append_query_string(custom_path(&"/drive/storage/bindings".to_string()), &query);
         self.client.get(&path, None, None).await
@@ -233,12 +237,16 @@ impl DriveApi {
     }
 
     /// Write provider object content
-    pub async fn storage_providers_objects_content_update(&self, provider_id: &str, object_key: &str, body: &UpdateProviderObjectContent) -> Result<StorageProvidersObjectsContentUpdateResponse, SdkworkError> {
-        let path = custom_path(&format!("/drive/storage/providers/{}/object-contents/{}", serialize_path_parameter(provider_id, PathParameterSpec::new("providerId", "simple", false)), serialize_path_parameter(object_key, PathParameterSpec::new("objectKey", "simple", false))));
+    pub async fn storage_providers_objects_content_update(&self, provider_id: &str, object_key: &str, body: &UpdateProviderObjectContent, bucket: Option<&str>, region: Option<&str>) -> Result<StorageProvidersObjectsContentUpdateResponse, SdkworkError> {
+        let query = build_query_string(&[
+            QueryParameterSpec::new("bucket", bucket, "form", true, false, None),
+            QueryParameterSpec::new("region", region, "form", true, false, None),
+        ]);
+        let path = append_query_string(custom_path(&format!("/drive/storage/providers/{}/object-contents/{}", serialize_path_parameter(provider_id, PathParameterSpec::new("providerId", "simple", false)), serialize_path_parameter(object_key, PathParameterSpec::new("objectKey", "simple", false)))), &query);
         self.client.put(&path, Some(body), None, None, Some("application/json")).await
     }
 
-    pub async fn storage_provider_accounts_list(&self, vendor_code: Option<&str>, status: Option<&str>, search: Option<&str>, scope_type: Option<&str>, owner_user_id: Option<&str>, mine: Option<bool>, include_platform: Option<bool>, capability_code: Option<&str>, bucket: Option<&str>, region: Option<&str>) -> Result<StorageProviderAccountsListResponse, SdkworkError> {
+    pub async fn storage_provider_accounts_list(&self, vendor_code: Option<&str>, status: Option<&str>, search: Option<&str>, scope_type: Option<&str>, owner_user_id: Option<&str>, mine: Option<bool>, include_platform: Option<bool>, capability_code: Option<&str>, cursor: Option<&str>, page_size: Option<i64>) -> Result<StorageProviderAccountsListResponse, SdkworkError> {
         let query = build_query_string(&[
             QueryParameterSpec::new("vendorCode", vendor_code, "form", true, false, None),
             QueryParameterSpec::new("status", status, "form", true, false, None),
@@ -248,8 +256,8 @@ impl DriveApi {
             QueryParameterSpec::new("mine", mine, "form", true, false, None),
             QueryParameterSpec::new("includePlatform", include_platform, "form", true, false, None),
             QueryParameterSpec::new("capabilityCode", capability_code, "form", true, false, None),
-            QueryParameterSpec::new("bucket", bucket, "form", true, false, None),
-            QueryParameterSpec::new("region", region, "form", true, false, None),
+            QueryParameterSpec::new("cursor", cursor, "form", true, false, None),
+            QueryParameterSpec::new("page_size", page_size, "form", true, false, None),
         ]);
         let path = append_query_string(custom_path(&"/drive/storage/provider-accounts".to_string()), &query);
         self.client.get(&path, None, None).await
@@ -274,11 +282,11 @@ impl DriveApi {
         self.client.get(&path, None, None).await
     }
 
-    pub async fn storage_migrations_list(&self, status: Option<&str>, page_size: Option<i64>, page_token: Option<&str>) -> Result<StorageMigrationsListResponse, SdkworkError> {
+    pub async fn storage_migrations_list(&self, status: Option<&str>, page_size: Option<i64>, cursor: Option<&str>) -> Result<StorageMigrationsListResponse, SdkworkError> {
         let query = build_query_string(&[
             QueryParameterSpec::new("status", status, "form", true, false, None),
-            QueryParameterSpec::new("pageSize", page_size, "form", true, false, None),
-            QueryParameterSpec::new("pageToken", page_token, "form", true, false, None),
+            QueryParameterSpec::new("page_size", page_size, "form", true, false, None),
+            QueryParameterSpec::new("cursor", cursor, "form", true, false, None),
         ]);
         let path = append_query_string(custom_path(&"/drive/storage/migrations".to_string()), &query);
         self.client.get(&path, None, None).await
@@ -299,11 +307,11 @@ impl DriveApi {
         self.client.post(&path, Some(body), None, None, Some("application/json")).await
     }
 
-    pub async fn storage_migrations_items_list(&self, migration_id: &str, status: Option<&str>, page_size: Option<i64>, page_token: Option<&str>) -> Result<StorageMigrationsItemsListResponse, SdkworkError> {
+    pub async fn storage_migrations_items_list(&self, migration_id: &str, status: Option<&str>, page_size: Option<i64>, cursor: Option<&str>) -> Result<StorageMigrationsItemsListResponse, SdkworkError> {
         let query = build_query_string(&[
             QueryParameterSpec::new("status", status, "form", true, false, None),
-            QueryParameterSpec::new("pageSize", page_size, "form", true, false, None),
-            QueryParameterSpec::new("pageToken", page_token, "form", true, false, None),
+            QueryParameterSpec::new("page_size", page_size, "form", true, false, None),
+            QueryParameterSpec::new("cursor", cursor, "form", true, false, None),
         ]);
         let path = append_query_string(custom_path(&format!("/drive/storage/migrations/{}/items", serialize_path_parameter(migration_id, PathParameterSpec::new("migrationId", "simple", false)))), &query);
         self.client.get(&path, None, None).await

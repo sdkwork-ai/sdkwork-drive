@@ -876,7 +876,9 @@ pub(crate) struct RunStorageMigrationRequest {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct StorageMigrationQuery {
     pub(crate) status: Option<String>,
+    #[serde(rename = "page_size")]
     pub(crate) page_size: Option<i64>,
+    #[serde(rename = "cursor")]
     pub(crate) page_token: Option<String>,
 }
 
@@ -884,7 +886,9 @@ pub(crate) struct StorageMigrationQuery {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct StorageMigrationItemQuery {
     pub(crate) status: Option<String>,
+    #[serde(rename = "page_size")]
     pub(crate) page_size: Option<i64>,
+    #[serde(rename = "cursor")]
     pub(crate) page_token: Option<String>,
 }
 

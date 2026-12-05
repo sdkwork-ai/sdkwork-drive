@@ -53,10 +53,12 @@ func (a *DriveApi) StorageProviderBindingsDefaultDelete(spaceId *string, spaceTy
     return decodeResult[struct{}](raw)
 }
 
-func (a *DriveApi) StorageProvidersList(providerKind *string, status *string) (sdktypes.StorageProvidersListResponse, error) {
+func (a *DriveApi) StorageProvidersList(providerKind *string, status *string, cursor *string, pageSize *int) (sdktypes.StorageProvidersListResponse, error) {
     query := BuildQueryString([]QueryParameterSpec{
         {Name: "provider_kind", Value: func() interface{} { if providerKind == nil { return nil }; return *providerKind }(), Style: "form", Explode: true, AllowReserved: false},
         {Name: "status", Value: func() interface{} { if status == nil { return nil }; return *status }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "cursor", Value: func() interface{} { if cursor == nil { return nil }; return *cursor }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "page_size", Value: func() interface{} { if pageSize == nil { return nil }; return *pageSize }(), Style: "form", Explode: true, AllowReserved: false},
     })
     raw, err := a.client.Get(AppendQueryString(CustomApiPath("/drive/storage/providers"), query), nil, nil)
     if err != nil {
@@ -298,12 +300,14 @@ func (a *DriveApi) StorageProvidersBucketsList(providerId string, cursor *string
 }
 
 // List Drive storage provider bindings
-func (a *DriveApi) StorageProviderBindingsList(bindingScope *string, spaceId *string, providerId *string, lifecycleStatus *string) (sdktypes.StorageProviderBindingsListResponse, error) {
+func (a *DriveApi) StorageProviderBindingsList(bindingScope *string, spaceId *string, providerId *string, lifecycleStatus *string, cursor *string, pageSize *int) (sdktypes.StorageProviderBindingsListResponse, error) {
     query := BuildQueryString([]QueryParameterSpec{
         {Name: "binding_scope", Value: func() interface{} { if bindingScope == nil { return nil }; return *bindingScope }(), Style: "form", Explode: true, AllowReserved: false},
         {Name: "spaceId", Value: func() interface{} { if spaceId == nil { return nil }; return *spaceId }(), Style: "form", Explode: true, AllowReserved: false},
         {Name: "providerId", Value: func() interface{} { if providerId == nil { return nil }; return *providerId }(), Style: "form", Explode: true, AllowReserved: false},
         {Name: "lifecycleStatus", Value: func() interface{} { if lifecycleStatus == nil { return nil }; return *lifecycleStatus }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "cursor", Value: func() interface{} { if cursor == nil { return nil }; return *cursor }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "page_size", Value: func() interface{} { if pageSize == nil { return nil }; return *pageSize }(), Style: "form", Explode: true, AllowReserved: false},
     })
     raw, err := a.client.Get(AppendQueryString(CustomApiPath("/drive/storage/bindings"), query), nil, nil)
     if err != nil {
@@ -355,8 +359,12 @@ func (a *DriveApi) StorageProvidersObjectsContentRetrieve(providerId string, obj
 }
 
 // Write provider object content
-func (a *DriveApi) StorageProvidersObjectsContentUpdate(providerId string, objectKey string, body sdktypes.UpdateProviderObjectContent) (sdktypes.StorageProvidersObjectsContentUpdateResponse, error) {
-    raw, err := a.client.Put(CustomApiPath(fmt.Sprintf("/drive/storage/providers/%s/object-contents/%s", SerializePathParameter(providerId, PathParameterSpec{Name: "providerId", Style: "simple", Explode: false}), SerializePathParameter(objectKey, PathParameterSpec{Name: "objectKey", Style: "simple", Explode: false}))), body, nil, nil, "application/json")
+func (a *DriveApi) StorageProvidersObjectsContentUpdate(providerId string, objectKey string, body sdktypes.UpdateProviderObjectContent, bucket *string, region *string) (sdktypes.StorageProvidersObjectsContentUpdateResponse, error) {
+    query := BuildQueryString([]QueryParameterSpec{
+        {Name: "bucket", Value: func() interface{} { if bucket == nil { return nil }; return *bucket }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "region", Value: func() interface{} { if region == nil { return nil }; return *region }(), Style: "form", Explode: true, AllowReserved: false},
+    })
+    raw, err := a.client.Put(AppendQueryString(CustomApiPath(fmt.Sprintf("/drive/storage/providers/%s/object-contents/%s", SerializePathParameter(providerId, PathParameterSpec{Name: "providerId", Style: "simple", Explode: false}), SerializePathParameter(objectKey, PathParameterSpec{Name: "objectKey", Style: "simple", Explode: false}))), query), body, nil, nil, "application/json")
     if err != nil {
         var zero sdktypes.StorageProvidersObjectsContentUpdateResponse
         return zero, err
@@ -364,7 +372,7 @@ func (a *DriveApi) StorageProvidersObjectsContentUpdate(providerId string, objec
     return decodeResult[sdktypes.StorageProvidersObjectsContentUpdateResponse](raw)
 }
 
-func (a *DriveApi) StorageProviderAccountsList(vendorCode *string, status *string, search *string, scopeType *string, ownerUserId *string, mine *bool, includePlatform *bool, capabilityCode *string, bucket *string, region *string) (sdktypes.StorageProviderAccountsListResponse, error) {
+func (a *DriveApi) StorageProviderAccountsList(vendorCode *string, status *string, search *string, scopeType *string, ownerUserId *string, mine *bool, includePlatform *bool, capabilityCode *string, cursor *string, pageSize *int) (sdktypes.StorageProviderAccountsListResponse, error) {
     query := BuildQueryString([]QueryParameterSpec{
         {Name: "vendorCode", Value: func() interface{} { if vendorCode == nil { return nil }; return *vendorCode }(), Style: "form", Explode: true, AllowReserved: false},
         {Name: "status", Value: func() interface{} { if status == nil { return nil }; return *status }(), Style: "form", Explode: true, AllowReserved: false},
@@ -374,8 +382,8 @@ func (a *DriveApi) StorageProviderAccountsList(vendorCode *string, status *strin
         {Name: "mine", Value: func() interface{} { if mine == nil { return nil }; return *mine }(), Style: "form", Explode: true, AllowReserved: false},
         {Name: "includePlatform", Value: func() interface{} { if includePlatform == nil { return nil }; return *includePlatform }(), Style: "form", Explode: true, AllowReserved: false},
         {Name: "capabilityCode", Value: func() interface{} { if capabilityCode == nil { return nil }; return *capabilityCode }(), Style: "form", Explode: true, AllowReserved: false},
-        {Name: "bucket", Value: func() interface{} { if bucket == nil { return nil }; return *bucket }(), Style: "form", Explode: true, AllowReserved: false},
-        {Name: "region", Value: func() interface{} { if region == nil { return nil }; return *region }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "cursor", Value: func() interface{} { if cursor == nil { return nil }; return *cursor }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "page_size", Value: func() interface{} { if pageSize == nil { return nil }; return *pageSize }(), Style: "form", Explode: true, AllowReserved: false},
     })
     raw, err := a.client.Get(AppendQueryString(CustomApiPath("/drive/storage/provider-accounts"), query), nil, nil)
     if err != nil {
@@ -416,11 +424,11 @@ func (a *DriveApi) StorageOverviewRetrieve(trendMonths *string) (sdktypes.Storag
     return decodeResult[sdktypes.StorageOverviewRetrieveResponse](raw)
 }
 
-func (a *DriveApi) StorageMigrationsList(status *string, pageSize *int, pageToken *string) (sdktypes.StorageMigrationsListResponse, error) {
+func (a *DriveApi) StorageMigrationsList(status *string, pageSize *int, cursor *string) (sdktypes.StorageMigrationsListResponse, error) {
     query := BuildQueryString([]QueryParameterSpec{
         {Name: "status", Value: func() interface{} { if status == nil { return nil }; return *status }(), Style: "form", Explode: true, AllowReserved: false},
-        {Name: "pageSize", Value: func() interface{} { if pageSize == nil { return nil }; return *pageSize }(), Style: "form", Explode: true, AllowReserved: false},
-        {Name: "pageToken", Value: func() interface{} { if pageToken == nil { return nil }; return *pageToken }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "page_size", Value: func() interface{} { if pageSize == nil { return nil }; return *pageSize }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "cursor", Value: func() interface{} { if cursor == nil { return nil }; return *cursor }(), Style: "form", Explode: true, AllowReserved: false},
     })
     raw, err := a.client.Get(AppendQueryString(CustomApiPath("/drive/storage/migrations"), query), nil, nil)
     if err != nil {
@@ -457,11 +465,11 @@ func (a *DriveApi) StorageMigrationsRun(migrationId string, body *sdktypes.RunSt
     return decodeResult[sdktypes.StorageMigrationsRunResponse](raw)
 }
 
-func (a *DriveApi) StorageMigrationsItemsList(migrationId string, status *string, pageSize *int, pageToken *string) (sdktypes.StorageMigrationsItemsListResponse, error) {
+func (a *DriveApi) StorageMigrationsItemsList(migrationId string, status *string, pageSize *int, cursor *string) (sdktypes.StorageMigrationsItemsListResponse, error) {
     query := BuildQueryString([]QueryParameterSpec{
         {Name: "status", Value: func() interface{} { if status == nil { return nil }; return *status }(), Style: "form", Explode: true, AllowReserved: false},
-        {Name: "pageSize", Value: func() interface{} { if pageSize == nil { return nil }; return *pageSize }(), Style: "form", Explode: true, AllowReserved: false},
-        {Name: "pageToken", Value: func() interface{} { if pageToken == nil { return nil }; return *pageToken }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "page_size", Value: func() interface{} { if pageSize == nil { return nil }; return *pageSize }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "cursor", Value: func() interface{} { if cursor == nil { return nil }; return *cursor }(), Style: "form", Explode: true, AllowReserved: false},
     })
     raw, err := a.client.Get(AppendQueryString(CustomApiPath(fmt.Sprintf("/drive/storage/migrations/%s/items", SerializePathParameter(migrationId, PathParameterSpec{Name: "migrationId", Style: "simple", Explode: false}))), query), nil, nil)
     if err != nil {

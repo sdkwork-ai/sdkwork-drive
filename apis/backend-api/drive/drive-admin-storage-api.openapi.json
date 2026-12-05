@@ -391,6 +391,24 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
           }
         ],
         "responses": {
@@ -3348,6 +3366,24 @@
               ],
               "default": "active"
             }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
           }
         ],
         "responses": {
@@ -3914,6 +3950,30 @@
               "pattern": "^(?!/)(?!.*//)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\u0000).*(?:[^/])$"
             },
             "description": "Drive object key path tail. For content writes the key may end with a slash to create a directory placeholder object with empty content."
+          },
+          {
+            "name": "bucket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 63,
+              "pattern": "^(?!xn--)(?!sthree-)(?!.*\\.\\.)(?!.*\\.-)(?!.*-\\.)(?!\\d+\\.\\d+\\.\\d+\\.\\d+$)(?!.*(-s3alias|--ol-s3|\\.mrap|--x-s3)$)[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+              "description": "Target bucket override for this object operation. Absent means the bucket configured on the storage provider. The provider credentials still apply."
+            }
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 63,
+              "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$",
+              "description": "Region the target bucket lives in, exactly as the bucket inventory reports it on that row. The bucket inventory is an account-level read that spans regions, so this is what lets the operation address the bucket's own regional endpoint per the vendor's own endpoint convention; absent, or a convention that cannot express it, keeps the endpoint the provider configuration stores."
+            }
           }
         ],
         "requestBody": {
@@ -4112,27 +4172,21 @@
             "description": "Only return accounts declaring this capability (for example object_storage for storage providers)."
           },
           {
-            "name": "bucket",
+            "name": "cursor",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "minLength": 3,
-              "maxLength": 63,
-              "pattern": "^(?!xn--)(?!sthree-)(?!.*\\.\\.)(?!.*\\.-)(?!.*-\\.)(?!\\d+\\.\\d+\\.\\d+\\.\\d+$)(?!.*(-s3alias|--ol-s3|\\.mrap|--x-s3)$)[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
-              "description": "Target bucket override for this object operation. Absent means the bucket configured on the storage provider. The provider credentials still apply."
+              "type": "string"
             }
           },
           {
-            "name": "region",
+            "name": "page_size",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 63,
-              "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$",
-              "description": "Region the target bucket lives in, exactly as the bucket inventory reports it on that row. The bucket inventory is an account-level read that spans regions, so this is what lets the operation address the bucket's own regional endpoint per the vendor's own endpoint convention; absent, or a convention that cannot express it, keeps the endpoint the provider configuration stores."
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
             }
           }
         ],
@@ -4642,7 +4696,7 @@
             }
           },
           {
-            "name": "pageSize",
+            "name": "page_size",
             "in": "query",
             "required": false,
             "schema": {
@@ -4652,7 +4706,7 @@
             }
           },
           {
-            "name": "pageToken",
+            "name": "cursor",
             "in": "query",
             "required": false,
             "schema": {
@@ -5135,7 +5189,7 @@
             }
           },
           {
-            "name": "pageSize",
+            "name": "page_size",
             "in": "query",
             "required": false,
             "schema": {
@@ -5145,7 +5199,7 @@
             }
           },
           {
-            "name": "pageToken",
+            "name": "cursor",
             "in": "query",
             "required": false,
             "schema": {

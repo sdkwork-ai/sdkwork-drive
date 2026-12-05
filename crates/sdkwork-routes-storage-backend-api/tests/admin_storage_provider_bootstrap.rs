@@ -109,7 +109,11 @@ async fn bootstrap_initializes_every_vendor_from_an_empty_catalog() {
     assert_eq!(count_kinds(&pool).await, 0, "catalog must start empty");
 
     let (status, body) = post_bootstrap(bootstrap_app(pool.clone())).await;
-    assert_eq!(status, StatusCode::OK, "bootstrap should succeed: {body}");
+    assert_eq!(
+        status,
+        StatusCode::CREATED,
+        "bootstrap should succeed: {body}"
+    );
 
     // The catalog is repaired as part of the same call, so the plane is usable
     // without a second, separately-discovered endpoint.
@@ -153,7 +157,7 @@ async fn bootstrap_does_not_reenable_a_vendor_the_operator_disabled() {
 
     // Seed first (repairs the catalog), then disable one vendor as an operator would.
     let (first_status, _) = post_bootstrap(bootstrap_app(pool.clone())).await;
-    assert_eq!(first_status, StatusCode::OK);
+    assert_eq!(first_status, StatusCode::CREATED);
 
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
         "UPDATE \"{STORAGE_PROVIDER_KIND_TABLE}\" SET enabled = FALSE WHERE provider_kind = 'wasabi'"
@@ -165,7 +169,7 @@ async fn bootstrap_does_not_reenable_a_vendor_the_operator_disabled() {
     let (second_status, body) = post_bootstrap(bootstrap_app(pool.clone())).await;
     assert_eq!(
         second_status,
-        StatusCode::OK,
+        StatusCode::CREATED,
         "re-run should succeed: {body}"
     );
 
@@ -200,11 +204,11 @@ async fn bootstrap_is_idempotent_across_runs() {
     empty_the_kind_catalog(&pool).await;
 
     let (first_status, _) = post_bootstrap(bootstrap_app(pool.clone())).await;
-    assert_eq!(first_status, StatusCode::OK);
+    assert_eq!(first_status, StatusCode::CREATED);
     let providers_after_first = count_providers(&pool).await;
 
     let (second_status, _) = post_bootstrap(bootstrap_app(pool.clone())).await;
-    assert_eq!(second_status, StatusCode::OK);
+    assert_eq!(second_status, StatusCode::CREATED);
 
     assert_eq!(
         count_providers(&pool).await,
@@ -229,7 +233,7 @@ async fn bootstrap_restores_a_soft_deleted_tenant_default_binding() {
 
     // First run creates the plane and the tenant default binding.
     let (first_status, _) = post_bootstrap(bootstrap_app(pool.clone())).await;
-    assert_eq!(first_status, StatusCode::OK);
+    assert_eq!(first_status, StatusCode::CREATED);
     assert_eq!(
         count_active_tenant_default_bindings(&pool).await,
         1,
@@ -258,7 +262,7 @@ async fn bootstrap_restores_a_soft_deleted_tenant_default_binding() {
     let (second_status, body) = post_bootstrap(bootstrap_app(pool.clone())).await;
     assert_eq!(
         second_status,
-        StatusCode::OK,
+        StatusCode::CREATED,
         "re-run should succeed: {body}"
     );
     assert_eq!(

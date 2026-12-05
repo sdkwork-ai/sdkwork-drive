@@ -45,8 +45,10 @@ const ALL_KINDS_PAGE: OffsetPage = OffsetPage {
 fn localized_kind_list_response(
     items: Vec<StorageProviderKindResponse>,
     locale: DriveLocale,
+    status: StatusCode,
 ) -> Response {
     let mut response = success_list_page_simple(items, ALL_KINDS_PAGE, None).into_response();
+    *response.status_mut() = status;
     stamp_locale_headers(&mut response, locale);
     response
 }
@@ -63,7 +65,7 @@ pub(crate) async fn list_storage_provider_kinds(
         .into_iter()
         .map(map_storage_provider_kind)
         .collect::<Vec<_>>();
-    Ok(localized_kind_list_response(items, locale))
+    Ok(localized_kind_list_response(items, locale, StatusCode::OK))
 }
 
 pub(crate) async fn initialize_storage_provider_kinds(
@@ -93,7 +95,11 @@ pub(crate) async fn initialize_storage_provider_kinds(
         .into_iter()
         .map(map_storage_provider_kind)
         .collect::<Vec<_>>();
-    Ok(localized_kind_list_response(items, locale))
+    Ok(localized_kind_list_response(
+        items,
+        locale,
+        StatusCode::CREATED,
+    ))
 }
 
 pub(crate) async fn set_storage_provider_kind_enabled(

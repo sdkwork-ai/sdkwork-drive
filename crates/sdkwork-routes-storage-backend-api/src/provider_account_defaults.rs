@@ -1520,7 +1520,10 @@ pub(crate) async fn initialize_storage_provider_account_defaults(
     State(state): State<AdminStorageState>,
     Extension(ctx): Extension<DriveRequestContext>,
 ) -> Result<
-    StorageListHttpResponse<StorageProviderAccountDefaultResponse>,
+    (
+        StatusCode,
+        StorageListHttpResponse<StorageProviderAccountDefaultResponse>,
+    ),
     (StatusCode, Json<ProblemDetail>),
 > {
     let tenant_id = ctx.resolve_tenant_id()?;
@@ -1698,10 +1701,9 @@ pub(crate) async fn initialize_storage_provider_account_defaults(
     )
     .await?;
 
-    Ok(success_list_page_simple(
-        items,
-        ALL_BUILTIN_KINDS_PAGE,
-        None,
+    Ok((
+        StatusCode::CREATED,
+        success_list_page_simple(items, ALL_BUILTIN_KINDS_PAGE, None),
     ))
 }
 
