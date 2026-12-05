@@ -249,7 +249,9 @@ export function StorageObjectBrowser({ provider, service, initialPrefix = '' }: 
           region: provider.region,
           expiresInSeconds: 600,
         });
-        await downloadPresignedGrant(grant, fileNameOf(object.key));
+        await downloadPresignedGrant(grant, fileNameOf(object.key), {
+          sizeBytes: object.sizeBytes,
+        });
         return;
       }
       const content = await service.readObjectContent(provider.id, object.key, {

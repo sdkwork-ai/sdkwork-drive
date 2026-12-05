@@ -120,6 +120,7 @@ export async function downloadObjectBytes(
     await downloadPresignedGrant(
       grant,
       object.key.split('/').filter(Boolean).at(-1) ?? object.key,
+      { sizeBytes: object.sizeBytes },
     );
     return;
   }

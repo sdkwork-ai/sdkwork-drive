@@ -1,7 +1,10 @@
 /* @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { downloadPresignedGrant } from './presignedDownload';
+import {
+  downloadPresignedGrant,
+  LARGE_DOWNLOAD_NAVIGATION_BYTES,
+} from './presignedDownload';
 
 const grant = {
   url: 'https://bucket.example.com/object?sig=1',
@@ -65,5 +68,20 @@ describe('downloadPresignedGrant', () => {
     await expect(
       downloadPresignedGrant({ ...grant, url: '' }, 'report.pdf'),
     ).rejects.toThrow('presigned download grant carries no url');
+  });
+
+  it('navigates directly for very large objects instead of buffering them in memory', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('URL', { createObjectURL: vi.fn(), revokeObjectURL: vi.fn() });
+
+    await downloadPresignedGrant(grant, 'backup.tar', {
+      sizeBytes: LARGE_DOWNLOAD_NAVIGATION_BYTES + 1,
+    });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(clicked).toHaveLength(1);
+    expect(clicked[0].href).toBe(grant.url);
+    expect(clicked[0].target).toBe('_blank');
   });
 });
