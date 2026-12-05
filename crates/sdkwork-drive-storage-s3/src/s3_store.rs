@@ -561,7 +561,7 @@ impl S3DriveObjectStore {
                 builder = builder.checksum_sha256(checksum);
             }
         }
-        if let Some(mode) = self.config.server_side_encryption_mode.as_deref() {
+        if let Some(mode) = self.config.wire_server_side_encryption() {
             builder = builder.server_side_encryption(ServerSideEncryption::from(mode));
         }
         if let Some(class) = self.config.default_storage_class.as_deref() {
@@ -623,7 +623,7 @@ impl DriveObjectStore for S3DriveObjectStore {
                 builder = builder.checksum_sha256(checksum);
             }
         }
-        if let Some(mode) = self.config.server_side_encryption_mode.as_deref() {
+        if let Some(mode) = self.config.wire_server_side_encryption() {
             builder = builder.server_side_encryption(ServerSideEncryption::from(mode));
         }
         if let Some(class) = self.config.default_storage_class.as_deref() {
@@ -944,7 +944,7 @@ impl DriveObjectStore for S3DriveObjectStore {
                 ));
             }
         }
-        if let Some(mode) = self.config.server_side_encryption_mode.as_deref() {
+        if let Some(mode) = self.config.wire_server_side_encryption() {
             builder = builder.server_side_encryption(ServerSideEncryption::from(mode));
         }
         if let Some(class) = self.config.default_storage_class.as_deref() {
@@ -979,7 +979,7 @@ impl DriveObjectStore for S3DriveObjectStore {
         if let Some(content_type) = request.content_type {
             builder = builder.content_type(content_type);
         }
-        if let Some(mode) = self.config.server_side_encryption_mode.as_deref() {
+        if let Some(mode) = self.config.wire_server_side_encryption() {
             builder = builder.server_side_encryption(ServerSideEncryption::from(mode));
         }
         if let Some(class) = self.config.default_storage_class.as_deref() {

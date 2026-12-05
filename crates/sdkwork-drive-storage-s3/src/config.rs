@@ -441,6 +441,29 @@ impl S3StoreConfig {
         self
     }
 
+    /// Wire value for the configured server-side-encryption token.
+    ///
+    /// The console stores the vendor-neutral `KMS` token for the Chinese
+    /// vendors, but COS's S3-compatible API follows the AWS S3 wire contract
+    /// (`aws:kms`). Translate only that token, and only for COS, so a
+    /// non-standard value never reaches the AWS SDK.
+    pub fn wire_server_side_encryption(&self) -> Option<&str> {
+        self.server_side_encryption_mode.as_deref().map(|mode| {
+            if mode == "KMS"
+                && matches!(
+                    self.provider_profile,
+                    S3ProviderProfile::AwsS3
+                        | S3ProviderProfile::TencentCos
+                        | S3ProviderProfile::TencentCosInternational
+                )
+            {
+                "aws:kms"
+            } else {
+                mode
+            }
+        })
+    }
+
     /// Endpoint the account-level bucket inventory (`ListBuckets`) is read from.
     ///
     /// Normally the configured endpoint. Vendors that publish the inventory on a

@@ -885,6 +885,37 @@ fn object_write_defaults_are_normalized_and_kept_on_the_store_config() {
     assert_eq!(config.default_storage_class.as_deref(), Some("STANDARD_IA"));
 }
 
+/// COS's S3-compatible API follows the AWS wire contract: SSE-KMS is
+/// `aws:kms`, not the console's vendor-neutral `KMS`. Other vendors keep their
+/// own token.
+#[test]
+fn tencent_cos_kms_is_translated_to_the_s3_wire_value() {
+    let mut config = test_config();
+    config.provider_profile = S3ProviderProfile::TencentCos;
+    config.server_side_encryption_mode = Some("KMS".to_string());
+    assert_eq!(config.wire_server_side_encryption(), Some("aws:kms"));
+
+    config.provider_profile = S3ProviderProfile::TencentCosInternational;
+    assert_eq!(config.wire_server_side_encryption(), Some("aws:kms"));
+
+    config.provider_profile = S3ProviderProfile::AliyunOss;
+    assert_eq!(
+        config.wire_server_side_encryption(),
+        Some("KMS"),
+        "Aliyun OSS uses the KMS token on its S3-compatible API"
+    );
+
+    config.provider_profile = S3ProviderProfile::AwsS3;
+    config.server_side_encryption_mode = Some("KMS".to_string());
+    assert_eq!(
+        config.wire_server_side_encryption(),
+        Some("aws:kms"),
+        "AWS never accepts the bare KMS token"
+    );
+    config.server_side_encryption_mode = Some("aws:kms".to_string());
+    assert_eq!(config.wire_server_side_encryption(), Some("aws:kms"));
+}
+
 fn with_env_lock(action: impl FnOnce()) {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
