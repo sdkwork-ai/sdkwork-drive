@@ -470,8 +470,12 @@ impl S3StoreConfig {
         let Some(index) = host_lower.find(&configured_lower) else {
             return None;
         };
+        // Hostnames are case-insensitive and every vendor publishes a lowercase
+        // host, so the swapped-in token is lowercased even when the region code
+        // is stored uppercase (`SHANGHAI` → `ks3-cn-shanghai...`).
+        let host_region = region.to_ascii_lowercase();
         let mut host = host.to_owned();
-        host.replace_range(index..index + configured_region.len(), region);
+        host.replace_range(index..index + configured_region.len(), &host_region);
         Some(match path {
             Some(path) => format!("{scheme}://{host}/{path}"),
             None => format!("{scheme}://{host}"),

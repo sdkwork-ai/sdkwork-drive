@@ -73,6 +73,7 @@ export default {
   selectTypeDesc: '选择存储提供商类型。',
   customKind: '自定义类型名称',
   customKindPlaceholder: 'minio, wasabi',
+  customKindInvalid: '请使用 2-32 位小写字母、数字、下划线或连字符。',
   providerId: '提供商 ID',
   providerIdPlaceholder: 'my-s3-provider',
   providerIdInvalid: '无法生成有效的提供商 ID',

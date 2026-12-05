@@ -654,7 +654,17 @@ export function StorageProviderEditor({
      * picking one.
      */
     if (endpointMismatch) e.endpointUrl = t('endpointMismatchError');
-    if (providerKind === 'custom' && !customKind.trim()) e.customKind = t('required');
+    if (providerKind === 'custom') {
+      // The server/DDL contract for a parameterized kind is
+      // `^custom:[a-z0-9_-]{2,32}$`; validating only "non-empty" let names like
+      // `My Vendor` through the form and fail as a 422 at submit time.
+      const suffix = customKind.trim();
+      if (!suffix) {
+        e.customKind = t('required');
+      } else if (!/^[a-z0-9_-]{2,32}$/.test(suffix)) {
+        e.customKind = t('customKindInvalid');
+      }
+    }
     if (!isEditing && !generatedId.trim()) {
       return false;
     }

@@ -932,3 +932,105 @@ pub(crate) struct StorageMigrationRunResponse {
     pub(crate) failed_this_batch: i64,
     pub(crate) completed: bool,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `API_SPEC.md` §13.6: every int64 wire field is a decimal string.
+    ///
+    /// The generated Go/Rust/Java SDKs type these fields as `string`, so a JSON
+    /// number makes the whole response undecodable for them. These assertions
+    /// are the cheap, database-free guard for the six response families that
+    /// had drifted.
+    #[test]
+    fn int64_wire_fields_are_serialized_as_decimal_strings() {
+        let provider = StorageProviderResponse {
+            id: "provider-1".to_owned(),
+            provider_kind: "s3_compatible".to_owned(),
+            name: "S3".to_owned(),
+            endpoint_url: "https://s3.us-east-1.amazonaws.com".to_owned(),
+            region: Some("us-east-1".to_owned()),
+            bucket: "tenant-assets".to_owned(),
+            path_style: false,
+            strict_tls: true,
+            credential_ref: Some("plain:***".to_owned()),
+            provider_account_id: None,
+            server_side_encryption_mode: None,
+            default_storage_class: None,
+            status: "active".to_owned(),
+            version: 7,
+            credential_configured: true,
+        };
+        let provider_json = serde_json::to_value(&provider).expect("provider must serialize");
+        assert_eq!(provider_json["version"], "7");
+
+        let kind = StorageProviderKindResponse {
+            provider_kind: "tencent_cos".to_owned(),
+            display_name: "Tencent COS".to_owned(),
+            enabled: true,
+            sort_order: 3,
+            version: 2,
+            config_count: 5,
+        };
+        let kind_json = serde_json::to_value(&kind).expect("kind must serialize");
+        assert_eq!(kind_json["sortOrder"], "3");
+        assert_eq!(kind_json["version"], "2");
+        assert_eq!(kind_json["configCount"], "5");
+
+        let bucket = ProviderBucketListItemResponse {
+            bucket: "tenant-assets".to_owned(),
+            configured: true,
+            exists: true,
+            creation_date_epoch_ms: Some(1_780_531_200_000),
+            region: Some("us-east-1".to_owned()),
+        };
+        let bucket_json = serde_json::to_value(&bucket).expect("bucket must serialize");
+        assert_eq!(bucket_json["creationDateEpochMs"], "1780531200000");
+
+        let object = ProviderObjectResponse {
+            provider_id: "provider-1".to_owned(),
+            bucket: "tenant-assets".to_owned(),
+            object_kind: "object".to_owned(),
+            object_key: "objects/file-a.bin".to_owned(),
+            content_length: 128,
+            content_type: Some("application/octet-stream".to_owned()),
+            etag: None,
+            version_id: None,
+            storage_class: None,
+            last_modified_epoch_ms: Some(1_780_531_200_000),
+        };
+        let object_json = serde_json::to_value(&object).expect("object must serialize");
+        assert_eq!(object_json["contentLength"], "128");
+        assert_eq!(object_json["lastModifiedEpochMs"], "1780531200000");
+
+        let content = ProviderObjectContentResponse {
+            provider_id: "provider-1".to_owned(),
+            bucket: "tenant-assets".to_owned(),
+            object_key: "objects/file-a.bin".to_owned(),
+            content_type: None,
+            size_bytes: 11,
+            encoding: "utf8".to_owned(),
+            content: "hello world".to_owned(),
+            checksum_sha256: "abc".to_owned(),
+        };
+        let content_json = serde_json::to_value(&content).expect("content must serialize");
+        assert_eq!(content_json["sizeBytes"], "11");
+
+        let binding = StorageProviderBindingResponse {
+            id: "binding-1".to_owned(),
+            tenant_id: "100001".to_owned(),
+            space_id: None,
+            provider_id: "provider-1".to_owned(),
+            binding_scope: "tenant".to_owned(),
+            purpose: "primary".to_owned(),
+            storage_root_prefix: "tenants/100001".to_owned(),
+            lifecycle_status: "active".to_owned(),
+            version: 4,
+            storage_provider: provider,
+        };
+        let binding_json = serde_json::to_value(&binding).expect("binding must serialize");
+        assert_eq!(binding_json["version"], "4");
+        assert_eq!(binding_json["storageProvider"]["version"], "7");
+    }
+}

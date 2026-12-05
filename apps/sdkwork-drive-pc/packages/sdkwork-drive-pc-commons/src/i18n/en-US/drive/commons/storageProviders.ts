@@ -69,6 +69,7 @@ export default {
   selectTypeDesc: 'Select the storage provider type.',
   customKind: 'Custom kind name',
   customKindPlaceholder: 'minio, wasabi',
+  customKindInvalid: 'Use 2-32 lowercase letters, digits, underscores or hyphens.',
   providerId: 'Provider ID',
   providerIdPlaceholder: 'my-s3-provider',
   providerIdInvalid: 'Could not generate a valid provider ID',
