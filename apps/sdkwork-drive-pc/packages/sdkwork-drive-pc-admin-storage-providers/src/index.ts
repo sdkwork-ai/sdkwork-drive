@@ -17,7 +17,7 @@ export { StorageProviderKindsAdminPage } from './pages/StorageProviderKindsAdmin
 // 弹窗与它的 CRUD 都在那个包里，这里只保留服务商配置自身的页面。
 // 对象 key 的展示派生值由两个浏览器共用，所以从本包导出而不是各写一份。
 export { fileNameOf, parentPrefixOf, relativeObjectPath } from './utils/objectKeyUtils';
-export { downloadPresignedGrant } from 'sdkwork-drive-pc-commons';
+export { downloadPresignedGrant } from 'sdkwork-drive-pc-admin-core';
 export {
   MULTIPART_CONCURRENCY,
   MULTIPART_MAX_PARTS,
