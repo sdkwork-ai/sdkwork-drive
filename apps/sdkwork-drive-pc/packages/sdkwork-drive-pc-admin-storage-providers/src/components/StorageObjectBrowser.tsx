@@ -14,7 +14,7 @@ import { formatDriveBytes, MAX_OBJECT_CONTENT_BYTES } from 'sdkwork-drive-pc-com
 import { formatDriveDateTime } from '../utils/formatDriveTimestamp';
 import { formatMutationError } from '../utils/mutationError';
 import { fileNameOf, parentPrefixOf } from '../utils/objectKeyUtils';
-import { downloadPresignedGrant } from '../utils/presignedDownload';
+import { downloadPresignedGrant } from 'sdkwork-drive-pc-commons';
 import {
   MultipartUploadError,
   uploadObjectInParts,

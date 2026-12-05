@@ -4,7 +4,7 @@ import type {
   StorageProviderAdminService,
   StorageProviderObjectView,
 } from 'sdkwork-drive-pc-admin-storage-providers';
-import { downloadPresignedGrant } from 'sdkwork-drive-pc-admin-storage-providers';
+import { downloadPresignedGrant } from 'sdkwork-drive-pc-commons';
 
 /**
  * 单次对象内容读写的字节上限（8 MiB），与后端 `storageProviders.objects.content.*` 一致。

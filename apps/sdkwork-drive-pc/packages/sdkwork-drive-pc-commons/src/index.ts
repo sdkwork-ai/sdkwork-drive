@@ -12,3 +12,4 @@ export * from './utils/driveConflictError';
 export * from './utils/driveSensitiveConfirm';
 export * from './utils/resolveUniqueSiblingName';
 export * from './utils/storageLimits';
+export * from './utils/presignedDownload';

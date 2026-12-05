@@ -1,4 +1,9 @@
-import type { StorageProviderDownloadGrantView } from '../types/storageProviderAdminTypes';
+/** A vendor pre-signed download grant. */
+export interface PresignedDownloadGrant {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+}
 
 /**
  * 把一个预签名下载授权交给浏览器。
@@ -10,7 +15,7 @@ import type { StorageProviderDownloadGrantView } from '../types/storageProviderA
  * 延迟 60 秒再释放 object URL：部分浏览器在同步 revoke 之后会中断尚未开始的下载。
  */
 export async function downloadPresignedGrant(
-  grant: StorageProviderDownloadGrantView,
+  grant: PresignedDownloadGrant,
   fileName: string,
 ): Promise<void> {
   if (!grant.url) {
