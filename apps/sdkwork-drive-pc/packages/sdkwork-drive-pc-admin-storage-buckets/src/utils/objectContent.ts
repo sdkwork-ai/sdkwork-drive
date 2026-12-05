@@ -4,6 +4,7 @@ import type {
   StorageProviderAdminService,
   StorageProviderObjectView,
 } from 'sdkwork-drive-pc-admin-storage-providers';
+import { downloadPresignedGrant } from 'sdkwork-drive-pc-admin-storage-providers';
 
 /**
  * 单次对象内容读写的字节上限（8 MiB），与后端 `storageProviders.objects.content.*` 一致。
@@ -108,6 +109,20 @@ export async function downloadObjectBytes(
   scope: ObjectContentScope,
   object: StorageProviderObjectView,
 ): Promise<void> {
+  // 超过内联内容通道上限的对象走厂商域名直下；这条路径对大小没有上限。
+  if (object.sizeBytes > MAX_OBJECT_CONTENT_BYTES) {
+    const grant = await scope.service.presignDownload(scope.providerId, {
+      objectKey: object.key,
+      bucket: scope.bucket,
+      region: scope.region,
+      expiresInSeconds: 600,
+    });
+    await downloadPresignedGrant(
+      grant,
+      object.key.split('/').filter(Boolean).at(-1) ?? object.key,
+    );
+    return;
+  }
   const content = await scope.service.readObjectContent(scope.providerId, object.key, {
     bucket: scope.bucket,
     region: scope.region,

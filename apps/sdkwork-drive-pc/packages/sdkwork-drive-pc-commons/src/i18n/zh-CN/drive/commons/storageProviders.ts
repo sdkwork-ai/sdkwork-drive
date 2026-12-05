@@ -554,6 +554,7 @@ export default {
   bucketsBrowserDeleteSelectedConfirm: '确定删除所选的 {count} 个对象？对象存储的删除不可撤销。',
   bucketsBrowserDeletedCount: '已删除 {deleted} / {total}',
   bucketsBrowserSelectionSkipped: '已跳过 {folders} 个目录与 {tooLarge} 个超过 {limit} 的对象；单个动作最多下载 20 个文件。',
+  bucketsBrowserSelectionSkippedFolders: '已跳过 {folders} 个目录；单个动作最多下载 20 个文件。',
   bucketsBrowserDropHint: '松开鼠标即可上传到当前目录',
   bucketsBrowserUploadPayloadTooLarge:
     '服务端拒绝了这次请求的体积：对象内容以 base64 传输，请求体约为文件大小的 1.37 倍，{limit} 的对象会产生约 {request} 的请求体。请改用更小的文件，或调大服务端的请求体上限（limits.maxRequestBodyBytes）。',

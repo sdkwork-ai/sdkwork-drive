@@ -567,6 +567,30 @@ pub(crate) struct ProviderObjectUploadPartGrantsResponse {
     pub(crate) parts: Vec<ProviderObjectUploadPartGrantResponse>,
 }
 
+/// 单个对象的预签名下载授权请求。
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct PresignProviderObjectDownloadRequest {
+    pub(crate) object_key: String,
+    pub(crate) expires_in_seconds: Option<u32>,
+}
+
+/// 单个对象的预签名下载授权。
+///
+/// `headers` 是签名的一部分，客户端必须原样带上；`url` 指向厂商，字节不回本服务。
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ProviderObjectDownloadGrantResponse {
+    pub(crate) provider_id: String,
+    pub(crate) bucket: String,
+    pub(crate) object_key: String,
+    pub(crate) method: String,
+    pub(crate) url: String,
+    pub(crate) headers: DriveObjectHeaders,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub(crate) expires_at_epoch_ms: i64,
+}
+
 /// 完成分片上传时提交的一个分片：厂商返回的 ETag + 分片号。
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

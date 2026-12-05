@@ -17,6 +17,24 @@ export { StorageProviderKindsAdminPage } from './pages/StorageProviderKindsAdmin
 // 弹窗与它的 CRUD 都在那个包里，这里只保留服务商配置自身的页面。
 // 对象 key 的展示派生值由两个浏览器共用，所以从本包导出而不是各写一份。
 export { fileNameOf, parentPrefixOf, relativeObjectPath } from './utils/objectKeyUtils';
+export { downloadPresignedGrant } from './utils/presignedDownload';
+export {
+  MULTIPART_CONCURRENCY,
+  MULTIPART_MAX_PARTS,
+  MULTIPART_PART_ATTEMPTS,
+  MULTIPART_PART_SIZE_BYTES,
+  MULTIPART_PRESIGN_BATCH_SIZE,
+  MULTIPART_THRESHOLD_BYTES,
+  MultipartUploadError,
+  planUploadParts,
+  uploadObjectInParts,
+} from './utils/multipartUpload';
+export type {
+  MultipartUploadFailureKind,
+  MultipartUploadPart,
+  MultipartUploadProgress,
+  UploadObjectInPartsOptions,
+} from './utils/multipartUpload';
 export { formatMutationError, isPayloadTooLargeError } from './utils/mutationError';
 // 时间显示只有一处实现：服务层只搬 ISO，格式化跟着宿主语言走，两个存储包共用。
 export { formatDriveDate, formatDriveDateTime } from './utils/formatDriveTimestamp';
@@ -89,9 +107,11 @@ export type {
   CompleteStorageProviderMultipartUploadInput,
   CreateStorageProviderMultipartUploadInput,
   PresignStorageProviderUploadPartsInput,
+  PresignStorageProviderDownloadInput,
   StorageProviderMultipartUploadView,
   StorageProviderUploadPartGrantView,
   StorageProviderUploadPartGrantsView,
+  StorageProviderDownloadGrantView,
   ListStorageProvidersInput,
   ListStorageProvidersPageResult,
   ListStorageProviderObjectsInput,

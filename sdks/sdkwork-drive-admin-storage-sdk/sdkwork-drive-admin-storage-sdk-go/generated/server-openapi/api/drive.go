@@ -549,6 +549,20 @@ func (a *DriveApi) StorageProvidersInitialize(providerId string, body *sdktypes.
     return decodeResult[sdktypes.StorageProvidersInitializeResponse](raw)
 }
 
+// Create a presigned download grant for a provider object
+func (a *DriveApi) StorageProvidersObjectsPresignedDownloadCreate(providerId string, body sdktypes.PresignProviderObjectDownloadRequest, bucket *string, region *string) (sdktypes.StorageProvidersObjectsPresignedDownloadCreateResponse201, error) {
+    query := BuildQueryString([]QueryParameterSpec{
+        {Name: "bucket", Value: func() interface{} { if bucket == nil { return nil }; return *bucket }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "region", Value: func() interface{} { if region == nil { return nil }; return *region }(), Style: "form", Explode: true, AllowReserved: false},
+    })
+    raw, err := a.client.Post(AppendQueryString(CustomApiPath(fmt.Sprintf("/drive/storage/providers/%s/objects/download-grants", SerializePathParameter(providerId, PathParameterSpec{Name: "providerId", Style: "simple", Explode: false}))), query), body, nil, nil, "application/json")
+    if err != nil {
+        var zero sdktypes.StorageProvidersObjectsPresignedDownloadCreateResponse201
+        return zero, err
+    }
+    return decodeResult[sdktypes.StorageProvidersObjectsPresignedDownloadCreateResponse201](raw)
+}
+
 type PathParameterSpec struct {
     Name    string
     Style   string

@@ -54,6 +54,8 @@ export type { BusinessStorageBinding } from './business-storage-binding';
 export type { UpdateBusinessStorageBindingRequest } from './update-business-storage-binding-request';
 export type { StorageProviderInitialization } from './storage-provider-initialization';
 export type { InitializeStorageProviderRequest } from './initialize-storage-provider-request';
+export type { PresignProviderObjectDownloadRequest } from './presign-provider-object-download-request';
+export type { ProviderObjectDownloadGrant } from './provider-object-download-grant';
 export type { SdkWorkResourceData } from './sdk-work-resource-data';
 export type { SdkWorkPageData } from './sdk-work-page-data';
 export type { SdkWorkCommandData } from './sdk-work-command-data';
@@ -101,3 +103,4 @@ export type { StorageLogicalBucketsUpdateResponse } from './storage-logical-buck
 export type { StorageBusinessBindingsListResponse } from './storage-business-bindings-list-response';
 export type { StorageBusinessBindingsUpdateResponse } from './storage-business-bindings-update-response';
 export type { StorageProvidersInitializeResponse } from './storage-providers-initialize-response';
+export type { StorageProvidersObjectsPresignedDownloadCreateResponse201 } from './storage-providers-objects-presigned-download-create-response201';

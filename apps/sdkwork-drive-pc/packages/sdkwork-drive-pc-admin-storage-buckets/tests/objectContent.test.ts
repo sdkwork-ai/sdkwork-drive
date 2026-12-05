@@ -46,7 +46,10 @@ beforeAll(() => {
   }
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe('objectContent', () => {
   it('reads bytes with the bucket and forwards the abort signal', async () => {
@@ -124,6 +127,48 @@ describe('objectContent', () => {
       bucket: BUCKET,
     });
     expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it('downloads an object above the inline limit through the presigned channel', async () => {
+    const presignDownload = vi.fn(async () => ({
+      providerId: PROVIDER_ID,
+      bucket: BUCKET,
+      objectKey: 'big/file.bin',
+      method: 'GET',
+      url: 'https://cos.example.com/big/file.bin?sign=test',
+      headers: {},
+      expiresAtEpochMs: 1_780_531_200_000,
+    }));
+    const readObjectContent = vi.fn();
+    const service = {
+      presignDownload,
+      readObjectContent,
+    } as unknown as StorageProviderAdminService;
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    // The fetch path needs a real Response; make it fail so the helper falls
+    // back to navigating to the signed URL (the CORS-unconfigured case).
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      throw new Error('cors blocked');
+    }));
+    const object = {
+      key: 'big/file.bin',
+      sizeBytes: MAX_OBJECT_CONTENT_BYTES + 1,
+      contentType: 'application/octet-stream',
+    } as StorageProviderObjectView;
+
+    await downloadObjectBytes({ bucket: BUCKET, providerId: PROVIDER_ID, service }, object);
+
+    expect(presignDownload).toHaveBeenCalledWith(PROVIDER_ID, {
+      objectKey: 'big/file.bin',
+      bucket: BUCKET,
+      region: undefined,
+      expiresInSeconds: 600,
+    });
+    expect(readObjectContent).not.toHaveBeenCalled();
+    expect(click).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 
   it('documents the identical inline limit the backend enforces', () => {

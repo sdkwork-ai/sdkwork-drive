@@ -1,7 +1,7 @@
 import { customApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { AbortProviderObjectMultipartUploadRequest, CompleteProviderObjectMultipartUploadRequest, CopyProviderObjectRequest, CreateProviderObjectMultipartUploadRequest, CreateStorageMigrationRequest, CreateStorageProviderAccountRequest, CreateStorageProviderRequest, InitializeStorageProviderRequest, PresignProviderObjectUploadPartsRequest, RotateStorageProviderCredentialRequest, RunStorageMigrationRequest, SetDefaultStorageProviderBindingRequest, SetStorageProviderKindEnabledRequest, StorageBusinessBindingsListResponse, StorageBusinessBindingsUpdateResponse, StorageLogicalBucketsListResponse, StorageLogicalBucketsUpdateResponse, StorageMigrationsCancelResponse, StorageMigrationsCreateResponse, StorageMigrationsItemsListResponse, StorageMigrationsListResponse, StorageMigrationsRetrieveResponse, StorageMigrationsRunResponse, StorageOverviewRetrieveResponse, StorageProviderAccountDefaultsCreateResponse201, StorageProviderAccountsCreateResponse201, StorageProviderAccountsListResponse, StorageProviderBindingsDefaultRetrieveResponse, StorageProviderBindingsDefaultUpdateResponse, StorageProviderBindingsListResponse, StorageProviderKindsCreateResponse201, StorageProviderKindsListResponse, StorageProviderKindsUpdateResponse, StorageProvidersActivateResponse, StorageProvidersBucketRetrieveResponse, StorageProvidersBucketsListResponse, StorageProvidersBucketUpdateResponse, StorageProvidersCapabilitiesListResponse, StorageProvidersCreateResponse201, StorageProvidersCredentialsRotateResponse, StorageProvidersDeactivateResponse, StorageProvidersInitializeResponse, StorageProvidersListResponse, StorageProvidersObjectsContentRetrieveResponse, StorageProvidersObjectsContentUpdateResponse, StorageProvidersObjectsCopyResponse, StorageProvidersObjectsListResponse, StorageProvidersObjectsMultipartUploadAbortResponse, StorageProvidersObjectsMultipartUploadCompleteResponse, StorageProvidersObjectsMultipartUploadCreateResponse, StorageProvidersObjectsMultipartUploadPartsPresignResponse, StorageProvidersObjectsRetrieveResponse, StorageProvidersRetrieveResponse, StorageProvidersTestResponse, StorageProvidersUpdateResponse, UpdateBusinessStorageBindingRequest, UpdateProviderObjectContent, UpdateStorageLogicalBucketRequest, UpdateStorageProviderRequest } from '../types';
+import type { AbortProviderObjectMultipartUploadRequest, CompleteProviderObjectMultipartUploadRequest, CopyProviderObjectRequest, CreateProviderObjectMultipartUploadRequest, CreateStorageMigrationRequest, CreateStorageProviderAccountRequest, CreateStorageProviderRequest, InitializeStorageProviderRequest, PresignProviderObjectDownloadRequest, PresignProviderObjectUploadPartsRequest, RotateStorageProviderCredentialRequest, RunStorageMigrationRequest, SetDefaultStorageProviderBindingRequest, SetStorageProviderKindEnabledRequest, StorageBusinessBindingsListResponse, StorageBusinessBindingsUpdateResponse, StorageLogicalBucketsListResponse, StorageLogicalBucketsUpdateResponse, StorageMigrationsCancelResponse, StorageMigrationsCreateResponse, StorageMigrationsItemsListResponse, StorageMigrationsListResponse, StorageMigrationsRetrieveResponse, StorageMigrationsRunResponse, StorageOverviewRetrieveResponse, StorageProviderAccountDefaultsCreateResponse201, StorageProviderAccountsCreateResponse201, StorageProviderAccountsListResponse, StorageProviderBindingsDefaultRetrieveResponse, StorageProviderBindingsDefaultUpdateResponse, StorageProviderBindingsListResponse, StorageProviderKindsCreateResponse201, StorageProviderKindsListResponse, StorageProviderKindsUpdateResponse, StorageProvidersActivateResponse, StorageProvidersBucketRetrieveResponse, StorageProvidersBucketsListResponse, StorageProvidersBucketUpdateResponse, StorageProvidersCapabilitiesListResponse, StorageProvidersCreateResponse201, StorageProvidersCredentialsRotateResponse, StorageProvidersDeactivateResponse, StorageProvidersInitializeResponse, StorageProvidersListResponse, StorageProvidersObjectsContentRetrieveResponse, StorageProvidersObjectsContentUpdateResponse, StorageProvidersObjectsCopyResponse, StorageProvidersObjectsListResponse, StorageProvidersObjectsMultipartUploadAbortResponse, StorageProvidersObjectsMultipartUploadCompleteResponse, StorageProvidersObjectsMultipartUploadCreateResponse, StorageProvidersObjectsMultipartUploadPartsPresignResponse, StorageProvidersObjectsPresignedDownloadCreateResponse201, StorageProvidersObjectsRetrieveResponse, StorageProvidersRetrieveResponse, StorageProvidersTestResponse, StorageProvidersUpdateResponse, UpdateBusinessStorageBindingRequest, UpdateProviderObjectContent, UpdateStorageLogicalBucketRequest, UpdateStorageProviderRequest } from '../types';
 
 
 export interface DriveStorageBusinessBindingsListParams {
@@ -230,6 +230,29 @@ async update(providerKind: string, body: SetStorageProviderKindEnabledRequest, r
   }
 }
 
+export interface DriveStorageProvidersObjectsPresignedDownloadCreateParams {
+  bucket?: string;
+  region?: string;
+}
+
+export class DriveStorageProvidersObjectsPresignedDownloadApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** Create a presigned download grant for a provider object */
+  async create(providerId: string, body: PresignProviderObjectDownloadRequest, params?: DriveStorageProvidersObjectsPresignedDownloadCreateParams, requestOptions?: ApiRequestOptions): Promise<StorageProvidersObjectsPresignedDownloadCreateResponse201> {
+    const query = buildQueryString([
+      { name: 'bucket', value: params?.bucket, style: 'form', explode: true, allowReserved: false },
+      { name: 'region', value: params?.region, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<StorageProvidersObjectsPresignedDownloadCreateResponse201>(appendQueryString(customApiPath(`/drive/storage/providers/${serializePathParameter(providerId, { name: 'providerId', style: 'simple', explode: false })}/objects/download-grants`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json' });
+  }
+}
+
 export interface DriveStorageProvidersObjectsContentRetrieveParams {
   bucket?: string;
   region?: string;
@@ -357,11 +380,13 @@ export class DriveStorageProvidersObjectsApi {
   private client: HttpClient;
   public readonly multipartUpload: DriveStorageProvidersObjectsMultipartUploadApi;
   public readonly content: DriveStorageProvidersObjectsContentApi;
+  public readonly presignedDownload: DriveStorageProvidersObjectsPresignedDownloadApi;
 
   constructor(client: HttpClient) {
     this.client = client;
     this.multipartUpload = new DriveStorageProvidersObjectsMultipartUploadApi(client);
     this.content = new DriveStorageProvidersObjectsContentApi(client);
+    this.presignedDownload = new DriveStorageProvidersObjectsPresignedDownloadApi(client);
   }
 
 
@@ -525,12 +550,12 @@ async test(providerId: string, requestOptions?: ApiRequestOptions): Promise<Stor
 
 export interface DriveStorageProviderBindingsDefaultRetrieveParams {
   spaceId?: string;
-  spaceType?: 'personal' | 'team' | 'knowledge_base' | 'ai_generated' | 'git_repository' | 'deployment' | 'app_upload' | 'im' | 'rtc' | 'notary' | 'website' | 'documents';
+  spaceType?: 'personal' | 'team' | 'knowledge_base' | 'ai_generated' | 'git_repository' | 'deployment' | 'app_upload' | 'im' | 'rtc' | 'notary' | 'website' | 'documents' | 'certificate';
 }
 
 export interface DriveStorageProviderBindingsDefaultDeleteParams {
   spaceId?: string;
-  spaceType?: 'personal' | 'team' | 'knowledge_base' | 'ai_generated' | 'git_repository' | 'deployment' | 'app_upload' | 'im' | 'rtc' | 'notary' | 'website' | 'documents';
+  spaceType?: 'personal' | 'team' | 'knowledge_base' | 'ai_generated' | 'git_repository' | 'deployment' | 'app_upload' | 'im' | 'rtc' | 'notary' | 'website' | 'documents' | 'certificate';
 }
 
 export class DriveStorageProviderBindingsDefaultApi {

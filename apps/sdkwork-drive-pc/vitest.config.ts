@@ -71,6 +71,15 @@ export default defineConfig({
         'apps/sdkwork-iam-common/packages/sdkwork-iam-credential-entry/src/index.ts',
       ),
       '@sdkwork/core-pc-react': path.resolve(__dirname, 'src/bootstrap/sdkworkCorePcReactShim.ts'),
+      // `@sdkwork/sdk-common` is a built workspace package reachable only through
+      // a cross-repo junction. Vitest's SSR loader otherwise reports the
+      // confusing "Failed to load url .../dist/index.js. Does the file exist?"
+      // for a file that is present; pointing at the exact entry keeps the test
+      // environment independent of the junction's package resolution.
+      '@sdkwork/sdk-common': path.resolve(
+        sdkCommonsRoot,
+        'sdkwork-sdk-common-typescript/dist/index.js',
+      ),
     },
   },
   test: {

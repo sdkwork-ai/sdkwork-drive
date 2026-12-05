@@ -17,6 +17,8 @@ fn s3_config_validation_rejects_empty_bucket() {
         session_token: None,
         force_path_style: true,
         strict_tls: false,
+        server_side_encryption_mode: None,
+        default_storage_class: None,
     };
 
     let err = config.validate().expect_err("bucket is required");
@@ -48,6 +50,8 @@ fn s3_config_validation_rejects_non_dns_compatible_bucket_names() {
             session_token: None,
             force_path_style: true,
             strict_tls: false,
+            server_side_encryption_mode: None,
+            default_storage_class: None,
         };
 
         let err = config.validate().expect_err("bucket should be rejected");
@@ -282,6 +286,8 @@ async fn s3_store_reports_s3_compatible_capabilities() {
         session_token: None,
         force_path_style: true,
         strict_tls: false,
+        server_side_encryption_mode: None,
+        default_storage_class: None,
     };
 
     let store = S3DriveObjectStore::new(config)
@@ -856,7 +862,27 @@ fn test_config() -> S3StoreConfig {
         session_token: None,
         force_path_style: true,
         strict_tls: false,
+        server_side_encryption_mode: None,
+        default_storage_class: None,
     }
+}
+
+/// The console persists an SSE mode and a storage class per provider, and the
+/// capability API advertises them. They must reach the adapter's write calls;
+/// this pins the config side of that contract, including the "empty means not
+/// configured" normalization.
+#[test]
+fn object_write_defaults_are_normalized_and_kept_on_the_store_config() {
+    let config = test_config().with_object_defaults(Some(" KMS "), Some(""));
+    assert_eq!(config.server_side_encryption_mode.as_deref(), Some("KMS"));
+    assert_eq!(config.default_storage_class, None);
+
+    let config = test_config().with_object_defaults(Some("AES256"), Some("STANDARD_IA"));
+    assert_eq!(
+        config.server_side_encryption_mode.as_deref(),
+        Some("AES256")
+    );
+    assert_eq!(config.default_storage_class.as_deref(), Some("STANDARD_IA"));
 }
 
 fn with_env_lock(action: impl FnOnce()) {

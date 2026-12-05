@@ -312,6 +312,16 @@ pub struct S3StoreConfig {
     pub session_token: Option<String>,
     pub force_path_style: bool,
     pub strict_tls: bool,
+    /// Server-side-encryption token applied to every object write this store
+    /// performs, when the provider configuration names one.
+    ///
+    /// The token is vendor-specific (`AES256` everywhere, `KMS` on
+    /// Aliyun/Tencent/Huawei, `aws:kms` on AWS) and is forwarded verbatim; the
+    /// SDK writes unknown tokens through unchanged, which is exactly what a
+    /// vendor-specific vocabulary needs.
+    pub server_side_encryption_mode: Option<String>,
+    /// Default storage class applied to every object write this store performs.
+    pub default_storage_class: Option<String>,
 }
 
 impl S3StoreConfig {
@@ -404,9 +414,31 @@ impl S3StoreConfig {
             session_token: credentials.session_token,
             force_path_style,
             strict_tls,
+            // Applied by the caller through `with_object_defaults`; the
+            // constructor has to succeed before those transport settings are
+            // known, and they never change how the client is built.
+            server_side_encryption_mode: None,
+            default_storage_class: None,
         };
         config.validate()?;
         Ok(config)
+    }
+
+    /// Attach the provider configuration's write defaults (SSE mode and storage
+    /// class) to this store.
+    ///
+    /// These were previously stored and displayed by the console but never
+    /// reached the S3 adapter, so every object was written unencrypted and at
+    /// the vendor's default tier even though the provider form said otherwise.
+    #[must_use]
+    pub fn with_object_defaults(
+        mut self,
+        server_side_encryption_mode: Option<&str>,
+        default_storage_class: Option<&str>,
+    ) -> Self {
+        self.server_side_encryption_mode = normalize_object_default(server_side_encryption_mode);
+        self.default_storage_class = normalize_object_default(default_storage_class);
+        self
     }
 
     /// Endpoint the account-level bucket inventory (`ListBuckets`) is read from.
@@ -571,8 +603,18 @@ impl Default for S3StoreConfig {
             session_token: None,
             force_path_style: true,
             strict_tls: true,
+            server_side_encryption_mode: None,
+            default_storage_class: None,
         }
     }
+}
+
+/// Trim an optional write default and treat an empty value as "not configured".
+fn normalize_object_default(value: Option<&str>) -> Option<String> {
+    value
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToString::to_string)
 }
 
 fn parse_provider_kind(raw: &str) -> Result<DriveStorageProviderKind, DriveObjectStoreError> {

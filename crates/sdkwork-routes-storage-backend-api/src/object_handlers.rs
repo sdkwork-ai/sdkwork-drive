@@ -3,10 +3,12 @@ use crate::audit::record_storage_provider_audit;
 use crate::dto::{
     AbortProviderObjectMultipartUploadRequest, CompleteProviderObjectMultipartUploadRequest,
     CopyProviderObjectRequest, CreateProviderObjectMultipartUploadRequest,
-    ListProviderObjectsQuery, PresignProviderObjectUploadPartsRequest, ProviderObjectBucketQuery,
-    ProviderObjectContentResponse, ProviderObjectMultipartUploadResponse,
-    ProviderObjectMutationResponse, ProviderObjectResponse, ProviderObjectUploadPartGrantResponse,
-    ProviderObjectUploadPartGrantsResponse, UpdateProviderObjectContentRequest,
+    ListProviderObjectsQuery, PresignProviderObjectDownloadRequest,
+    PresignProviderObjectUploadPartsRequest, ProviderObjectBucketQuery,
+    ProviderObjectContentResponse, ProviderObjectDownloadGrantResponse,
+    ProviderObjectMultipartUploadResponse, ProviderObjectMutationResponse, ProviderObjectResponse,
+    ProviderObjectUploadPartGrantResponse, ProviderObjectUploadPartGrantsResponse,
+    UpdateProviderObjectContentRequest,
 };
 use crate::error::{
     invalid_json_problem, map_object_store_route_error, payload_too_large_problem,
@@ -34,7 +36,8 @@ use sdkwork_drive_storage_contract::{
     AbortMultipartUploadRequest, CompleteMultipartUploadRequest, CompletedMultipartPart,
     CopyObjectRequest, CreateMultipartUploadRequest, DeleteObjectRequest, DriveByteRange,
     DriveObjectLocator, DriveObjectStoreError, DriveObjectStoreErrorKind, HeadObjectRequest,
-    ListObjectsRequest, PresignUploadPartRequest, PutObjectRequest, ReadObjectRangeRequest,
+    ListObjectsRequest, PresignDownloadRequest, PresignUploadPartRequest, PutObjectRequest,
+    ReadObjectRangeRequest,
 };
 use sdkwork_utils_rust::{DEFAULT_LIST_PAGE_SIZE, MAX_LIST_PAGE_SIZE};
 
@@ -529,6 +532,56 @@ pub(crate) async fn presign_storage_provider_object_upload_parts(
         upload_id,
         parts,
     }))
+}
+
+/// 为单个对象签发下载授权。
+///
+/// 内联内容通道在 8 MiB 处截断，超过该大小的对象只能走厂商域名直下；这里签发的
+/// `url` 指向厂商，字节不回本服务。`headers` 是签名的一部分，客户端必须原样带上。
+pub(crate) async fn presign_storage_provider_object_download(
+    State(state): State<AdminStorageState>,
+    Extension(ctx): Extension<DriveRequestContext>,
+    Path(provider_id): Path<String>,
+    Query(query): Query<ProviderObjectBucketQuery>,
+    payload: Result<Json<PresignProviderObjectDownloadRequest>, JsonRejection>,
+) -> Result<
+    (StatusCode, StorageItemHttpResponse<ProviderObjectDownloadGrantResponse>),
+    (StatusCode, Json<ProblemDetail>),
+> {
+    let Json(payload) = payload.map_err(invalid_json_problem)?;
+    let object_key = validate_object_key(payload.object_key, "objectKey")?;
+    let expires_in_seconds = validate_grant_lifetime(payload.expires_in_seconds)?;
+
+    let tenant_id = ctx.resolve_tenant_id()?;
+    let provider = get_active_provider(&state, &tenant_id, &provider_id).await?;
+    let bucket = resolve_object_bucket(&provider.bucket, query.bucket, "bucket")?;
+    let bucket_region = resolve_object_region(query.region, "region")?;
+    let object_store =
+        build_object_store_for_provider(&state, &provider, bucket_region.as_deref()).await?;
+
+    let grant = object_store
+        .presign_download(PresignDownloadRequest {
+            locator: DriveObjectLocator {
+                bucket: bucket.clone(),
+                object_key: object_key.clone(),
+            },
+            expires_in_seconds,
+        })
+        .await
+        .map_err(map_object_store_route_error)?;
+
+    Ok((
+        StatusCode::CREATED,
+        success_item(ProviderObjectDownloadGrantResponse {
+            provider_id,
+            bucket,
+            object_key,
+            method: grant.method,
+            url: grant.url,
+            headers: grant.headers,
+            expires_at_epoch_ms: grant.expires_at_epoch_ms,
+        }),
+    ))
 }
 
 /// 完成分片上传，并把落盘后的对象信息回给客户端（与单次写入的响应保持同一形状）。

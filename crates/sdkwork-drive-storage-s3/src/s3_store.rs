@@ -2,9 +2,12 @@ use async_trait::async_trait;
 use aws_config::timeout::TimeoutConfig;
 use aws_config::BehaviorVersion;
 use aws_credential_types::Credentials;
+use aws_sdk_s3::config::RequestChecksumCalculation;
 use aws_sdk_s3::error::{ProvideErrorMetadata, SdkError};
 use aws_sdk_s3::presigning::PresigningConfig;
-use aws_sdk_s3::types::{CompletedMultipartUpload, CompletedPart};
+use aws_sdk_s3::types::{
+    CompletedMultipartUpload, CompletedPart, ServerSideEncryption, StorageClass,
+};
 use aws_sdk_s3::{Client, Config};
 use aws_types::region::Region;
 use futures_util::stream::{self, StreamExt};
@@ -24,7 +27,7 @@ use sdkwork_drive_storage_contract::{
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use crate::config::S3StoreConfig;
+use crate::config::{S3ProviderProfile, S3StoreConfig};
 use crate::inventory_region::{InventoryHttpClient, InventoryRegionCapture};
 
 /// How many buckets one inventory read may ask about at the same time.
@@ -102,7 +105,13 @@ fn build_client_config(
         .to_builder()
         .force_path_style(config.force_path_style)
         .region(Region::new(config.region.clone()))
-        .credentials_provider(provider_credentials(config));
+        .credentials_provider(provider_credentials(config))
+        // Recent AWS SDKs otherwise attach their own checksum header/trailer to
+        // every upload. Non-AWS S3-compatible vendors (Tencent COS, Aliyun OSS)
+        // do not implement that wire encoding and reject the request outright,
+        // so calculation is opt-in and this store sets the header explicitly
+        // only for the vendor that defines it.
+        .request_checksum_calculation(RequestChecksumCalculation::WhenRequired);
     if let Some(endpoint) = endpoint {
         builder = builder.endpoint_url(endpoint);
     }
@@ -548,7 +557,15 @@ impl S3DriveObjectStore {
             builder = builder.content_type(content_type);
         }
         if let Some(checksum) = request.checksum_sha256_hex {
-            builder = builder.checksum_sha256(checksum);
+            if self.config.provider_profile == S3ProviderProfile::AwsS3 {
+                builder = builder.checksum_sha256(checksum);
+            }
+        }
+        if let Some(mode) = self.config.server_side_encryption_mode.as_deref() {
+            builder = builder.server_side_encryption(ServerSideEncryption::from(mode));
+        }
+        if let Some(class) = self.config.default_storage_class.as_deref() {
+            builder = builder.storage_class(StorageClass::from(class));
         }
         for (key, value) in request.metadata {
             builder = builder.metadata(key, value);
@@ -602,7 +619,15 @@ impl DriveObjectStore for S3DriveObjectStore {
             builder = builder.content_type(content_type);
         }
         if let Some(checksum) = request.checksum_sha256_hex {
-            builder = builder.checksum_sha256(checksum);
+            if self.config.provider_profile == S3ProviderProfile::AwsS3 {
+                builder = builder.checksum_sha256(checksum);
+            }
+        }
+        if let Some(mode) = self.config.server_side_encryption_mode.as_deref() {
+            builder = builder.server_side_encryption(ServerSideEncryption::from(mode));
+        }
+        if let Some(class) = self.config.default_storage_class.as_deref() {
+            builder = builder.storage_class(StorageClass::from(class));
         }
         for (key, value) in request.metadata {
             builder = builder.metadata(key, value);
@@ -919,6 +944,12 @@ impl DriveObjectStore for S3DriveObjectStore {
                 ));
             }
         }
+        if let Some(mode) = self.config.server_side_encryption_mode.as_deref() {
+            builder = builder.server_side_encryption(ServerSideEncryption::from(mode));
+        }
+        if let Some(class) = self.config.default_storage_class.as_deref() {
+            builder = builder.storage_class(StorageClass::from(class));
+        }
         let output = builder
             .send()
             .await
@@ -947,6 +978,12 @@ impl DriveObjectStore for S3DriveObjectStore {
 
         if let Some(content_type) = request.content_type {
             builder = builder.content_type(content_type);
+        }
+        if let Some(mode) = self.config.server_side_encryption_mode.as_deref() {
+            builder = builder.server_side_encryption(ServerSideEncryption::from(mode));
+        }
+        if let Some(class) = self.config.default_storage_class.as_deref() {
+            builder = builder.storage_class(StorageClass::from(class));
         }
         for (key, value) in request.metadata {
             builder = builder.metadata(key, value);

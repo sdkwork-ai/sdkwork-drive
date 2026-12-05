@@ -23,6 +23,7 @@ import type {
   ListStorageProviderObjectsInput,
   ListStorageProviderObjectsResult,
   PresignStorageProviderUploadPartsInput,
+  PresignStorageProviderDownloadInput,
   SetDefaultStorageProviderBindingInput,
   StorageLogicalBucketView,
   StorageOverviewView,
@@ -33,6 +34,7 @@ import type {
   StorageProviderBucketInitializeView,
   StorageProviderBucketListItemView,
   StorageProviderBucketView,
+  StorageProviderDownloadGrantView,
   StorageProviderCapabilitiesView,
   StorageProviderInitializationView,
   StorageProviderKindView,
@@ -269,6 +271,17 @@ export interface StorageProviderAdminService {
     input: AbortStorageProviderMultipartUploadInput,
     options?: StorageProviderObjectScopeOptions,
   ): Promise<boolean>;
+  /**
+   * 为单个对象签发下载授权。
+   *
+   * 内联内容通道在 8 MiB 处截断；更大的对象必须走厂商域名直下。返回的 `url`
+   * 指向厂商，`headers` 是签名的一部分（为空时可直接导航，非空时必须原样带上）。
+   */
+  presignDownload(
+    providerId: string,
+    input: PresignStorageProviderDownloadInput,
+    options?: StorageProviderObjectScopeOptions,
+  ): Promise<StorageProviderDownloadGrantView>;
   copyObject(
     providerId: string,
     input: CopyStorageProviderObjectInput,
@@ -841,6 +854,33 @@ export function createStorageProviderAdminService({
         encoding: 'base64',
         content: stringField(record, 'content') ?? '',
         checksumSha256: stringField(record, 'checksumSha256') ?? '',
+      };
+    },
+    async presignDownload(providerId, input, options) {
+      const response = await adminStorageSdkClient.request<unknown>({
+        operationId: 'storageProviders.objects.presignedDownload.create',
+        signal: input.signal ?? options?.signal,
+        pathParams: { providerId },
+        query: {
+          bucket: input.bucket || options?.bucket || undefined,
+          region: input.region || options?.region || undefined,
+        },
+        body: {
+          objectKey: input.objectKey,
+          ...(input.expiresInSeconds !== undefined
+            ? { expiresInSeconds: input.expiresInSeconds }
+            : {}),
+        },
+      });
+      const record = resourceRecord(response);
+      return {
+        providerId: stringField(record, 'providerId') ?? providerId,
+        bucket: stringField(record, 'bucket') ?? '',
+        objectKey: stringField(record, 'objectKey') ?? input.objectKey,
+        method: stringField(record, 'method') ?? 'GET',
+        url: stringField(record, 'url') ?? '',
+        headers: stringMapField(record, 'headers'),
+        expiresAtEpochMs: numberField(record, 'expiresAtEpochMs'),
       };
     },
     async writeObjectContent(providerId, objectKey, input, options) {
@@ -1524,6 +1564,22 @@ function booleanField(source: JsonRecord, ...keys: string[]): boolean | undefine
     }
   }
   return undefined;
+}
+
+function stringMapField(source: JsonRecord, ...keys: string[]): Record<string, string> {
+  for (const key of keys) {
+    const value = source[key];
+    if (isRecord(value)) {
+      const result: Record<string, string> = {};
+      for (const [name, item] of Object.entries(value)) {
+        if (typeof item === 'string') {
+          result[name] = item;
+        }
+      }
+      return result;
+    }
+  }
+  return {};
 }
 
 function stringArrayField(source: JsonRecord, ...keys: string[]): string[] {

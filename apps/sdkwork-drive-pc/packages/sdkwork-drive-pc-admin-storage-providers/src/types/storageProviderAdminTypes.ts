@@ -420,6 +420,34 @@ export interface StorageProviderUploadPartGrantsView {
   parts: StorageProviderUploadPartGrantView[];
 }
 
+/** 发起一次对象直下：对象 key + 可选的桶/地域覆盖与授权时长。 */
+export interface PresignStorageProviderDownloadInput {
+  objectKey: string;
+  /** 桶覆盖；缺省为服务商配置桶。 */
+  bucket?: string;
+  /** 桶所在地域；跨地域桶必须带上。 */
+  region?: string;
+  /** 授权时长（秒），服务端限制 60..604800。 */
+  expiresInSeconds?: number;
+  signal?: AbortSignal;
+}
+
+/**
+ * 单个对象的预签名下载授权。
+ *
+ * `url` 指向厂商，字节不回本服务；`headers` 是签名的一部分，必须原样带上。
+ */
+export interface StorageProviderDownloadGrantView {
+  providerId: string;
+  bucket: string;
+  objectKey: string;
+  method: string;
+  url: string;
+  headers: Record<string, string>;
+  /** 授权到期时间（epoch 毫秒）；缺省表示厂商未返回。 */
+  expiresAtEpochMs?: number;
+}
+
 /** 完成分片上传：提交厂商返回的 (分片号, ETag) 列表。 */
 export interface CompleteStorageProviderMultipartUploadInput {
   objectKey: string;

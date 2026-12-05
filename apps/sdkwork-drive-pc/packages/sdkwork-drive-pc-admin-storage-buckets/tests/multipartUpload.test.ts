@@ -11,7 +11,7 @@ import {
   MultipartUploadError,
   planUploadParts,
   uploadObjectInParts,
-} from '../src/utils/multipartUpload';
+} from 'sdkwork-drive-pc-admin-storage-providers';
 
 const PROVIDER_ID = 'provider-1';
 const OBJECT_KEY = 'photos/big.bin';

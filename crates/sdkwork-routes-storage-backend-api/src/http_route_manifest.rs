@@ -245,6 +245,12 @@ const HTTP_ROUTES: &[HttpRoute] = &[
     ),
     HttpRoute::dual_token(
         HttpMethod::Post,
+        "/backend/v3/api/drive/storage/providers/{providerId}/objects/download-grants",
+        "drive-admin-storage-api",
+        "storageProviders.objects.presignedDownload.create",
+    ),
+    HttpRoute::dual_token(
+        HttpMethod::Post,
         "/backend/v3/api/drive/storage/providers/{providerId}/objects/multipart-uploads",
         "drive-admin-storage-api",
         "storageProviders.objects.multipartUpload.create",

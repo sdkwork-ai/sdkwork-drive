@@ -52,7 +52,8 @@
                 "rtc",
                 "notary",
                 "website",
-                "documents"
+                "documents",
+                "certificate"
               ]
             }
           }
@@ -322,7 +323,8 @@
                 "rtc",
                 "notary",
                 "website",
-                "documents"
+                "documents",
+                "certificate"
               ]
             }
           }
@@ -6009,6 +6011,151 @@
           }
         }
       }
+    },
+    "/backend/v3/api/drive/storage/providers/{providerId}/objects/download-grants": {
+      "post": {
+        "tags": [
+          "storageAdmin"
+        ],
+        "operationId": "storageProviders.objects.presignedDownload.create",
+        "summary": "Create a presigned download grant for a provider object",
+        "description": "Returns a short-lived presigned GET URL (and the headers that are part of the signature) for any object, including objects larger than the inline content channel's 8 MiB limit. The URL points at the vendor; bytes do not return through this service. The browser must follow the URL directly.",
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "providerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bucket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 63,
+              "pattern": "^(?!xn--)(?!sthree-)(?!.*\\.\\.)(?!.*\\.-)(?!.*-\\.)(?!\\d+\\.\\d+\\.\\d+\\.\\d+$)(?!.*(-s3alias|--ol-s3|\\.mrap|--x-s3)$)[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+              "description": "Target bucket override for this object operation. Absent means the bucket configured on the storage provider. The provider credentials still apply."
+            }
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 63,
+              "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$",
+              "description": "Region the target bucket lives in, exactly as the bucket inventory reports it on that row. The bucket inventory is an account-level read that spans regions, so this is what lets the operation address the bucket's own regional endpoint per the vendor's own endpoint convention; absent, or a convention that cannot express it, keeps the endpoint the provider configuration stores."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresignProviderObjectDownloadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "required": [
+                            "item"
+                          ],
+                          "properties": {
+                            "item": {
+                              "$ref": "#/components/schemas/ProviderObjectDownloadGrant"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "x-sdkwork-owner": "sdkwork-drive",
+        "x-sdkwork-api-authority": "sdkwork-drive.admin.storage",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-api-surface": "backend-api",
+        "x-sdkwork-permission": "drive.storage.admin"
+      }
     }
   },
   "components": {
@@ -6150,7 +6297,8 @@
               "rtc",
               "notary",
               "website",
-              "documents"
+              "documents",
+              "certificate"
             ]
           },
           "providerId": {
@@ -6228,8 +6376,8 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 255,
-            "pattern": "^(plain|env|secret|kms|vault):.+$",
-            "description": "Drive storage credential reference. Supported forms: plain:<accessKeyId>:<secretAccessKey>[:<sessionToken>], env:<accessKeyEnv>:<secretKeyEnv>[:<sessionTokenEnv>], secret:<ref>, kms:<ref>, or vault:<ref>. secret/kms/vault refs are materialized at runtime from SDKWORK_DRIVE_STORAGE_CREDENTIAL__<sanitized_ref>__ACCESS_KEY_ID, __SECRET_ACCESS_KEY, and optional __SESSION_TOKEN environment variables."
+            "pattern": "^(plain|secret|kms|vault):.+$",
+            "description": "Drive storage credential reference. Provision a provider account (providerAccountId) to have the key pair sealed in the account center; that is the supported path and the one the console uses. Otherwise supported forms are plain:<accessKeyId>:<secretAccessKey>[:<sessionToken>], secret:<ref>, kms:<ref>, or vault:<ref>; secret/kms/vault refs are materialized at runtime from SDKWORK_DRIVE_STORAGE_CREDENTIAL__<sanitized_ref>__ACCESS_KEY_ID, __SECRET_ACCESS_KEY, and optional __SESSION_TOKEN environment variables. An env:<accessKeyEnv>:<secretKeyEnv> reference is rejected: the process environment is not a tenant-scoped credential store."
           },
           "serverSideEncryptionMode": {
             "type": "string"
@@ -6321,8 +6469,8 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 255,
-            "pattern": "^(plain|env|secret|kms|vault):.+$",
-            "description": "Drive storage credential reference. Supported forms: plain:<accessKeyId>:<secretAccessKey>[:<sessionToken>], env:<accessKeyEnv>:<secretKeyEnv>[:<sessionTokenEnv>], secret:<ref>, kms:<ref>, or vault:<ref>. secret/kms/vault refs are materialized at runtime from SDKWORK_DRIVE_STORAGE_CREDENTIAL__<sanitized_ref>__ACCESS_KEY_ID, __SECRET_ACCESS_KEY, and optional __SESSION_TOKEN environment variables."
+            "pattern": "^(plain|secret|kms|vault):.+$",
+            "description": "Drive storage credential reference. Provision a provider account (providerAccountId) to have the key pair sealed in the account center; that is the supported path and the one the console uses. Otherwise supported forms are plain:<accessKeyId>:<secretAccessKey>[:<sessionToken>], secret:<ref>, kms:<ref>, or vault:<ref>; secret/kms/vault refs are materialized at runtime from SDKWORK_DRIVE_STORAGE_CREDENTIAL__<sanitized_ref>__ACCESS_KEY_ID, __SECRET_ACCESS_KEY, and optional __SESSION_TOKEN environment variables. An env:<accessKeyEnv>:<secretKeyEnv> reference is rejected: the process environment is not a tenant-scoped credential store."
           },
           "serverSideEncryptionMode": {
             "type": "string"
@@ -6377,8 +6525,8 @@
             "type": "string",
             "minLength": 0,
             "maxLength": 255,
-            "pattern": "^(|(plain|env|secret|kms|vault):.+)$",
-            "description": "Drive storage credential reference. Supported forms: plain:<accessKeyId>:<secretAccessKey>[:<sessionToken>], env:<accessKeyEnv>:<secretKeyEnv>[:<sessionTokenEnv>], secret:<ref>, kms:<ref>, or vault:<ref>. secret/kms/vault refs are materialized at runtime from SDKWORK_DRIVE_STORAGE_CREDENTIAL__<sanitized_ref>__ACCESS_KEY_ID, __SECRET_ACCESS_KEY, and optional __SESSION_TOKEN environment variables. On update, an empty string explicitly clears the stored credential reference (switching to providerAccountId also clears it)."
+            "pattern": "^(|(plain|secret|kms|vault):.+)$",
+            "description": "Drive storage credential reference. Provision a provider account (providerAccountId) to have the key pair sealed in the account center; that is the supported path and the one the console uses. Otherwise supported forms are plain:<accessKeyId>:<secretAccessKey>[:<sessionToken>], secret:<ref>, kms:<ref>, or vault:<ref>; secret/kms/vault refs are materialized at runtime from SDKWORK_DRIVE_STORAGE_CREDENTIAL__<sanitized_ref>__ACCESS_KEY_ID, __SECRET_ACCESS_KEY, and optional __SESSION_TOKEN environment variables. An env:<accessKeyEnv>:<secretKeyEnv> reference is rejected: the process environment is not a tenant-scoped credential store."
           },
           "serverSideEncryptionMode": {
             "type": "string"
@@ -6465,8 +6613,8 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 255,
-            "pattern": "^(plain|env|secret|kms|vault):.+$",
-            "description": "Drive storage credential reference. Supported forms: plain:<accessKeyId>:<secretAccessKey>[:<sessionToken>], env:<accessKeyEnv>:<secretKeyEnv>[:<sessionTokenEnv>], secret:<ref>, kms:<ref>, or vault:<ref>. secret/kms/vault refs are materialized at runtime from SDKWORK_DRIVE_STORAGE_CREDENTIAL__<sanitized_ref>__ACCESS_KEY_ID, __SECRET_ACCESS_KEY, and optional __SESSION_TOKEN environment variables."
+            "pattern": "^(plain|secret|kms|vault):.+$",
+            "description": "Drive storage credential reference. Provision a provider account (providerAccountId) to have the key pair sealed in the account center; that is the supported path and the one the console uses. Otherwise supported forms are plain:<accessKeyId>:<secretAccessKey>[:<sessionToken>], secret:<ref>, kms:<ref>, or vault:<ref>; secret/kms/vault refs are materialized at runtime from SDKWORK_DRIVE_STORAGE_CREDENTIAL__<sanitized_ref>__ACCESS_KEY_ID, __SECRET_ACCESS_KEY, and optional __SESSION_TOKEN environment variables. An env:<accessKeyEnv>:<secretKeyEnv> reference is rejected: the process environment is not a tenant-scoped credential store."
           }
         }
       },
@@ -8411,6 +8559,78 @@
             "description": "After the readiness probe passes, re-point every active logical bucket and the tenant fallback at this provider. Existing objects keep their own locators; only new writes move."
           }
         }
+      },
+      "PresignProviderObjectDownloadRequest": {
+        "type": "object",
+        "required": [
+          "objectKey"
+        ],
+        "properties": {
+          "objectKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^(?!/)(?!.*//)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\u0000).+$",
+            "description": "Drive object listing key. UTF-8 1-1024 bytes, trimmed relative key; no leading slash, double slash, NUL, or period-only path segments."
+          },
+          "expiresInSeconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 604800,
+            "nullable": true,
+            "description": "Grant lifetime. Defaults to 3600 seconds when absent."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProviderObjectDownloadGrant": {
+        "type": "object",
+        "required": [
+          "providerId",
+          "bucket",
+          "objectKey",
+          "method",
+          "url",
+          "expiresAtEpochMs"
+        ],
+        "properties": {
+          "providerId": {
+            "type": "string"
+          },
+          "bucket": {
+            "type": "string"
+          },
+          "objectKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^(?!/)(?!.*//)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\u0000).+$",
+            "description": "Drive object listing key. UTF-8 1-1024 bytes, trimmed relative key; no leading slash, double slash, NUL, or period-only path segments."
+          },
+          "method": {
+            "type": "string",
+            "description": "HTTP method to use against url. Vendors return GET."
+          },
+          "url": {
+            "type": "string",
+            "description": "Absolute presigned vendor URL. The bytes come from the vendor, never through this API."
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "description": "Headers that are part of the signature. Send them verbatim with the download or the vendor rejects it with 403."
+          },
+          "expiresAtEpochMs": {
+            "type": "string",
+            "format": "int64",
+            "nullable": true,
+            "x-sdkwork-int64-string": true
+          }
+        },
+        "additionalProperties": false
       },
       "SdkWorkResourceData": {
         "type": "object",

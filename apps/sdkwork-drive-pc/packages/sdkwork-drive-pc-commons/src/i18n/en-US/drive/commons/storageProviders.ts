@@ -563,6 +563,8 @@ export default {
   bucketsBrowserDeletedCount: 'Deleted {deleted} of {total}',
   bucketsBrowserSelectionSkipped:
     'Skipped {folders} folders and {tooLarge} objects over {limit}; one action downloads at most 20 files.',
+  bucketsBrowserSelectionSkippedFolders:
+    'Skipped {folders} folders; one action downloads at most 20 files.',
   bucketsBrowserDropHint: 'Drop to upload into this folder',
   bucketsBrowserUploadPayloadTooLarge:
     'The server rejected the request size: object content travels as base64, so the body is about 1.37x the file — a {limit} object becomes a ~{request} request. Use a smaller file, or raise the server request body limit (limits.maxRequestBodyBytes).',

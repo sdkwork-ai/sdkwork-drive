@@ -57,6 +57,7 @@ export const operations = {
   "storageProviders.objects.multipartUpload.complete": { method: "POST", path: "/backend/v3/api/drive/storage/providers/{providerId}/objects/multipart-uploads/complete" },
   "storageProviders.objects.multipartUpload.create": { method: "POST", path: "/backend/v3/api/drive/storage/providers/{providerId}/objects/multipart-uploads" },
   "storageProviders.objects.multipartUpload.parts.presign": { method: "POST", path: "/backend/v3/api/drive/storage/providers/{providerId}/objects/multipart-uploads/parts" },
+  "storageProviders.objects.presignedDownload.create": { method: "POST", path: "/backend/v3/api/drive/storage/providers/{providerId}/objects/download-grants" },
   "storageProviders.objects.retrieve": { method: "GET", path: "/backend/v3/api/drive/storage/providers/{providerId}/objects/{objectKey}" },
   "storageProviders.retrieve": { method: "GET", path: "/backend/v3/api/drive/storage/providers/{providerId}" },
   "storageProviders.test": { method: "POST", path: "/backend/v3/api/drive/storage/providers/{providerId}/test" },

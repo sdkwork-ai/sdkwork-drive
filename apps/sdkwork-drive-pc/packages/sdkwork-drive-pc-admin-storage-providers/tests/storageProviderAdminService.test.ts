@@ -284,6 +284,19 @@ function responseFor(request: DriveAdminStorageSdkRequest): unknown {
     };
   }
 
+  if (request.operationId === 'storageProviders.objects.presignedDownload.create') {
+    const body = request.body as { objectKey?: string } | undefined;
+    return {
+      providerId: request.pathParams?.providerId ?? 'provider-s3',
+      bucket: (request.query?.bucket as string | undefined) ?? 'drive-prod',
+      objectKey: body?.objectKey ?? 'big/file.bin',
+      method: 'GET',
+      url: 'https://cos.example.com/big/file.bin?sign=test',
+      headers: { 'x-cos-security-token': 'session-token' },
+      expiresAtEpochMs: 1780531200000,
+    };
+  }
+
   if (request.operationId === 'storageProviders.objects.content.update') {
     return {
       providerId: request.pathParams?.providerId ?? 'provider-s3',
@@ -1203,6 +1216,31 @@ describe('storage provider admin service', () => {
       encoding: 'base64',
       content: 'aGVsbG8=',
       checksumSha256: '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824',
+    });
+  });
+
+  it('issues a presigned download grant for an object larger than the inline channel', async () => {
+    const { calls, service } = createFakeService();
+
+    const grant = await service.presignDownload('provider-s3', {
+      objectKey: 'big/file.bin',
+      bucket: 'drive-prod',
+      region: 'ap-beijing',
+      expiresInSeconds: 600,
+    });
+
+    expect(calls[0].operationId).toBe('storageProviders.objects.presignedDownload.create');
+    expect(calls[0].pathParams).toEqual({ providerId: 'provider-s3' });
+    expect(calls[0].query).toEqual({ bucket: 'drive-prod', region: 'ap-beijing' });
+    expect(calls[0].body).toEqual({ objectKey: 'big/file.bin', expiresInSeconds: 600 });
+    expect(grant).toEqual({
+      providerId: 'provider-s3',
+      bucket: 'drive-prod',
+      objectKey: 'big/file.bin',
+      method: 'GET',
+      url: 'https://cos.example.com/big/file.bin?sign=test',
+      headers: { 'x-cos-security-token': 'session-token' },
+      expiresAtEpochMs: 1780531200000,
     });
   });
 

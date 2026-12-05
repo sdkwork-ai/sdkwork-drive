@@ -61,10 +61,24 @@ const MAX_BUCKET_LEN: usize = 63;
 
 /// Kinds whose bucket namespace is qualified by the owning account's APPID.
 pub(crate) fn kind_requires_account_appid(kind: &DriveStorageProviderKind) -> bool {
-    matches!(
-        kind,
-        DriveStorageProviderKind::TencentCos | DriveStorageProviderKind::TencentCloudInternational
-    )
+    match kind {
+        DriveStorageProviderKind::TencentCos
+        | DriveStorageProviderKind::TencentCloudInternational => true,
+        // `custom:tencent_cos` resolves to the same vendor in the contract (and
+        // the console's editor already treats it that way), so the server-side
+        // repair must not be bypassed just because the key is parameterized.
+        DriveStorageProviderKind::Custom(value) => value
+            .strip_prefix(DriveStorageProviderKind::CUSTOM_PREFIX)
+            .and_then(DriveStorageProviderKind::try_from_str)
+            .is_some_and(|resolved| {
+                matches!(
+                    resolved,
+                    DriveStorageProviderKind::TencentCos
+                        | DriveStorageProviderKind::TencentCloudInternational
+                )
+            }),
+        _ => false,
+    }
 }
 
 /// Split `<name>-<APPID>` into its two halves.
@@ -399,6 +413,22 @@ mod tests {
             split_appid_suffix("sdkwork-drive-cos").is_none(),
             "a seed without an APPID suffix is the vendor-neutral default"
         );
+    }
+
+    #[test]
+    fn a_parameterized_tencent_kind_still_requires_the_account_appid() {
+        // The console's editor already treats `custom:tencent_cos` as Tencent;
+        // the server-side repair must not bypass it just because the key is
+        // parameterized.
+        for key in ["custom:tencent_cos", "custom:cos_intl", "custom:tencent"] {
+            assert!(
+                kind_requires_account_appid(&DriveStorageProviderKind::Custom(key.to_owned())),
+                "{key} must require an APPID"
+            );
+        }
+        assert!(!kind_requires_account_appid(
+            &DriveStorageProviderKind::Custom("custom:minio".to_owned())
+        ));
     }
 
     #[test]

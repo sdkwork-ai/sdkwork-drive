@@ -128,6 +128,12 @@ pub(crate) fn storage_drive_routes(prefix: &str) -> Router<AdminStorageState> {
             post(copy_storage_provider_object),
         )
         .route(
+            &format!(
+                "{prefix}/drive/storage/providers/{{provider_id}}/objects/download-grants"
+            ),
+            post(presign_storage_provider_object_download),
+        )
+        .route(
             &format!("{prefix}/drive/storage/providers/{{provider_id}}/objects/{{*object_key}}"),
             get(head_storage_provider_object).delete(delete_storage_provider_object),
         )

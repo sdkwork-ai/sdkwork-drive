@@ -36,9 +36,13 @@ import {
   fileNameOf,
   formatMutationError,
   isPayloadTooLargeError,
+  MULTIPART_THRESHOLD_BYTES,
+  MultipartUploadError,
   parentPrefixOf,
+  planUploadParts,
   providerDisplayName,
   relativeObjectPath,
+  uploadObjectInParts,
   useTranslation,
 } from 'sdkwork-drive-pc-admin-storage-providers';
 import type {
@@ -64,12 +68,6 @@ import {
   downloadObjectBytes,
   objectContentRequestBytes,
 } from '../utils/objectContent';
-import {
-  MULTIPART_THRESHOLD_BYTES,
-  MultipartUploadError,
-  planUploadParts,
-  uploadObjectInParts,
-} from '../utils/multipartUpload';
 import { formatModifiedTime, modifiedTimeIso } from '../utils/formatModifiedTime';
 import {
   DEFAULT_BUCKET_OBJECT_SORT,
@@ -883,20 +881,12 @@ export function BucketObjectManagerDialog({
     const selected = loadedObjects.filter((object) => selectedKeys.has(object.key));
     const folders = selected.filter((object) => object.isFolder);
     const files = selected.filter((object) => !object.isFolder);
-    const tooLarge = files.filter((object) => object.sizeBytes > MAX_OBJECT_CONTENT_BYTES);
-    const downloadable = files
-      .filter((object) => object.sizeBytes <= MAX_OBJECT_CONTENT_BYTES)
-      .slice(0, MAX_BULK_DOWNLOAD_COUNT);
+    // 大对象现在走预签名直下，不再受内联内容通道的 8 MiB 限制。
+    const downloadable = files.slice(0, MAX_BULK_DOWNLOAD_COUNT);
 
     setError(null);
-    if (folders.length > 0 || tooLarge.length > 0 || downloadable.length < files.length) {
-      setError(
-        t('bucketsBrowserSelectionSkipped', {
-          folders: folders.length,
-          limit: formatByteSize(MAX_OBJECT_CONTENT_BYTES),
-          tooLarge: tooLarge.length,
-        }),
-      );
+    if (folders.length > 0 || downloadable.length < files.length) {
+      setError(t('bucketsBrowserSelectionSkippedFolders', { folders: folders.length }));
     }
     for (const object of downloadable) {
       await downloadObject(object);
@@ -1366,8 +1356,6 @@ export function BucketObjectManagerDialog({
                         {visibleObjects.map((object) => {
                           const kind = resolveBucketObjectCategory(object);
                           const name = relativeObjectPath(object.key, currentPrefix);
-                          const tooLargeToTransfer = !object.isFolder
-                            && object.sizeBytes > MAX_OBJECT_CONTENT_BYTES;
                           const isPreviewing = previewTarget?.key === object.key;
                           const isSelected = selectedKeys.has(object.key);
                           return (
@@ -1468,19 +1456,9 @@ export function BucketObjectManagerDialog({
                                     <button
                                       type="button"
                                       className="inline-flex h-7 w-7 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 disabled:opacity-40 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
-                                      // 超过浏览器内读写上限的对象：按钮保留但禁用，并说明原因 ——
-                                      // 直接藏起来会让用户以为"这个文件不能下载"，而其实是"这里下不了、要去厂商控制台"。
-                                      title={
-                                        tooLargeToTransfer
-                                          ? t('bucketsBrowserTransferLimitHint', {
-                                              limit: formatByteSize(MAX_OBJECT_CONTENT_BYTES),
-                                            })
-                                          : t('download')
-                                      }
+                                      title={t('download')}
                                       aria-label={t('download')}
-                                      disabled={
-                                        loading || downloadingKey !== null || tooLargeToTransfer
-                                      }
+                                      disabled={loading || downloadingKey !== null}
                                       onClick={(event) => {
                                         event.stopPropagation();
                                         void downloadObject(object);

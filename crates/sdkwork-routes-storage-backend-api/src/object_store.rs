@@ -190,6 +190,14 @@ async fn build_aws_sdk_object_store(
         )
         .map_err(map_object_store_route_error)?,
     };
+    // The provider configuration's write defaults are part of the store, not of
+    // the request: every object write (single or multipart) must carry the
+    // operator's SSE mode and storage class. They were previously displayed and
+    // persisted but never reached the AWS SDK adapter.
+    config = config.with_object_defaults(
+        provider.server_side_encryption_mode.as_deref(),
+        provider.default_storage_class.as_deref(),
+    );
     // 存储桶跨地域：账号级清单给出的地域决定这个桶该问哪个端点，端点由厂商自己的
     // 命名规范推出来（见 `S3StoreConfig::endpoint_for_region`）。推不出来时保持配置
     // 原样——代理、私有网关、单端点厂商都不受影响。

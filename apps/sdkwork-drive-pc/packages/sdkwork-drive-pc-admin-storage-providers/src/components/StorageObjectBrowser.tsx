@@ -14,6 +14,11 @@ import { formatDriveBytes, MAX_OBJECT_CONTENT_BYTES } from 'sdkwork-drive-pc-com
 import { formatDriveDateTime } from '../utils/formatDriveTimestamp';
 import { formatMutationError } from '../utils/mutationError';
 import { fileNameOf, parentPrefixOf } from '../utils/objectKeyUtils';
+import { downloadPresignedGrant } from '../utils/presignedDownload';
+import {
+  MultipartUploadError,
+  uploadObjectInParts,
+} from '../utils/multipartUpload';
 import { useTranslation } from '../hooks/useTranslation';
 import { ConfirmDialog } from './ConfirmDialog';
 import {
@@ -79,6 +84,10 @@ export function StorageObjectBrowser({ provider, service, initialPrefix = '' }: 
       const result = await service.listObjects(provider.id, {
         prefix,
         pageToken: token,
+        // 桶与地域随请求走：这个浏览器可能被用来打开账号下任意一个桶（桶管理页
+        // 点“Browse files”），不传就会回落到服务商配置桶。
+        bucket: provider.bucket,
+        region: provider.region,
       });
       if (seq !== loadSeqRef.current) {
         return;
@@ -140,16 +149,22 @@ export function StorageObjectBrowser({ provider, service, initialPrefix = '' }: 
     setError(null);
     try {
       if (prompt.kind === 'newFolder') {
-        await service.writeObjectContent(provider.id, `${currentPrefix}${value}/`, {
-          content: '',
-        });
+        await service.writeObjectContent(
+          provider.id,
+          `${currentPrefix}${value}/`,
+          { content: '' },
+          { bucket: provider.bucket, region: provider.region },
+        );
       } else if (prompt.objectKey) {
         const destination = `${parentPrefixOf(prompt.objectKey)}${value}`;
         if (destination === prompt.objectKey) {
           setPrompt(null);
           return;
         }
-        await service.renameObject(provider.id, prompt.objectKey, destination);
+        await service.renameObject(provider.id, prompt.objectKey, destination, {
+          bucket: provider.bucket,
+          region: provider.region,
+        });
       }
       setPrompt(null);
       await loadObjects(currentPrefix);
@@ -161,25 +176,41 @@ export function StorageObjectBrowser({ provider, service, initialPrefix = '' }: 
   };
 
   const uploadFile = async (file: File) => {
-    if (file.size > MAX_UPLOAD_BYTES) {
-      setError(t('fileTooLarge'));
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-      return;
-    }
     setUploading(true);
     setError(null);
     try {
-      const base64 = await readFileAsBase64(file);
-      await service.writeObjectContent(provider.id, `${currentPrefix}${file.name}`, {
-        content: base64,
-        encoding: 'base64',
-        ...(file.type ? { contentType: file.type } : {}),
-      });
+      const objectKey = `${currentPrefix}${file.name}`;
+      if (file.size > MAX_UPLOAD_BYTES) {
+        // 8 MiB 以上走预签名分片直传：字节不经过网关，也不会被 base64 放大。
+        await uploadObjectInParts({
+          file,
+          objectKey,
+          providerId: provider.id,
+          service,
+          bucket: provider.bucket,
+          region: provider.region,
+          ...(file.type ? { contentType: file.type } : {}),
+        });
+      } else {
+        const base64 = await readFileAsBase64(file);
+        await service.writeObjectContent(
+          provider.id,
+          objectKey,
+          {
+            content: base64,
+            encoding: 'base64',
+            ...(file.type ? { contentType: file.type } : {}),
+          },
+          { bucket: provider.bucket, region: provider.region },
+        );
+      }
       await loadObjects(currentPrefix);
     } catch (err) {
-      setError(formatMutationError(err, t('uploadError')));
+      setError(
+        err instanceof MultipartUploadError
+          ? formatMultipartUploadError(err)
+          : formatMutationError(err, t('uploadError')),
+      );
     } finally {
       setUploading(false);
       if (fileInputRef.current) {
@@ -188,10 +219,43 @@ export function StorageObjectBrowser({ provider, service, initialPrefix = '' }: 
     }
   };
 
+  /** 分片上传失败按可执行原因给出提示，而不是把厂商原文丢给用户。 */
+  const formatMultipartUploadError = (error: MultipartUploadError): string => {
+    switch (error.kind) {
+      case 'cors':
+        return t('bucketsBrowserUploadCorsBlocked');
+      case 'etag-missing':
+        return t('bucketsBrowserUploadEtagMissing');
+      case 'too-many-parts':
+        return t('bucketsBrowserUploadTooLarge');
+      case 'aborted':
+        return t('bucketsBrowserUploadAborted');
+      case 'complete-failed':
+        return t('bucketsBrowserUploadCompleteFailed');
+      case 'part-failed':
+      default:
+        return t('bucketsBrowserUploadPartFailed', { part: error.partNumber ?? 0 });
+    }
+  };
+
   const downloadObject = async (object: StorageProviderObjectView) => {
     setError(null);
     try {
-      const content = await service.readObjectContent(provider.id, object.key);
+      // 超过内联内容通道上限的对象只能走厂商域名直下；这条路径对大小没有上限。
+      if (object.sizeBytes > MAX_UPLOAD_BYTES) {
+        const grant = await service.presignDownload(provider.id, {
+          objectKey: object.key,
+          bucket: provider.bucket,
+          region: provider.region,
+          expiresInSeconds: 600,
+        });
+        await downloadPresignedGrant(grant, fileNameOf(object.key));
+        return;
+      }
+      const content = await service.readObjectContent(provider.id, object.key, {
+        bucket: provider.bucket,
+        region: provider.region,
+      });
       const bytes = base64ToBytes(content.content);
       const arrayBuffer = new ArrayBuffer(bytes.byteLength);
       new Uint8Array(arrayBuffer).set(bytes);
@@ -218,7 +282,10 @@ export function StorageObjectBrowser({ provider, service, initialPrefix = '' }: 
     setLoading(true);
     setError(null);
     try {
-      await service.deleteObject(provider.id, key);
+      await service.deleteObject(provider.id, key, {
+        bucket: provider.bucket,
+        region: provider.region,
+      });
       await loadObjects(currentPrefix);
     } catch (err) {
       setError(formatMutationError(err, t('errorDeleteObject')));
@@ -359,12 +426,7 @@ export function StorageObjectBrowser({ provider, service, initialPrefix = '' }: 
                     </td>
                     <td className="py-2">
                       <div className="flex items-center justify-end gap-3">
-                        {!obj.isFolder && obj.sizeBytes > MAX_UPLOAD_BYTES && (
-                          <span className="text-[11px] text-neutral-400" title={t('fileTooLarge')}>
-                            {t('fileTooLarge')}
-                          </span>
-                        )}
-                        {!obj.isFolder && obj.sizeBytes <= MAX_UPLOAD_BYTES && (
+                        {!obj.isFolder && (
                           <button
                             type="button"
                             onClick={() => void downloadObject(obj)}
