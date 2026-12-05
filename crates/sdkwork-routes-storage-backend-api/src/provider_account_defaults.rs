@@ -677,10 +677,31 @@ fn provider_id_for(tenant_id: &str, provider_kind: &str) -> String {
     // rejected as a cross-tenant conflict, leaving that console empty. The
     // tenant prefix also keeps a deployment that once seeded the platform
     // sentinel tenant from blocking the real console tenant.
-    format!(
+    let canonical = format!(
         "{BUILTIN_PROVIDER_ID_PREFIX}{tenant_id}-{}",
         provider_kind.replace('_', "-")
-    )
+    );
+    if canonical.len() <= 64 {
+        return canonical;
+    }
+
+    // `dr_drive_storage_provider.id` is VARCHAR(64). The two international
+    // vendor kinds already reach 67 characters with a realistic tenant id, so
+    // the canonical id cannot be inserted at all and the whole one-click
+    // bootstrap transaction rolls back with `value too long`. Keep a readable
+    // prefix and append a stable FNV-1a hash: deterministic across re-runs,
+    // unique across tenants and kinds.
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in canonical.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    let suffix = format!("{hash:016x}");
+    let keep = 64 - suffix.len() - 1;
+    let mut shortened: String = canonical.chars().take(keep).collect();
+    shortened.push('-');
+    shortened.push_str(&suffix);
+    shortened
 }
 
 /// The per-tenant id of the credential-free fallback provider.
@@ -2298,6 +2319,33 @@ mod tests {
         assert_eq!(
             provider_id_for(PLATFORM_TENANT_ID, "tencent_cos"),
             "builtin-storage-provider-100001-tencent-cos"
+        );
+    }
+
+    /// Two international vendor kinds plus a realistic tenant id exceed the
+    /// `VARCHAR(64)` primary key, which rolled the entire bootstrap back. The
+    /// fallback must stay deterministic and injective.
+    #[test]
+    fn a_long_builtin_provider_id_is_shortened_deterministically() {
+        for kind in ["alibaba_cloud_international", "tencent_cloud_international"] {
+            let id = provider_id_for("tenant-storage", kind);
+            assert!(
+                id.len() <= 64,
+                "{kind} produced a {} character id: {id}",
+                id.len()
+            );
+            assert_eq!(id, provider_id_for("tenant-storage", kind));
+            assert!(id.starts_with("builtin-storage-provider-tenant-storage-"));
+        }
+        assert_ne!(
+            provider_id_for("tenant-storage", "alibaba_cloud_international"),
+            provider_id_for("tenant-storage", "tencent_cloud_international"),
+            "the shortened ids must still be injective"
+        );
+        assert_eq!(
+            provider_id_for("100001", "tencent_cos"),
+            "builtin-storage-provider-100001-tencent-cos",
+            "short ids must keep their historical spelling"
         );
     }
 
