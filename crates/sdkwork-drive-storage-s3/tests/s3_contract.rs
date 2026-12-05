@@ -914,6 +914,36 @@ fn tencent_cos_kms_is_translated_to_the_s3_wire_value() {
     );
     config.server_side_encryption_mode = Some("aws:kms".to_string());
     assert_eq!(config.wire_server_side_encryption(), Some("aws:kms"));
+
+    config.provider_profile = S3ProviderProfile::GoogleCloudStorage;
+    config.server_side_encryption_mode = Some("GOOGLE_DEFAULT_ENCRYPTION".to_string());
+    assert_eq!(
+        config.wire_server_side_encryption(),
+        Some("AES256"),
+        "GCS S3 interoperability uses the AWS vocabulary"
+    );
+}
+
+#[test]
+fn aws_create_bucket_sets_a_location_constraint_outside_us_east_1() {
+    let mut config = test_config();
+    config.provider_profile = S3ProviderProfile::AwsS3;
+    config.region = "eu-west-1".to_string();
+    assert_eq!(
+        config.create_bucket_location_constraint(),
+        Some("eu-west-1")
+    );
+
+    config.region = "us-east-1".to_string();
+    assert_eq!(config.create_bucket_location_constraint(), None);
+
+    config.provider_profile = S3ProviderProfile::AliyunOss;
+    config.region = "cn-hangzhou".to_string();
+    assert_eq!(
+        config.create_bucket_location_constraint(),
+        None,
+        "Aliyun's S3-compatible create-bucket does not take an AWS location constraint"
+    );
 }
 
 fn with_env_lock(action: impl FnOnce()) {

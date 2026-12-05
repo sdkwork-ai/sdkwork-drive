@@ -449,19 +449,37 @@ impl S3StoreConfig {
     /// non-standard value never reaches the AWS SDK.
     pub fn wire_server_side_encryption(&self) -> Option<&str> {
         self.server_side_encryption_mode.as_deref().map(|mode| {
-            if mode == "KMS"
-                && matches!(
-                    self.provider_profile,
+            match (self.provider_profile, mode) {
+                (
                     S3ProviderProfile::AwsS3
-                        | S3ProviderProfile::TencentCos
-                        | S3ProviderProfile::TencentCosInternational
-                )
-            {
-                "aws:kms"
-            } else {
-                mode
+                    | S3ProviderProfile::TencentCos
+                    | S3ProviderProfile::TencentCosInternational,
+                    "KMS",
+                ) => "aws:kms",
+                // GCS's S3 interoperability layer only understands the AWS
+                // vocabulary; the JSON API enum would be rejected as an
+                // unknown header value.
+                (S3ProviderProfile::GoogleCloudStorage, "GOOGLE_DEFAULT_ENCRYPTION") => "AES256",
+                _ => mode,
             }
         })
+    }
+
+    /// AWS requires `CreateBucketConfiguration` outside `us-east-1`; every
+    /// other S3-compatible vendor either ignores it or rejects it, so only the
+    /// AWS profile asks for it. Without it, creating a bucket in any other AWS
+    /// region fails with `IllegalLocationConstraintException` even though the
+    /// client is signed for that region.
+    pub fn create_bucket_location_constraint(&self) -> Option<&str> {
+        if self.provider_profile != S3ProviderProfile::AwsS3 {
+            return None;
+        }
+        let region = self.region.trim();
+        if region.is_empty() || region.eq_ignore_ascii_case("us-east-1") {
+            None
+        } else {
+            Some(region)
+        }
     }
 
     /// Endpoint the account-level bucket inventory (`ListBuckets`) is read from.

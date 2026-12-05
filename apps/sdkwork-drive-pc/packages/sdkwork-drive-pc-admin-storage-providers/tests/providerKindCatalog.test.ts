@@ -567,7 +567,7 @@ const BACKEND_VENDOR_CAPABILITY_DEFAULTS: Record<
     storageClasses: ['STANDARD', 'IA', 'ARCHIVE', 'DEEP_ARCHIVE'],
   },
   google_cloud_storage: {
-    serverSideEncryptionModes: ['AES256', 'GOOGLE_DEFAULT_ENCRYPTION'],
+    serverSideEncryptionModes: ['AES256'],
     storageClasses: ['STANDARD', 'NEARLINE', 'COLDLINE', 'ARCHIVE'],
   },
   baidu_bos: {

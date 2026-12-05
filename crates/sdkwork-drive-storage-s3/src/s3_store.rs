@@ -6,7 +6,8 @@ use aws_sdk_s3::config::RequestChecksumCalculation;
 use aws_sdk_s3::error::{ProvideErrorMetadata, SdkError};
 use aws_sdk_s3::presigning::PresigningConfig;
 use aws_sdk_s3::types::{
-    CompletedMultipartUpload, CompletedPart, ServerSideEncryption, StorageClass,
+    BucketLocationConstraint, CompletedMultipartUpload, CompletedPart, CreateBucketConfiguration,
+    ServerSideEncryption, StorageClass,
 };
 use aws_sdk_s3::{Client, Config};
 use aws_types::region::Region;
@@ -806,7 +807,15 @@ impl DriveObjectStore for S3DriveObjectStore {
                 created: false,
             });
         }
-        let created = self.client.create_bucket().bucket(bucket).send().await;
+        let mut create_bucket = self.client.create_bucket().bucket(bucket);
+        if let Some(region) = self.config.create_bucket_location_constraint() {
+            create_bucket = create_bucket.create_bucket_configuration(
+                CreateBucketConfiguration::builder()
+                    .location_constraint(BucketLocationConstraint::from(region))
+                    .build(),
+            );
+        }
+        let created = create_bucket.send().await;
         if let Err(error) = created {
             // Race window: another actor may have created the bucket between
             // HEAD and CREATE. S3-compatible vendors disagree on re-create

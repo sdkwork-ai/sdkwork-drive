@@ -406,7 +406,10 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       bucketHint: '3-63 chars, lowercase letters, numbers, hyphens',
       bucketHintKey: 'bucketHint.dns',
     },
-    sseModes: ['AES256', 'GOOGLE_DEFAULT_ENCRYPTION'],
+    // GCS's S3 interoperability API follows the AWS wire vocabulary: the only
+    // usable server-side encryption value is AES256 (Google-managed keys).
+    // GOOGLE_DEFAULT_ENCRYPTION is a JSON-API enum, not an S3 header value.
+    sseModes: ['AES256'],
     storageClasses: ['STANDARD', 'NEARLINE', 'COLDLINE', 'ARCHIVE'],
     features: {
       hasRegion: true,
