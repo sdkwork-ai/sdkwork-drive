@@ -35,9 +35,9 @@ use sdkwork_drive_contract::drive::domain_events::admin_audit;
 use sdkwork_drive_storage_contract::{
     AbortMultipartUploadRequest, CompleteMultipartUploadRequest, CompletedMultipartPart,
     CopyObjectRequest, CreateMultipartUploadRequest, DeleteObjectRequest, DriveByteRange,
-    DriveObjectLocator, DriveObjectStoreError, DriveObjectStoreErrorKind, HeadObjectRequest,
-    ListObjectsRequest, PresignDownloadRequest, PresignUploadPartRequest, PutObjectRequest,
-    ReadObjectRangeRequest,
+    DriveObjectLocator, DriveObjectStoreError, DriveObjectStoreErrorKind, DriveStorageProviderKind,
+    HeadObjectRequest, ListObjectsRequest, PresignDownloadRequest, PresignUploadPartRequest,
+    PutObjectRequest, ReadObjectRangeRequest,
 };
 use sdkwork_utils_rust::{DEFAULT_LIST_PAGE_SIZE, MAX_LIST_PAGE_SIZE};
 
@@ -215,9 +215,10 @@ pub(crate) async fn copy_storage_provider_object(
         })
         .await
         .map_err(map_object_store_route_error)?;
-    if head.content_length > MAX_SINGLE_COPY_BYTES {
+    let copy_limit = max_single_copy_bytes(&provider.provider_kind);
+    if head.content_length > copy_limit {
         return Err(validation_problem(format!(
-            "objects larger than {MAX_SINGLE_COPY_BYTES} bytes require multipart copy"
+            "objects larger than {copy_limit} bytes require multipart copy for this provider"
         )));
     }
     let result = object_store
@@ -252,6 +253,24 @@ const MAX_OBJECT_CONTENT_BYTES: usize = 8 * 1024 * 1024;
 /// S3 `CopyObject` is a single-request copy and is capped at 5 GiB; larger
 /// objects need multipart copy, which this route does not implement.
 const MAX_SINGLE_COPY_BYTES: u64 = 5 * 1024 * 1024 * 1024;
+/// Aliyun OSS `CopyObject` is capped at 1 GiB; larger objects need multipart
+/// copy. Applying the AWS 5 GiB limit would forward a 2-5 GiB copy the vendor
+/// rejects anyway.
+const ALIYUN_MAX_SINGLE_COPY_BYTES: u64 = 1024 * 1024 * 1024;
+
+fn max_single_copy_bytes(kind: &DriveStorageProviderKind) -> u64 {
+    match kind {
+        DriveStorageProviderKind::AliyunOss
+        | DriveStorageProviderKind::AlibabaCloudInternational => ALIYUN_MAX_SINGLE_COPY_BYTES,
+        DriveStorageProviderKind::Custom(vendor)
+            if vendor.eq_ignore_ascii_case("aliyun_oss")
+                || vendor.eq_ignore_ascii_case("alibaba_cloud_international") =>
+        {
+            ALIYUN_MAX_SINGLE_COPY_BYTES
+        }
+        _ => MAX_SINGLE_COPY_BYTES,
+    }
+}
 /// base64 编码内容的字符上限：`ceil(MAX_OBJECT_CONTENT_BYTES / 3) * 4`。
 const MAX_OBJECT_CONTENT_BASE64_CHARS: usize = 11_184_812;
 
@@ -728,8 +747,30 @@ pub(crate) async fn abort_storage_provider_object_multipart_upload(
 #[cfg(test)]
 mod tests {
     use super::{
-        MAX_OBJECT_CONTENT_BASE64_CHARS, MAX_OBJECT_CONTENT_BYTES, MAX_OBJECT_CONTENT_REQUEST_BYTES,
+        max_single_copy_bytes, ALIYUN_MAX_SINGLE_COPY_BYTES, MAX_OBJECT_CONTENT_BASE64_CHARS,
+        MAX_OBJECT_CONTENT_BYTES, MAX_OBJECT_CONTENT_REQUEST_BYTES, MAX_SINGLE_COPY_BYTES,
     };
+    use sdkwork_drive_storage_contract::DriveStorageProviderKind;
+
+    #[test]
+    fn aliyun_has_a_lower_single_copy_limit() {
+        assert_eq!(
+            max_single_copy_bytes(&DriveStorageProviderKind::AliyunOss),
+            ALIYUN_MAX_SINGLE_COPY_BYTES
+        );
+        assert_eq!(
+            max_single_copy_bytes(&DriveStorageProviderKind::AlibabaCloudInternational),
+            ALIYUN_MAX_SINGLE_COPY_BYTES
+        );
+        assert_eq!(
+            max_single_copy_bytes(&DriveStorageProviderKind::Custom("aliyun_oss".to_string())),
+            ALIYUN_MAX_SINGLE_COPY_BYTES
+        );
+        assert_eq!(
+            max_single_copy_bytes(&DriveStorageProviderKind::TencentCos),
+            MAX_SINGLE_COPY_BYTES
+        );
+    }
 
     /// 请求体上限必须容得下"合法对象 + base64 放大 + 信封"。
     ///

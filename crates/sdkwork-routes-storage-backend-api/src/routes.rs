@@ -163,6 +163,7 @@ fn build_business_router_inner(
 ) -> Router {
     let mut drive_routes = crate::route_paths::storage_drive_routes("/admin/v3/api")
         .merge(crate::route_paths::storage_drive_routes("/backend/v3/api"))
+        .route_layer(middleware::from_fn(crate::cache_control::no_store))
         .route_layer(middleware::from_fn(
             crate::rate_limit::admin_storage_api_rate_limit,
         ));

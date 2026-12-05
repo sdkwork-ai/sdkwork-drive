@@ -5004,6 +5004,34 @@ async fn tencent_initialize_repairs_the_seeded_placeholder_appid_before_the_vend
     );
 }
 
+#[tokio::test]
+async fn admin_storage_responses_are_not_cached() {
+    let Some((pool, _database_guard)) = sdkwork_drive_test_support::postgres_test_database().await
+    else {
+        return;
+    };
+    let app = build_router_with_pool_without_iam(pool);
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/backend/v3/api/drive/storage/providers")
+                .body(Body::empty())
+                .expect("provider list request should be built"),
+        )
+        .await
+        .expect("provider list request should be handled");
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response
+            .headers()
+            .get("cache-control")
+            .and_then(|value| value.to_str().ok()),
+        Some("no-store"),
+        "object bytes and credential references must not be cached by default"
+    );
+}
+
 /// The bucket-console "initialize bucket" action (`PUT .../bucket`) must repair
 /// the same placeholder APPID the provider-level initialization does.
 ///

@@ -5,6 +5,7 @@ mod audit;
 mod auth;
 mod binding_handlers;
 mod bucket_handlers;
+mod cache_control;
 mod config;
 mod dto;
 mod error;
