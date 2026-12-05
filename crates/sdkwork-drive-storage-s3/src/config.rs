@@ -336,6 +336,11 @@ pub struct S3StoreConfig {
     pub session_token: Option<String>,
     pub force_path_style: bool,
     pub strict_tls: bool,
+    /// IBM COS service instance ID, sent as `ibm-service-instance-id` on every
+    /// request. IBM's S3 API requires it for account- and bucket-level
+    /// operations; the account center stores it as the account's external
+    /// identity.
+    pub service_instance_id: Option<String>,
     /// Server-side-encryption token applied to every object write this store
     /// performs, when the provider configuration names one.
     ///
@@ -438,6 +443,7 @@ impl S3StoreConfig {
             session_token: credentials.session_token,
             force_path_style,
             strict_tls,
+            service_instance_id: None,
             // Applied by the caller through `with_object_defaults`; the
             // constructor has to succeed before those transport settings are
             // known, and they never change how the client is built.
@@ -463,6 +469,22 @@ impl S3StoreConfig {
         self.server_side_encryption_mode = normalize_object_default(server_side_encryption_mode);
         self.default_storage_class = normalize_object_default(default_storage_class);
         self
+    }
+
+    /// Attach the IBM service instance ID. It is only sent by the IBM profile.
+    pub fn with_service_instance_id(mut self, value: Option<&str>) -> Self {
+        self.service_instance_id = normalize_object_default(value);
+        self
+    }
+
+    /// IBM's `ibm-service-instance-id` value, when this is an IBM configuration.
+    #[must_use]
+    pub fn wire_service_instance_id(&self) -> Option<&str> {
+        if self.provider_profile == S3ProviderProfile::IbmCos {
+            self.service_instance_id.as_deref()
+        } else {
+            None
+        }
     }
 
     /// Wire value for the configured server-side-encryption token.
@@ -684,6 +706,7 @@ impl Default for S3StoreConfig {
             session_token: None,
             force_path_style: true,
             strict_tls: true,
+            service_instance_id: None,
             server_side_encryption_mode: None,
             default_storage_class: None,
         }

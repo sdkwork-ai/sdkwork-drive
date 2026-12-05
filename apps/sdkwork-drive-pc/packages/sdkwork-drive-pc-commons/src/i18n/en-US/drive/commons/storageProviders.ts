@@ -101,6 +101,7 @@ export default {
   appIdInvalid: 'The APPID must be 8-12 digits.',
   appIdBucketPreview: 'Vendor bucket name: {bucket}',
   appIdMissingHint: 'No APPID entered. The server derives it from the bound account\'s bucket list; if that read is not allowed, setup reports the exact APPID it needs.',
+  ibmInstanceIdHint: 'IBM COS needs a service instance ID. Store it as the selected account\'s Provider account ID; the server sends it as ibm-service-instance-id.',
   credentialRef: 'Credential reference',
   credentialFormats: 'env:VAR, plain:key:secret, secret:ref',
   credentialRequired: 'Configure access credentials',

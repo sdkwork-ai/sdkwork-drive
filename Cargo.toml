@@ -90,6 +90,7 @@ aws-sdk-s3 = { version = "1.152", default-features = false, features = ["sigv4a"
 # `<Location>` element out of the bucket inventory. No legacy stack is pulled in.
 aws-smithy-http-client = { version = "1.5.0", default-features = false, features = ["default-client", "rustls-aws-lc"] }
 aws-smithy-runtime-api = "1.19"
+aws-smithy-types = "1.8"
 aws-smithy-xml = "0.62"
 aws-types = "1.6"
 

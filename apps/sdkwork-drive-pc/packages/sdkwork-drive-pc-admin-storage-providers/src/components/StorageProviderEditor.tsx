@@ -1163,6 +1163,12 @@ export function StorageProviderEditor({
                   </div>
                 )}
 
+                {effectiveEndpointKind === 'ibm_cos' && accountSourceAvailable && (
+                  <p className="mt-2 text-[10px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+                    {t('ibmInstanceIdHint')}
+                  </p>
+                )}
+
                 {!isLocalFs && !usesStructuredCredentials && (
                   <div className="mt-3">
                     <Field label={providerCredentialLabel(t, meta) || t('credentialRef')} error={errors.credentialRef}>

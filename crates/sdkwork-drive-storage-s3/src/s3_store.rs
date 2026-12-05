@@ -2,6 +2,7 @@ use async_trait::async_trait;
 use aws_config::timeout::TimeoutConfig;
 use aws_config::BehaviorVersion;
 use aws_credential_types::Credentials;
+use aws_sdk_s3::config::Intercept;
 use aws_sdk_s3::config::RequestChecksumCalculation;
 use aws_sdk_s3::error::{ProvideErrorMetadata, SdkError};
 use aws_sdk_s3::presigning::PresigningConfig;
@@ -10,6 +11,10 @@ use aws_sdk_s3::types::{
     ServerSideEncryption, StorageClass,
 };
 use aws_sdk_s3::{Client, Config};
+use aws_smithy_runtime_api::box_error::BoxError;
+use aws_smithy_runtime_api::client::interceptors::context::BeforeTransmitInterceptorContextMut;
+use aws_smithy_runtime_api::client::runtime_components::RuntimeComponents;
+use aws_smithy_types::config_bag::ConfigBag;
 use aws_types::region::Region;
 use futures_util::stream::{self, StreamExt};
 use sdkwork_drive_storage_contract::{
@@ -93,6 +98,32 @@ fn build_client(
     Client::from_conf(build_client_config(shared_config, config, endpoint))
 }
 
+/// Adds IBM COS's required account header to every request. IBM's S3 API
+/// rejects bucket-level operations that do not name the service instance.
+#[derive(Debug)]
+struct IbmServiceInstanceIdInterceptor {
+    instance_id: String,
+}
+
+impl Intercept for IbmServiceInstanceIdInterceptor {
+    fn name(&self) -> &'static str {
+        "IbmServiceInstanceId"
+    }
+
+    fn modify_before_transmit(
+        &self,
+        context: &mut BeforeTransmitInterceptorContextMut<'_>,
+        _runtime_components: &RuntimeComponents,
+        _cfg: &mut ConfigBag,
+    ) -> Result<(), BoxError> {
+        context
+            .request_mut()
+            .headers_mut()
+            .insert("ibm-service-instance-id", self.instance_id.clone());
+        Ok(())
+    }
+}
+
 /// The same client configuration, before it is turned into a client.
 ///
 /// Split out so the inventory client can be that configuration plus the
@@ -115,6 +146,11 @@ fn build_client_config(
         .request_checksum_calculation(RequestChecksumCalculation::WhenRequired);
     if let Some(endpoint) = endpoint {
         builder = builder.endpoint_url(endpoint);
+    }
+    if let Some(instance_id) = config.wire_service_instance_id() {
+        builder = builder.interceptor(IbmServiceInstanceIdInterceptor {
+            instance_id: instance_id.to_string(),
+        });
     }
     builder.build()
 }

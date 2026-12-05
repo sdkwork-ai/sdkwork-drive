@@ -106,11 +106,18 @@ pub(crate) async fn build_object_store_for_provider(
         )));
     }
     let credentials = resolve_provider_credentials(state, provider).await?;
+    let service_instance_id = provider_ibm_service_instance_id(state, provider).await?;
 
     match state.config.object_store_adapter {
         DriveAdminStorageObjectStoreAdapter::AwsSdkS3 => {
             let boxed: Box<dyn DriveObjectStore> = Box::new(
-                build_aws_sdk_object_store(provider, credentials.as_ref(), bucket_region).await?,
+                build_aws_sdk_object_store(
+                    provider,
+                    credentials.as_ref(),
+                    bucket_region,
+                    service_instance_id.as_deref(),
+                )
+                .await?,
             );
             Ok(boxed)
         }
@@ -131,7 +138,14 @@ pub(crate) async fn build_full_s3_object_store_for_provider(
         )));
     }
     let credentials = resolve_provider_credentials(state, provider).await?;
-    build_aws_sdk_object_store(provider, credentials.as_ref(), None).await
+    let service_instance_id = provider_ibm_service_instance_id(state, provider).await?;
+    build_aws_sdk_object_store(
+        provider,
+        credentials.as_ref(),
+        None,
+        service_instance_id.as_deref(),
+    )
+    .await
 }
 
 /// Build the store the **bucket plane** (list / head / create / delete bucket)
@@ -167,6 +181,7 @@ async fn build_aws_sdk_object_store(
     provider: &DriveStorageProvider,
     credentials: Option<&DriveStorageCredentialSnapshot>,
     bucket_region: Option<&str>,
+    service_instance_id: Option<&str>,
 ) -> Result<S3DriveObjectStore, (StatusCode, Json<ProblemDetail>)> {
     let mut config = match credentials {
         Some(credentials) => S3StoreConfig::from_provider_parts_with_credentials(
@@ -208,9 +223,34 @@ async fn build_aws_sdk_object_store(
             config.validate().map_err(map_object_store_route_error)?;
         }
     }
+    config = config.with_service_instance_id(service_instance_id);
     S3DriveObjectStore::new(config)
         .await
         .map_err(map_object_store_route_error)
+}
+
+/// IBM COS's account identity is the service instance ID. The account center
+/// stores it in `external_account_id`, the same generic slot the Tencent APPID
+/// uses; it is attached only for IBM providers.
+async fn provider_ibm_service_instance_id(
+    state: &AdminStorageState,
+    provider: &DriveStorageProvider,
+) -> Result<Option<String>, (StatusCode, Json<ProblemDetail>)> {
+    if !matches!(provider.provider_kind, DriveStorageProviderKind::IbmCos) {
+        return Ok(None);
+    }
+    let Some(account_id) = provider.provider_account_id.as_deref() else {
+        return Ok(None);
+    };
+    let account = sdkwork_iam_provider_account_service::load_bound_account(
+        &state.pool,
+        &provider.tenant_id,
+        None,
+        account_id,
+    )
+    .await
+    .map_err(map_provider_account_error)?;
+    Ok(account.external_account_id)
 }
 
 #[cfg(feature = "opendal-s3-plugin")]

@@ -146,6 +146,7 @@ fn config_for(endpoint: String) -> S3StoreConfig {
         session_token: None,
         force_path_style: true,
         strict_tls: false,
+        service_instance_id: None,
         server_side_encryption_mode: None,
         default_storage_class: None,
     }

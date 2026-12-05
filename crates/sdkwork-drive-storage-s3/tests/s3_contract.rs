@@ -17,6 +17,7 @@ fn s3_config_validation_rejects_empty_bucket() {
         session_token: None,
         force_path_style: true,
         strict_tls: false,
+        service_instance_id: None,
         server_side_encryption_mode: None,
         default_storage_class: None,
     };
@@ -50,6 +51,7 @@ fn s3_config_validation_rejects_non_dns_compatible_bucket_names() {
             session_token: None,
             force_path_style: true,
             strict_tls: false,
+            service_instance_id: None,
             server_side_encryption_mode: None,
             default_storage_class: None,
         };
@@ -286,6 +288,7 @@ async fn s3_store_reports_s3_compatible_capabilities() {
         session_token: None,
         force_path_style: true,
         strict_tls: false,
+        service_instance_id: None,
         server_side_encryption_mode: None,
         default_storage_class: None,
     };
@@ -862,6 +865,7 @@ fn test_config() -> S3StoreConfig {
         session_token: None,
         force_path_style: true,
         strict_tls: false,
+        service_instance_id: None,
         server_side_encryption_mode: None,
         default_storage_class: None,
     }
@@ -965,6 +969,19 @@ fn oracle_and_ibm_use_path_style_addressing() {
     assert!(S3ProviderProfile::OracleCloudStorage.default_force_path_style());
     assert!(S3ProviderProfile::IbmCos.default_force_path_style());
     assert!(!S3ProviderProfile::AwsS3.default_force_path_style());
+}
+
+#[test]
+fn ibm_service_instance_id_is_attached_only_to_ibm() {
+    let mut config = test_config().with_service_instance_id(Some(" instance-crn "));
+    assert_eq!(config.wire_service_instance_id(), None);
+
+    config.provider_profile = S3ProviderProfile::IbmCos;
+    config = config.with_service_instance_id(Some(" instance-crn "));
+    assert_eq!(config.wire_service_instance_id(), Some("instance-crn"));
+
+    config.provider_profile = S3ProviderProfile::AwsS3;
+    assert_eq!(config.wire_service_instance_id(), None);
 }
 
 #[test]

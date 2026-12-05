@@ -104,6 +104,7 @@ export default {
   appIdInvalid: 'APPID 必须是 8-12 位数字。',
   appIdBucketPreview: '厂商侧桶名：{bucket}',
   appIdMissingHint: '尚未填写 APPID。服务端会从绑定账号的桶清单推导；若该读取无权限，初始化会指出需要的具体 APPID。',
+  ibmInstanceIdHint: 'IBM COS 需要 service instance ID。请填写到所选账号的“服务商账号 ID”，服务端会作为 ibm-service-instance-id 发送。',
   credentialRef: '凭证引用',
   credentialFormats: 'env:变量名, plain:密钥ID:密钥, secret:引用',
   credentialRequired: '请配置访问凭证',
