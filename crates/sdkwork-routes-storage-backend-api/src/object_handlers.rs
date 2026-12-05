@@ -205,12 +205,24 @@ pub(crate) async fn copy_storage_provider_object(
     let bucket_region = resolve_object_region(payload.region, "region")?;
     let object_store =
         build_object_store_for_provider(&state, &provider, bucket_region.as_deref()).await?;
+    let source = DriveObjectLocator {
+        bucket: source_bucket,
+        object_key: source_key,
+    };
+    let head = object_store
+        .head_object(HeadObjectRequest {
+            locator: source.clone(),
+        })
+        .await
+        .map_err(map_object_store_route_error)?;
+    if head.content_length > MAX_SINGLE_COPY_BYTES {
+        return Err(validation_problem(format!(
+            "objects larger than {MAX_SINGLE_COPY_BYTES} bytes require multipart copy"
+        )));
+    }
     let result = object_store
         .copy_object(CopyObjectRequest {
-            source: DriveObjectLocator {
-                bucket: source_bucket,
-                object_key: source_key,
-            },
+            source,
             destination: DriveObjectLocator {
                 bucket: destination_bucket,
                 object_key: destination_key.clone(),
@@ -237,6 +249,9 @@ pub(crate) async fn copy_storage_provider_object(
 
 /// 单个对象内容读取上限（字节）。超过该限制的下载应改用大文件通道（presign）。
 const MAX_OBJECT_CONTENT_BYTES: usize = 8 * 1024 * 1024;
+/// S3 `CopyObject` is a single-request copy and is capped at 5 GiB; larger
+/// objects need multipart copy, which this route does not implement.
+const MAX_SINGLE_COPY_BYTES: u64 = 5 * 1024 * 1024 * 1024;
 /// base64 编码内容的字符上限：`ceil(MAX_OBJECT_CONTENT_BYTES / 3) * 4`。
 const MAX_OBJECT_CONTENT_BASE64_CHARS: usize = 11_184_812;
 
@@ -545,7 +560,10 @@ pub(crate) async fn presign_storage_provider_object_download(
     Query(query): Query<ProviderObjectBucketQuery>,
     payload: Result<Json<PresignProviderObjectDownloadRequest>, JsonRejection>,
 ) -> Result<
-    (StatusCode, StorageItemHttpResponse<ProviderObjectDownloadGrantResponse>),
+    (
+        StatusCode,
+        StorageItemHttpResponse<ProviderObjectDownloadGrantResponse>,
+    ),
     (StatusCode, Json<ProblemDetail>),
 > {
     let Json(payload) = payload.map_err(invalid_json_problem)?;

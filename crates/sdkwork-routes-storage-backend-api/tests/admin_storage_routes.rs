@@ -104,6 +104,16 @@ async fn mock_s3_endpoint(
         )
             .into_response();
     }
+    // The single-request CopyObject route must refuse an object above the S3
+    // 5 GiB limit before calling the vendor copy.
+    if method == Method::HEAD && uri.path() == "/init-bucket/objects/huge.bin" {
+        return (
+            StatusCode::OK,
+            [("content-length", "5368709121")],
+            Body::empty(),
+        )
+            .into_response();
+    }
     // 写后读：head 报真实长度，随后的 range 读由 GET 分支应答 "hello world"。
     if method == Method::HEAD && uri.path() == "/bucket-admin/objects/notes.txt" {
         return (StatusCode::OK, [("content-length", "11")], Body::empty()).into_response();
@@ -2990,6 +3000,37 @@ async fn admin_storage_bucket_and_object_mutations_audit_authenticated_actor() {
         .await
         .expect("object copy request should be handled");
     assert_eq!(copy_object.status(), StatusCode::OK);
+
+    let oversized_copy = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/backend/v3/api/drive/storage/providers/provider-mutation-s3/objects/copy")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{
+                        "sourceObjectKey":"objects/huge.bin",
+                        "destinationObjectKey":"objects/huge-copy.bin"
+                    }"#,
+                ))
+                .expect("oversized object copy request should be built"),
+        )
+        .await
+        .expect("oversized object copy request should be handled");
+    assert_eq!(oversized_copy.status(), StatusCode::BAD_REQUEST);
+    let oversized_payload: serde_json::Value = serde_json::from_slice(
+        &to_bytes(oversized_copy.into_body(), usize::MAX)
+            .await
+            .expect("oversized copy response should be readable"),
+    )
+    .expect("oversized copy response should be json");
+    assert!(
+        oversized_payload["detail"]
+            .as_str()
+            .is_some_and(|detail| detail.contains("multipart copy")),
+        "unexpected oversized copy problem: {oversized_payload}"
+    );
 
     let delete_bucket = app
         .oneshot(
