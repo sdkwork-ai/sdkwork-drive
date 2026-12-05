@@ -8,6 +8,7 @@ import type {
   StorageProviderAccountView,
 } from '../src/types/storageProviderAdminTypes';
 import { StorageProviderCredentialFields } from '../src/components/StorageProviderCredentialFields';
+import { StorageProviderAccountPickerDialog } from '../src/components/StorageProviderAccountPickerDialog';
 import { StorageProviderEditor } from '../src/components/StorageProviderEditor';
 
 afterEach(() => cleanup());
@@ -333,5 +334,89 @@ describe('StorageProviderEditor account source', () => {
     // list stops offering more.
     expect(screen.getByText('AWS main account')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'accountLoadMore' })).toBeNull();
+  });
+});
+
+/**
+ * Tencent's account identity on the inline registration form.
+ *
+ * The account center stores the provider's own account identity in
+ * `externalAccountId`; for Tencent that is the APPID, and it is the suffix of
+ * every COS bucket name. Registering the account without it leaves the
+ * provider form to ask for the same number again, which is the duplication
+ * this dialog closes.
+ */
+describe('StorageProviderAccountPickerDialog Tencent APPID', () => {
+  const TENCENT_CREDENTIAL_FIELDS = {
+    ...CREDENTIAL_FIELDS,
+    accessKeyLabel: 'SecretId',
+    secretKeyLabel: 'SecretKey',
+  };
+
+  function renderDialog(
+    onCreateProviderAccount: (input: CreateStorageProviderAccountInput) => Promise<StorageProviderAccountView>,
+  ) {
+    render(
+      <StorageProviderAccountPickerDialog
+        accounts={[]}
+        allowedVendorCodes={['tencent']}
+        credentialFields={TENCENT_CREDENTIAL_FIELDS}
+        defaultVendorCode="tencent"
+        loading={false}
+        onClose={vi.fn()}
+        onCreateProviderAccount={onCreateProviderAccount}
+        onReloadAccounts={vi.fn()}
+        onSelectedAccountChange={vi.fn()}
+        open
+        selectedAccountId=""
+      />,
+    );
+  }
+
+  it('sends the APPID with the account it registers', async () => {
+    const onCreateProviderAccount = vi.fn(
+      async (input: CreateStorageProviderAccountInput) => ({
+        ...PLATFORM_ACCOUNT,
+        id: 'acct-tencent-new',
+        vendorCode: 'tencent',
+        displayName: input.displayName,
+        externalAccountId: input.externalAccountId,
+      }),
+    );
+    renderDialog(onCreateProviderAccount);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'accountNew' }));
+    fireEvent.change(await screen.findByLabelText('accountDisplayName'), {
+      target: { value: 'Tencent main account' },
+    });
+    fireEvent.change(screen.getByLabelText(/accountAppId/), {
+      target: { value: '1253947560' },
+    });
+    fireEvent.change(screen.getByLabelText('SecretId'), { target: { value: 'AKID-KEY' } });
+    fireEvent.change(screen.getByLabelText('SecretKey'), { target: { value: 'secret' } });
+    fireEvent.click(screen.getByRole('button', { name: 'accountCreate' }));
+
+    await waitFor(() =>
+      expect(onCreateProviderAccount).toHaveBeenCalledWith(
+        expect.objectContaining({ vendorCode: 'tencent', externalAccountId: '1253947560' }),
+      ),
+    );
+  });
+
+  it('refuses a malformed APPID before the account is created', async () => {
+    const onCreateProviderAccount = vi.fn(async () => PLATFORM_ACCOUNT);
+    renderDialog(onCreateProviderAccount);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'accountNew' }));
+    fireEvent.change(await screen.findByLabelText('accountDisplayName'), {
+      target: { value: 'Tencent main account' },
+    });
+    fireEvent.change(screen.getByLabelText(/accountAppId/), { target: { value: 'cos-main' } });
+    fireEvent.change(screen.getByLabelText('SecretId'), { target: { value: 'AKID-KEY' } });
+    fireEvent.change(screen.getByLabelText('SecretKey'), { target: { value: 'secret' } });
+    fireEvent.click(screen.getByRole('button', { name: 'accountCreate' }));
+
+    expect(await screen.findByText('accountAppIdInvalid')).toBeDefined();
+    expect(onCreateProviderAccount).not.toHaveBeenCalled();
   });
 });

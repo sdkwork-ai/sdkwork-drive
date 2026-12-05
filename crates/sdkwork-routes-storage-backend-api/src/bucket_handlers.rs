@@ -12,6 +12,9 @@ use crate::response::{
     StorageListHttpResponse,
 };
 use crate::state::AdminStorageState;
+use crate::tencent_appid::{
+    align_provider_bucket_appid, map_bucket_operation_error, unresolved_bucket_appid_error,
+};
 use crate::validators::{next_page_token, parse_offset_page};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
@@ -130,14 +133,24 @@ pub(crate) async fn create_storage_provider_bucket(
     let operator_id = ctx.resolve_operator_id()?;
     let tenant_id = ctx.resolve_tenant_id()?;
 
-    let provider = get_active_provider(&state, &tenant_id, &provider_id).await?;
+    let mut provider = get_active_provider(&state, &tenant_id, &provider_id).await?;
+    // This route is the drive console's own "initialize bucket" action and the
+    // one the Cloud Router bucket page calls after switching targets. A Tencent
+    // COS bucket is addressed as `<name>-<APPID>`, so a bare or placeholder name
+    // has to be repaired here as well; otherwise this action fails with the
+    // vendor's opaque `Access Denied.` while the provider-level initialization
+    // succeeds, and the two entry points disagree about the same configuration.
+    let appid_alignment = align_provider_bucket_appid(&state, &mut provider, &operator_id).await?;
+    if let Some(problem) = unresolved_bucket_appid_error(&provider, &appid_alignment) {
+        return Err(problem);
+    }
     let object_store = build_bucket_store_for_provider(&state, &provider).await?;
     let result = object_store
         .create_bucket(CreateBucketRequest {
             bucket: provider.bucket.clone(),
         })
         .await
-        .map_err(map_object_store_route_error)?;
+        .map_err(|error| map_bucket_operation_error(&provider, &appid_alignment, error))?;
     if result.created {
         record_storage_provider_audit(
             &state,

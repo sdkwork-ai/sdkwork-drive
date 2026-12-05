@@ -735,6 +735,24 @@ fn endpoint_for_region_derives_the_bucket_own_endpoint_per_vendor_convention() {
             "eu-west-1",
             Some("https://s3.eu-west-1.amazonaws.com"),
         ),
+        // 大写地域码（KS3 存 `BEIJING`，host 却是小写）也必须能推导：
+        // 大小写敏感匹配曾让整个跨地域寻址对 KS3 静默失效。
+        (
+            "kingsoft_ks3",
+            "https://ks3-cn-beijing.ksyuncs.com",
+            "BEIJING",
+            "SHANGHAI",
+            Some("https://ks3-cn-shanghai.ksyuncs.com"),
+        ),
+        // 天翼云端点是 `ooscn-<region>.ctyunapi.cn`：识别集合必须覆盖这种
+        // 连字符形式，否则跨地域桶永远走配置地域的宿主。
+        (
+            "china_telecom_eos",
+            "https://ooscn-shanghai.ctyunapi.cn",
+            "shanghai",
+            "beijing",
+            Some("https://ooscn-beijing.ctyunapi.cn"),
+        ),
         // 单端点厂商：地域不在主机里，保持配置端点。
         (
             "cloudflare_r2",

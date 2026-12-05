@@ -1299,7 +1299,10 @@ async fn admin_storage_provider_bucket_routes_list_account_buckets() {
     assert_eq!(items.len(), 2);
     assert_eq!(items[0]["bucket"], "bucket-admin");
     assert_eq!(items[0]["configured"], true);
-    assert_eq!(items[0]["creationDateEpochMs"], 1780531200000_i64);
+    assert_eq!(
+        items[0]["creationDateEpochMs"], "1780531200000",
+        "int64 wire fields must be strings (`API_SPEC.md` §13.6)"
+    );
     assert_eq!(items[1]["bucket"], "bucket-archive");
     assert_eq!(items[1]["configured"], false);
 
@@ -1373,7 +1376,10 @@ async fn admin_storage_bucket_and_object_routes_use_configured_s3_store() {
         "objects/file-a.bin"
     );
     assert_eq!(list_payload["data"]["items"][0]["objectKind"], "object");
-    assert_eq!(list_payload["data"]["items"][0]["contentLength"], 128);
+    assert_eq!(
+        list_payload["data"]["items"][0]["contentLength"], "128",
+        "int64 wire fields must be strings (`API_SPEC.md` §13.6)"
+    );
 
     let head_response = app
         .clone()
@@ -1906,7 +1912,10 @@ async fn admin_storage_object_content_routes_write_then_read_through_configured_
         get_payload["data"]["item"]["objectKey"],
         "objects/notes.txt"
     );
-    assert_eq!(get_payload["data"]["item"]["sizeBytes"], 11);
+    assert_eq!(
+        get_payload["data"]["item"]["sizeBytes"], "11",
+        "int64 wire fields must be strings (`API_SPEC.md` §13.6)"
+    );
     assert_eq!(get_payload["data"]["item"]["encoding"], "base64");
     assert_eq!(get_payload["data"]["item"]["content"], "aGVsbG8gd29ybGQ=");
     assert_eq!(
@@ -3244,7 +3253,7 @@ async fn admin_storage_provider_kinds_list_and_initialize() {
         "the list endpoint must expose the full built-in catalog"
     );
     assert!(items.iter().all(|item| item["enabled"] == true));
-    assert!(items.iter().all(|item| item["configCount"] == 0));
+    assert!(items.iter().all(|item| item["configCount"] == "0"));
     let kinds = items
         .iter()
         .map(|item| item["providerKind"].as_str().unwrap_or(""))
@@ -3692,7 +3701,10 @@ async fn admin_storage_object_content_routes_map_missing_and_empty_objects() {
             .expect("response body should be read"),
     )
     .expect("response should be json");
-    assert_eq!(empty_payload["data"]["item"]["sizeBytes"], 0);
+    assert_eq!(
+        empty_payload["data"]["item"]["sizeBytes"], "0",
+        "int64 wire fields must be strings (`API_SPEC.md` §13.6)"
+    );
     assert_eq!(empty_payload["data"]["item"]["content"], "");
 
     // 不存在的对象读取 → 404（mock HEAD 对 missing.txt 返回 404）。
@@ -4928,6 +4940,94 @@ async fn tencent_initialize_repairs_the_seeded_placeholder_appid_before_the_vend
     assert_eq!(
         audit_events, 1,
         "an implicit bucket rename must stay attributable in the audit trail"
+    );
+
+    let captured = captured_requests
+        .lock()
+        .expect("captured s3 requests mutex should not be poisoned")
+        .clone();
+    assert!(
+        captured.iter().any(|request| request.method == "PUT"
+            && request.path.trim_end_matches('/') == "/sdkwork-drive-cos-1253947560"),
+        "the bucket must be created in the account's own namespace: {captured:?}"
+    );
+    assert!(
+        !captured
+            .iter()
+            .any(|request| request.path.contains("1250000000")),
+        "the placeholder namespace must never reach the vendor: {captured:?}"
+    );
+}
+
+/// The bucket-console "initialize bucket" action (`PUT .../bucket`) must repair
+/// the same placeholder APPID the provider-level initialization does.
+///
+/// Both consoles call this route directly (drive's own bucket page and the Cloud
+/// Router bucket page after switching targets). Leaving the repair only on the
+/// provider-level route made one button succeed and the other fail with the
+/// vendor's opaque `Access Denied.` for the identical configuration.
+#[tokio::test]
+async fn tencent_bucket_initialize_repairs_the_seeded_placeholder_appid() {
+    let (s3_endpoint, captured_requests) = start_tencent_appid_mock_server().await;
+    let Some((pool, _database_guard)) = sdkwork_drive_test_support::postgres_test_database().await
+    else {
+        return;
+    };
+    let tenant_id = "tenant-tencent-bucket-appid";
+
+    sqlx::query(
+        "INSERT INTO dr_drive_storage_provider (
+            id, tenant_id, provider_kind, name, endpoint_url, region, bucket, path_style,
+            strict_tls, credential_ref, status, version, created_by, updated_by
+        ) VALUES ('provider-tencent-bucket-appid', $1, 'tencent_cos', 'Tencent COS', $2, 'ap-beijing',
+            'sdkwork-drive-cos-1250000000', TRUE, FALSE,
+            'plain:test-secret-id:test-secret-key', 'active', 1, 'user-init', 'user-init')",
+    )
+    .bind(tenant_id)
+    .bind(&s3_endpoint)
+    .execute(&pool)
+    .await
+    .expect("provider should be seeded");
+
+    let app = build_router_with_pool_without_iam_and_test_tenant(pool.clone(), tenant_id);
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method(Method::PUT)
+                .uri("/backend/v3/api/drive/storage/providers/provider-tencent-bucket-appid/bucket")
+                .body(Body::empty())
+                .expect("bucket initialize request should be built"),
+        )
+        .await
+        .expect("bucket initialize request should be handled");
+    let status = response.status();
+    let body = to_bytes(response.into_body(), usize::MAX)
+        .await
+        .expect("bucket initialize response should be read");
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "bucket initialize body: {}",
+        String::from_utf8_lossy(&body)
+    );
+    let payload: serde_json::Value =
+        serde_json::from_slice(&body).expect("bucket initialize response should be json");
+    let item = &payload["data"]["item"];
+    assert_eq!(
+        item["bucket"], "sdkwork-drive-cos-1253947560",
+        "the placeholder APPID must be replaced with the account's own APPID"
+    );
+    assert_eq!(item["changed"], true);
+
+    let persisted: String = sqlx::query_scalar(
+        "SELECT bucket FROM dr_drive_storage_provider WHERE id = 'provider-tencent-bucket-appid'",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("the repaired provider bucket should be readable");
+    assert_eq!(
+        persisted, "sdkwork-drive-cos-1253947560",
+        "the repair must persist so every later store build addresses the same bucket"
     );
 
     let captured = captured_requests

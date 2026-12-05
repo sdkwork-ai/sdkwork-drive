@@ -9,7 +9,7 @@ import {
   ModalHeader,
   ModalTitle,
 } from '@sdkwork/ui-pc-react';
-import type { ProviderCredentialFieldMeta } from '../utils/providerKindConfig';
+import { isBucketAppId, type ProviderCredentialFieldMeta } from '../utils/providerKindConfig';
 import type {
   CreateStorageProviderAccountInput,
   StorageProviderAccountScope,
@@ -143,6 +143,13 @@ export function StorageProviderAccountPickerDialog({
   const [displayName, setDisplayName] = useState('');
   const [vendorCode, setVendorCode] = useState(defaultVendorCode);
   const [accountCode, setAccountCode] = useState(() => generateAccountCode(defaultVendorCode));
+  /**
+   * The vendor's own account identity: the APPID for Tencent, the account id
+   * for other clouds. It is what a bucket namespace or an endpoint may have to
+   * embed, so registering the account without it leaves the provider form to
+   * ask for the same fact a second time.
+   */
+  const [externalAccountId, setExternalAccountId] = useState('');
   const [accessKeyId, setAccessKeyId] = useState('');
   const [secretAccessKey, setSecretAccessKey] = useState('');
   const [sessionToken, setSessionToken] = useState('');
@@ -204,6 +211,17 @@ export function StorageProviderAccountPickerDialog({
       setCreateError(t('required'));
       return;
     }
+    // Tencent's APPID is the suffix every COS bucket is addressed by, so a
+    // filled value has to be a plausible one; storing "cos-main" here would
+    // make the provider form suggest a suffix no request can use.
+    if (
+      vendorCode === 'tencent'
+      && externalAccountId.trim() !== ''
+      && !isBucketAppId(externalAccountId)
+    ) {
+      setCreateError(t('accountAppIdInvalid'));
+      return;
+    }
     setCreating(true);
     setCreateError(undefined);
     try {
@@ -217,6 +235,7 @@ export function StorageProviderAccountPickerDialog({
         accessKeyId: accessKeyId.trim(),
         secretAccessKey: secretAccessKey.trim(),
         ...(sessionToken.trim() ? { sessionToken: sessionToken.trim() } : {}),
+        ...(externalAccountId.trim() ? { externalAccountId: externalAccountId.trim() } : {}),
       });
       onSelectedAccountChange(created.id);
       onReloadAccounts();
@@ -239,6 +258,7 @@ export function StorageProviderAccountPickerDialog({
     setAccessKeyId('');
     setSecretAccessKey('');
     setSessionToken('');
+    setExternalAccountId('');
     setIsDefault(false);
     setCreateError(undefined);
     setVendorCode(defaultVendorCode);
@@ -479,6 +499,25 @@ export function StorageProviderAccountPickerDialog({
                     onChange={(event) => setAccountCode(event.target.value)}
                     className={`${INPUT_CLASS} font-mono text-xs`}
                     placeholder="aliyun-main-a1b2c3d4"
+                    autoComplete="off"
+                  />
+                </DialogField>
+                {/*
+                  The vendor's own account identity. Tencent calls it APPID and
+                  uses it as the suffix of every COS bucket, so registering the
+                  account without it forces the provider form to ask for the
+                  same number later; other vendors read the same field as their
+                  account id.
+                */}
+                <DialogField
+                  label={vendorCode === 'tencent' ? t('accountAppId') : t('accountExternalAccountId')}
+                  hint={vendorCode === 'tencent' ? t('accountAppIdHint') : t('accountExternalAccountIdHint')}
+                >
+                  <input
+                    value={externalAccountId}
+                    onChange={(event) => setExternalAccountId(event.target.value)}
+                    className={`${INPUT_CLASS} font-mono text-xs`}
+                    placeholder={vendorCode === 'tencent' ? '1250000000' : ''}
                     autoComplete="off"
                   />
                 </DialogField>

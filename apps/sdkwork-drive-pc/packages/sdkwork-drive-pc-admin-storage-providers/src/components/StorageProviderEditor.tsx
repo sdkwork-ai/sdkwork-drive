@@ -14,19 +14,24 @@ import type {
   UpdateStorageProviderInput,
 } from '../types/storageProviderAdminTypes';
 import {
+  bucketAppIdFromExternalAccountId,
   buildProviderEndpointUrl,
+  composeBucketAppId,
   getAllProviderKindMeta,
   getProviderKindMeta,
+  isBucketAppId,
   providerBucketHint,
   providerCredentialLabel,
   providerEndpointIsDerivable,
   providerEndpointMatchesRegion,
   providerKindLabel,
   providerKindDefaultPathStyle,
+  providerKindRequiresBucketAppId,
   providerRegionInputMode,
   providerRegionLabel,
   providerVendorCodeForKind,
   resolveProviderKindMeta,
+  splitBucketAppId,
 } from '../utils/providerKindConfig';
 import { isCredentialRefMasked } from '../utils/credentialRefUtils';
 import { buildProviderIdWithUuid, createProviderUuidSuffix, resolveProviderKindSlug } from '../utils/providerIdUtils';
@@ -174,11 +179,29 @@ export function StorageProviderEditor({
   const [name, setName] = useState('');
   const [region, setRegion] = useState('');
   const [bucket, setBucket] = useState('');
+  /**
+   * APPID suffix for the vendors whose bucket namespace is account-qualified
+   * (Tencent COS). Held separately from {@link bucket} so the operator edits
+   * "name" and "APPID" as the two facts the vendor actually defines, while the
+   * submitted value stays the single `<name>-<APPID>` string the server stores.
+   */
+  const [bucketAppId, setBucketAppId] = useState('');
   const [endpointUrl, setEndpointUrl] = useState('');
   const [endpointMode, setEndpointMode] = useState<EndpointMode>('auto');
   const [pathStyle, setPathStyle] = useState(false);
   const [credentialRef, setCredentialRef] = useState('');
-  const [providerAccountId, setProviderAccountId] = useState('');
+  /**
+   * Seed the bound account from the row being edited on the *first* render.
+   *
+   * Hydrating it only in the mount effect (below) left the credential section
+   * reading `providerAccountId === ''` during its own first render, so an
+   * account-bound provider opened on the manual key form and every key typed
+   * there was discarded on submit. The effect still syncs later provider
+   * switches; this only removes the mount-order race.
+   */
+  const [providerAccountId, setProviderAccountId] = useState(
+    provider?.providerAccountId ?? '',
+  );
   const [providerAccounts, setProviderAccounts] = useState<StorageProviderAccountView[]>();
   const [accountsNextPageToken, setAccountsNextPageToken] = useState<string | undefined>();
   const [accountsHasMore, setAccountsHasMore] = useState(false);
@@ -197,7 +220,15 @@ export function StorageProviderEditor({
    */
   const [registeredAccounts, setRegisteredAccounts] = useState<StorageProviderAccountView[]>([]);
   const [showCredential, setShowCredential] = useState(false);
-  const [status] = useState('active');
+  /**
+   * Lifecycle state the form submits.
+   *
+   * This form edits configuration, not lifecycle: enable/disable is a separate
+   * row action. Returning `'active'` unconditionally made every save of a
+   * disabled provider silently re-enable it, so the value follows the row being
+   * edited and a new provider simply starts active.
+   */
+  const status = provider?.status ?? 'active';
   const [sseMode, setSseMode] = useState('');
   const [storageClass, setStorageClass] = useState('');
   const [strictTls, setStrictTls] = useState(true);
@@ -221,6 +252,17 @@ export function StorageProviderEditor({
    */
   const derivedEndpoint = buildProviderEndpointUrl(effectiveEndpointKind, region);
   const endpointDerivable = providerEndpointIsDerivable(effectiveEndpointKind);
+  /**
+   * Whether this kind addresses its buckets by `<name>-<APPID>`.
+   *
+   * Mirrors the server's `kind_requires_account_appid`, so the form asks for the
+   * one fact the vendor needs instead of relying on the operator to append it to
+   * the bucket name by hand.
+   */
+  const requiresBucketAppId = providerKindRequiresBucketAppId(effectiveEndpointKind);
+  const effectiveBucket = requiresBucketAppId
+    ? composeBucketAppId(bucket, bucketAppId)
+    : bucket;
   /**
    * The row disagrees with itself: a region-derived vendor in `auto` mode whose
    * stored or typed host is not the one that region produces. Editing a
@@ -316,6 +358,40 @@ export function StorageProviderEditor({
     () => mergeAccountsById(registeredAccounts, providerAccounts ?? []),
     [providerAccounts, registeredAccounts],
   );
+  /**
+   * APPID the selected account center account already records for Tencent.
+   *
+   * The cloud account editor stores the provider account identity in
+   * `externalAccountId`; for Tencent that is the APPID. Carrying it into the
+   * provider form is what makes "configure the account once, reuse it
+   * everywhere" true for the one parameter that is otherwise re-typed and
+   * easily mistyped.
+   */
+  const selectedAccountAppId = useMemo(() => {
+    const selected = providerAccountOptions.find(
+      (account) => account.id === providerAccountId.trim(),
+    );
+    return bucketAppIdFromExternalAccountId(selected?.externalAccountId);
+  }, [providerAccountOptions, providerAccountId]);
+  /**
+   * Account whose APPID has already been suggested.
+   *
+   * Tracked so clearing the field deliberately is not undone by the next
+   * render: the suggestion fires once per selected account, not for as long as
+   * the field happens to be empty.
+   */
+  const appIdSuggestedFromAccountRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const accountId = providerAccountId.trim();
+    if (!requiresBucketAppId || !accountId || !selectedAccountAppId) {
+      return;
+    }
+    if (appIdSuggestedFromAccountRef.current === accountId) {
+      return;
+    }
+    appIdSuggestedFromAccountRef.current = accountId;
+    setBucketAppId((current) => (current.trim() ? current : selectedAccountAppId));
+  }, [requiresBucketAppId, providerAccountId, selectedAccountAppId]);
 
   /**
    * Vendor the loaded account window was fetched for.
@@ -384,7 +460,16 @@ export function StorageProviderEditor({
     }
     setName(provider.displayName ?? '');
     setRegion(provider.region ?? '');
-    setBucket(provider.bucket ?? '');
+    // An APPID-qualified kind is stored as one `<name>-<APPID>` string, so the
+    // form splits it back into the two facts the operator edits. A stored name
+    // whose suffix is not a plausible APPID (cross-account bucket, or a plain
+    // name the server will repair) stays whole and is shown as the base name.
+    const storedBucket = provider.bucket ?? '';
+    const bucketParts = providerKindRequiresBucketAppId(String(kind ?? 's3_compatible'))
+      ? splitBucketAppId(storedBucket)
+      : { bucketName: storedBucket, appId: '' };
+    setBucket(bucketParts.bucketName);
+    setBucketAppId(bucketParts.appId);
     setEndpointUrl(provider.endpointUrl ?? '');
     /*
      * A row whose host is a pure function of its region re-derives it on the
@@ -421,6 +506,21 @@ export function StorageProviderEditor({
   const handleKindChange = (kind: StorageProviderKind) => {
     setProviderKind(kind);
     if (!provider) {
+      const wasAppIdKind = providerKindRequiresBucketAppId(effectiveEndpointKind);
+      const nextAppIdKind = providerKindRequiresBucketAppId(
+        kind === 'custom' ? `custom:${customKind}` : String(kind),
+      );
+      // The bucket field means "name" only while the kind is APPID-qualified.
+      // Crossing that boundary must not lose what the operator has already
+      // typed: leaving Tencent folds the APPID into the name, entering it
+      // offers the suffix field empty rather than re-splitting a name chosen
+      // for another vendor.
+      if (wasAppIdKind && !nextAppIdKind) {
+        setBucket(composeBucketAppId(bucket, bucketAppId));
+        setBucketAppId('');
+      } else if (!wasAppIdKind && nextAppIdKind) {
+        setBucketAppId('');
+      }
       setProviderIdUuid(createProviderUuidSuffix());
       const defaults = providerKindDefaults(kind);
       setRegion(defaults.region);
@@ -531,6 +631,19 @@ export function StorageProviderEditor({
     const e: Record<string, string> = {};
     if (!name.trim()) e.name = t('required');
     if (!bucket.trim()) e.bucket = t('required');
+    if (requiresBucketAppId) {
+      // A typed APPID has to be a plausible one: the server recognises the
+      // suffix it receives, so an arbitrary tail would be read as part of the
+      // bucket name and the first request would address the wrong account.
+      if (bucketAppId.trim() && !isBucketAppId(bucketAppId)) {
+        e.bucketAppId = t('appIdInvalid');
+      }
+      // The composed vendor name — not just the base field — is what the vendor
+      // enforces its 63-character limit on.
+      if (effectiveBucket.length > 63) {
+        e.bucket = t('bucketTooLong');
+      }
+    }
     if (!meta.features.isLocal && !endpointUrl.trim()) e.endpointUrl = t('required');
     /*
      * A region-derived vendor in `auto` mode must not be saved contradicting
@@ -572,7 +685,14 @@ export function StorageProviderEditor({
     }
     setName(next.displayName ?? '');
     setRegion(next.region ?? '');
-    setBucket(next.bucket ?? '');
+    // The saved row is the server's answer — the APPID it derived or kept —
+    // so the form re-reads both halves from it instead of assuming what it
+    // submitted is exactly what landed.
+    const savedBucketParts = providerKindRequiresBucketAppId(String(kind ?? 's3_compatible'))
+      ? splitBucketAppId(next.bucket ?? '')
+      : { bucketName: next.bucket ?? '', appId: '' };
+    setBucket(savedBucketParts.bucketName);
+    setBucketAppId(savedBucketParts.appId);
     setEndpointUrl(next.endpointUrl ?? '');
     // The saved row is the new truth: a region-derived vendor follows its region
     // again, anything else is an operator-supplied host by definition.
@@ -641,12 +761,20 @@ export function StorageProviderEditor({
         () => onUpdateProvider(provider.id, {
           name,
           endpointUrl: endpointUrl || undefined,
-          region: region || undefined,
-          bucket,
+          // Same clear semantics as the advanced settings: `""` clears the
+          // stored region, while an omitted key keeps it. The form only shows
+          // an empty region when the operator emptied it (the selector keeps a
+          // stored code that has fallen out of the vendor's list visible).
+          region,
+          bucket: effectiveBucket,
           pathStyle,
           status,
-          serverSideEncryptionMode: sseMode || undefined,
-          defaultStorageClass: storageClass || undefined,
+          // Sent as-is rather than omitted when empty: the update route reads
+          // `""` as "clear this setting" and an omitted key as "leave it alone",
+          // so omitting made the "None" option in these selects a no-op and an
+          // operator could never remove an encryption mode or storage class.
+          serverSideEncryptionMode: sseMode,
+          defaultStorageClass: storageClass,
           strictTls,
           ...credentialSourceFields,
         }),
@@ -663,7 +791,7 @@ export function StorageProviderEditor({
         name,
         endpointUrl,
         region: region || undefined,
-        bucket,
+        bucket: effectiveBucket,
         pathStyle,
         status,
         serverSideEncryptionMode: sseMode || undefined,
@@ -928,14 +1056,56 @@ export function StorageProviderEditor({
                 )}
 
                 <div className="mt-3">
-                  <Field label={t('bucket')} error={errors.bucket}>
-                    <input value={bucket} onChange={(e) => setBucket(e.target.value)} className={INPUT_CLASS} placeholder={t('bucketPlaceholder')} />
-                    {meta.credentialFields?.bucketHint && (
-                      <span className="mt-0.5 text-[10px] text-neutral-400">
-                        {t('bucketNamingHint')}: {providerBucketHint(t, meta.credentialFields)}
-                      </span>
+                  <div className={requiresBucketAppId ? 'grid grid-cols-1 gap-3 sm:grid-cols-2' : ''}>
+                    <Field
+                      label={requiresBucketAppId ? t('bucketBase') : t('bucket')}
+                      error={errors.bucket}
+                    >
+                      <input
+                        data-testid="storage-provider-bucket"
+                        value={bucket}
+                        onChange={(e) => setBucket(e.target.value)}
+                        className={INPUT_CLASS}
+                        placeholder={t('bucketPlaceholder')}
+                      />
+                      {meta.credentialFields?.bucketHint && (
+                        <span className="mt-0.5 text-[10px] text-neutral-400">
+                          {t('bucketNamingHint')}: {providerBucketHint(t, meta.credentialFields)}
+                        </span>
+                      )}
+                    </Field>
+                    {requiresBucketAppId && (
+                      <Field label={t('appId')} error={errors.bucketAppId}>
+                        <input
+                          data-testid="storage-provider-appid"
+                          value={bucketAppId}
+                          onChange={(e) => setBucketAppId(e.target.value)}
+                          className={`${INPUT_CLASS} font-mono text-xs`}
+                          inputMode="numeric"
+                          placeholder={t('appIdPlaceholder')}
+                          spellCheck={false}
+                        />
+                      </Field>
                     )}
-                  </Field>
+                  </div>
+                  {requiresBucketAppId && (
+                    <div className="mt-1 flex flex-col gap-0.5">
+                      <span className="text-[10px] leading-relaxed text-neutral-400">
+                        {t('appIdHint')}
+                      </span>
+                      {effectiveBucket
+                        && (!bucketAppId.trim() || isBucketAppId(bucketAppId)) && (
+                        <span className="font-mono text-[10px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+                          {t('appIdBucketPreview', { bucket: effectiveBucket })}
+                        </span>
+                      )}
+                      {!bucketAppId.trim() && (
+                        <span className="text-[10px] leading-relaxed text-amber-600 dark:text-amber-400">
+                          {t('appIdMissingHint')}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {!isLocalFs && usesStructuredCredentials && credentialFields && (
@@ -1022,8 +1192,8 @@ export function StorageProviderEditor({
               {(sseModes.length > 0 || storageClasses.length > 0) && (
                 <FormSection title={t('stepAdvanced')}>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {sseModes.length > 0 && <Field label={t('sseMode')}><select value={sseMode} onChange={(e) => setSseMode(e.target.value)} className={SELECT_CLASS}><option value="">{t('none')}</option>{sseModes.map((m) => <option key={m} value={m}>{m}</option>)}</select></Field>}
-                    {storageClasses.length > 0 && <Field label={t('defaultStorageClass')}><select value={storageClass} onChange={(e) => setStorageClass(e.target.value)} className={SELECT_CLASS}><option value="">{t('providerDefault')}</option>{storageClasses.map((c) => <option key={c} value={c}>{c}</option>)}</select></Field>}
+                    {sseModes.length > 0 && <Field label={t('sseMode')}><select data-testid="storage-provider-sse-mode" value={sseMode} onChange={(e) => setSseMode(e.target.value)} className={SELECT_CLASS}><option value="">{t('none')}</option>{sseModes.map((m) => <option key={m} value={m}>{m}</option>)}</select></Field>}
+                    {storageClasses.length > 0 && <Field label={t('defaultStorageClass')}><select data-testid="storage-provider-storage-class" value={storageClass} onChange={(e) => setStorageClass(e.target.value)} className={SELECT_CLASS}><option value="">{t('providerDefault')}</option>{storageClasses.map((c) => <option key={c} value={c}>{c}</option>)}</select></Field>}
                   </div>
                   {isEditing && usesStructuredCredentials && credentialRef && !isCredentialRefMasked(credentialRef) && (
                     <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/30">

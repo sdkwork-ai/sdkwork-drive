@@ -573,9 +573,14 @@ export function createStorageProviderAdminService({
             }
           : {
               spaceId: spaceIdOrSpaceType,
-            },
+          },
       });
-      return booleanField(recordOf(response), 'deleted') ?? false;
+      // The contract answers 204 with no body; a completed request is the
+      // confirmation. Reading `deleted` off an empty body made this method lie
+      // and return false for a successful delete.
+      return response === undefined || response === null
+        ? true
+        : booleanField(recordOf(response), 'deleted') ?? false;
     },
     async setSpaceTypeBinding(input) {
       return service.setDefaultBinding({
@@ -769,7 +774,12 @@ export function createStorageProviderAdminService({
         signal: options?.signal,
         pathParams: { providerId },
       });
-      return booleanField(resourceRecord(response), 'changed') ?? false;
+      // 204 no content: success is the signal. The previous body read always
+      // yielded false, so every caller that branched on the result treated a
+      // successful bucket deletion as a failure.
+      return response === undefined || response === null
+        ? true
+        : booleanField(resourceRecord(response), 'changed') ?? false;
     },
     async listObjects(providerId, input = {}) {
       const response = await adminStorageSdkClient.request<unknown>({

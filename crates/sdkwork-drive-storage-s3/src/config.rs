@@ -254,7 +254,10 @@ impl S3ProviderProfile {
         if normalized.contains("cmecloud.cn") {
             return Some(Self::ChinaMobileEcloud);
         }
-        if normalized.contains("ctyun.cn") || normalized.contains("ooscn.ctyunapi.cn") {
+        // 天翼云 OBS 的实际端点是 `ooscn-<region>.ctyunapi.cn`（连字符，而不是
+        // `ooscn.ctyunapi.cn`）。旧条件两条都匹配不上，`owns_endpoint` 恒为
+        // false，跨地域桶的端点推导对天翼云整体失效。
+        if normalized.contains("ctyun.cn") || normalized.contains("ctyunapi.cn") {
             return Some(Self::ChinaTelecomEos);
         }
         if normalized.contains("wocloud.com") || normalized.contains("wos.com.cn") {
@@ -442,7 +445,7 @@ impl S3StoreConfig {
     pub fn endpoint_for_region(&self, region: &str) -> Option<String> {
         let configured_region = self.region.trim();
         let region = region.trim();
-        if region.is_empty() || region == configured_region {
+        if region.is_empty() || region.eq_ignore_ascii_case(configured_region) {
             return None;
         }
         validate_s3_region_token(region, "region").ok()?;
@@ -455,10 +458,20 @@ impl S3StoreConfig {
             Some((host, path)) => (host, Some(path)),
             None => (rest, None),
         };
-        if configured_region.is_empty() || !host.contains(configured_region) {
+        if configured_region.is_empty() {
             return None;
         }
-        let host = host.replacen(configured_region, region, 1);
+        // Host matching is case-insensitive because vendors do not agree on the
+        // casing of a region code: KS3 stores `BEIJING` while its host is
+        // `ks3-cn-beijing.ksyuncs.com`. A case-sensitive `contains` silently
+        // disabled the whole bucket-own-endpoint derivation for those vendors.
+        let host_lower = host.to_ascii_lowercase();
+        let configured_lower = configured_region.to_ascii_lowercase();
+        let Some(index) = host_lower.find(&configured_lower) else {
+            return None;
+        };
+        let mut host = host.to_owned();
+        host.replace_range(index..index + configured_region.len(), region);
         Some(match path {
             Some(path) => format!("{scheme}://{host}/{path}"),
             None => format!("{scheme}://{host}"),

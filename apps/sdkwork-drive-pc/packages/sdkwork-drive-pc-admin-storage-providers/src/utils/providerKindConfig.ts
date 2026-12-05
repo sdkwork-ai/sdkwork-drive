@@ -138,7 +138,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     regions: [
       { value: 'cn-hangzhou', label: '华东1（杭州）cn-hangzhou' },
       { value: 'cn-shanghai', label: '华东2（上海）cn-shanghai' },
-      { value: 'cn-nanjing-1', label: '华东5（南京）cn-nanjing-1' },
+      { value: 'cn-nanjing', label: '华东5（南京）cn-nanjing' },
       { value: 'cn-fuzhou', label: '华东6（福州）cn-fuzhou' },
       { value: 'cn-beijing', label: '华北2（北京）cn-beijing' },
       { value: 'cn-zhangjiakou', label: '华北3（张家口）cn-zhangjiakou' },
@@ -255,7 +255,8 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     regions: [
       { value: 'cn-north-1', label: '华北-北京一 cn-north-1' },
       { value: 'cn-north-4', label: '华北-北京四 cn-north-4' },
-      { value: 'cn-north-2', label: '华北-乌兰察布一 cn-north-2' },
+      { value: 'cn-north-2', label: '华北-北京二 cn-north-2' },
+      { value: 'cn-north-9', label: '华北-乌兰察布一 cn-north-9' },
       { value: 'cn-east-2', label: '华东-上海二 cn-east-2' },
       { value: 'cn-east-3', label: '华东-上海一 cn-east-3' },
       { value: 'cn-south-1', label: '华南-广州 cn-south-1' },
@@ -311,17 +312,12 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'cn-beijing', label: '华北（北京）cn-beijing' },
       { value: 'cn-shanghai', label: '华东（上海）cn-shanghai' },
       { value: 'cn-guangzhou', label: '华南（广州）cn-guangzhou' },
-      { value: 'cn-chengdu', label: '西南（成都）cn-chengdu' },
-      { value: 'cn-nanjing', label: '华东（南京）cn-nanjing' },
       { value: 'cn-hongkong', label: '中国香港 cn-hongkong' },
-      { value: 'ap-singapore', label: '新加坡 ap-singapore' },
-      { value: 'ap-tokyo', label: '东京 ap-tokyo' },
-      { value: 'ap-seoul', label: '首尔 ap-seoul' },
-      { value: 'ap-mumbai', label: '孟买 ap-mumbai' },
-      { value: 'ap-bangkok', label: '曼谷 ap-bangkok' },
-      { value: 'eu-amsterdam', label: '阿姆斯特丹 eu-amsterdam' },
-      { value: 'us-east-1', label: '美东（弗吉尼亚）us-east-1' },
-      { value: 'us-west-1', label: '美西（硅谷）us-west-1' },
+      // TOS names overseas regions by direction (`ap-southeast-*`), not by
+      // city. `ap-singapore` / `ap-tokyo` / `us-east-1` are not TOS region ids,
+      // so the derived host did not exist and the first bucket call failed.
+      { value: 'ap-southeast-1', label: '亚太东南（柔佛）ap-southeast-1' },
+      { value: 'ap-southeast-3', label: '亚太东南（雅加达）ap-southeast-3' },
     ],
     credentialHint: 'secret:<your-ref>',
     credentialLabel: 'Access Key',
@@ -407,8 +403,8 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       defaultEnvAccessKey: 'GOOGLE_ACCESS_KEY_ID',
       defaultEnvSecretKey: 'GOOGLE_SECRET_ACCESS_KEY',
       consoleUrl: 'https://console.cloud.google.com/storage/settings;tab=interoperability',
-      bucketHint: '3-63 chars, lowercase letters, numbers, hyphens, underscores',
-      bucketHintKey: 'bucketHint.dnsUnderscores',
+      bucketHint: '3-63 chars, lowercase letters, numbers, hyphens',
+      bucketHintKey: 'bucketHint.dns',
     },
     sseModes: ['AES256', 'GOOGLE_DEFAULT_ENCRYPTION'],
     storageClasses: ['STANDARD', 'NEARLINE', 'COLDLINE', 'ARCHIVE'],
@@ -1228,7 +1224,11 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#6B7280',
     bgClass: 'bg-neutral-100 dark:bg-neutral-800/50',
     textClass: 'text-neutral-700 dark:text-neutral-300',
-    endpointHint: '/var/data/drive-storage',
+    // The server requires a `file://` endpoint inside the deployment's local
+    // storage root (`SDKWORK_DRIVE_LOCAL_STORAGE_ROOT`, default
+    // `/var/lib/sdkwork-drive`). A bare path here made the default create fail
+    // with a 422 that told the operator nothing about the missing scheme.
+    endpointHint: 'file:///var/lib/sdkwork-drive',
     regionHint: '',
     regions: [],
     credentialHint: '',
@@ -1491,6 +1491,109 @@ export function providerKindDefaultPathStyle(kind: string): boolean {
   // the permissive addressing mode for arbitrary S3 gateways.
   if (kind.startsWith('custom:')) return true;
   return PATH_STYLE_DEFAULT_KINDS.has(kind);
+}
+
+/**
+ * Kinds whose bucket namespace is qualified by the owning account's APPID.
+ *
+ * Mirrors `kind_requires_account_appid` in the Drive storage backend's
+ * `tencent_appid.rs`. Tencent COS does not have a flat, global bucket
+ * namespace: a bucket is addressed as `<name>-<APPID>`, where `<APPID>` is the
+ * numeric Tencent Cloud APPID of the account that owns it. A bucket without
+ * that suffix (or with another account's) is refused at request time, so the
+ * editor asks for the APPID explicitly instead of only mentioning it in a hint.
+ *
+ * `custom:<vendor>` resolves to the vendor it names, exactly like the server
+ * side, so `custom:tencent_cos` is treated the same as the catalogued kind.
+ */
+const BUCKET_APP_ID_KINDS = new Set(['tencent_cos', 'tencent_cloud_international']);
+
+/** Tencent APPIDs are 10 digits today; legacy allocations may be 8-12. */
+export const BUCKET_APP_ID_MIN_DIGITS = 8;
+export const BUCKET_APP_ID_MAX_DIGITS = 12;
+
+export function providerKindRequiresBucketAppId(kind: string): boolean {
+  const normalized = kind.startsWith('custom:')
+    ? kind.slice('custom:'.length).trim()
+    : kind;
+  return BUCKET_APP_ID_KINDS.has(normalized);
+}
+
+/**
+ * Whether a value is a plausible APPID.
+ *
+ * Deliberately narrower than "any digits": the suffix has to be recognised
+ * inside an existing bucket name (see {@link splitBucketAppId}), and a looser
+ * rule would let a bucket such as `logs-2024` be mistaken for one that already
+ * carries an APPID.
+ */
+export function isBucketAppId(value: string): boolean {
+  const trimmed = value.trim();
+  return (
+    trimmed.length >= BUCKET_APP_ID_MIN_DIGITS
+    && trimmed.length <= BUCKET_APP_ID_MAX_DIGITS
+    && /^[0-9]+$/.test(trimmed)
+  );
+}
+
+export interface BucketAppIdParts {
+  /** The operator-chosen bucket name, without the APPID suffix. */
+  bucketName: string;
+  /** The APPID suffix, or `''` when the stored name carries none. */
+  appId: string;
+}
+
+/**
+ * Split a stored bucket name into its base name and APPID suffix.
+ *
+ * Only the last `-` is considered and only a numeric tail of a plausible APPID
+ * length counts, mirroring `split_appid_suffix` on the server: bucket names may
+ * legitimately contain digits and hyphens, so any looser rule would misread
+ * `logs-2024-archive` as an APPID-qualified name.
+ */
+export function splitBucketAppId(bucket: string): BucketAppIdParts {
+  const trimmed = bucket.trim();
+  const separator = trimmed.lastIndexOf('-');
+  if (separator <= 0) {
+    return { bucketName: trimmed, appId: '' };
+  }
+  const suffix = trimmed.slice(separator + 1);
+  if (!isBucketAppId(suffix)) {
+    return { bucketName: trimmed, appId: '' };
+  }
+  return { bucketName: trimmed.slice(0, separator), appId: suffix };
+}
+
+/**
+ * Join a bucket base name and an APPID into the name the vendor addresses.
+ *
+ * A base name that already ends in a numeric suffix is treated as a previously
+ * qualified name and its suffix is replaced, so pasting the full vendor name
+ * and then filling in the APPID cannot produce `<name>-<old>-<new>`.
+ */
+export function composeBucketAppId(bucketName: string, appId: string): string {
+  const base = bucketName.trim();
+  const suffix = appId.trim();
+  if (!suffix) {
+    return base;
+  }
+  const parts = splitBucketAppId(base);
+  const name = parts.appId ? parts.bucketName : base;
+  return name ? `${name}-${suffix}` : suffix;
+}
+
+/**
+ * The APPID an account-center account already records for this vendor.
+ *
+ * The account editor stores the vendor's account identity in
+ * `externalAccountId`; for Tencent that is the APPID. Reading it here closes
+ * the loop between the two surfaces — an operator who filled the APPID on the
+ * cloud account does not have to type it again on the provider — while a value
+ * that is not a plausible APPID is simply not offered.
+ */
+export function bucketAppIdFromExternalAccountId(value: string | undefined): string {
+  const trimmed = (value ?? '').trim();
+  return isBucketAppId(trimmed) ? trimmed : '';
 }
 
 export function getAllProviderKindMeta(): ProviderKindMeta[] {

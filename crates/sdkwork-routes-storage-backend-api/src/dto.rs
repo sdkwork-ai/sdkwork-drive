@@ -184,6 +184,10 @@ pub(crate) struct StorageProviderResponse {
     pub(crate) server_side_encryption_mode: Option<String>,
     pub(crate) default_storage_class: Option<String>,
     pub(crate) status: String,
+    /// `API_SPEC.md` §13.6: int64 crosses the wire as a decimal string so the
+    /// generated Go/Rust/Java SDKs (which type it as `string`) can decode it.
+    /// Serializing it as a JSON number makes those SDKs fail the whole response.
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
     pub(crate) version: i64,
     pub(crate) credential_configured: bool,
 }
@@ -356,8 +360,11 @@ pub(crate) struct StorageProviderKindResponse {
     pub(crate) provider_kind: String,
     pub(crate) display_name: String,
     pub(crate) enabled: bool,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
     pub(crate) sort_order: i64,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
     pub(crate) version: i64,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
     pub(crate) config_count: i64,
 }
 
@@ -386,6 +393,7 @@ pub(crate) struct ProviderBucketListItemResponse {
     /// The configured bucket is always listed, even before it exists, so the
     /// console can offer the one-click initialization that creates it.
     pub(crate) exists: bool,
+    #[serde(with = "sdkwork_utils_rust::serde_int64::option")]
     pub(crate) creation_date_epoch_ms: Option<i64>,
     /// 厂商为该桶报告的地域。桶清单是账号级读取，地域属于每一行，而不是配置。
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -457,6 +465,7 @@ pub(crate) struct ProviderObjectResponse {
     pub(crate) bucket: String,
     pub(crate) object_kind: String,
     pub(crate) object_key: String,
+    #[serde(with = "sdkwork_utils_rust::serde_uint64")]
     pub(crate) content_length: u64,
     pub(crate) content_type: Option<String>,
     pub(crate) etag: Option<String>,
@@ -485,6 +494,7 @@ pub(crate) struct ProviderObjectContentResponse {
     pub(crate) bucket: String,
     pub(crate) object_key: String,
     pub(crate) content_type: Option<String>,
+    #[serde(with = "sdkwork_utils_rust::serde_uint64")]
     pub(crate) size_bytes: u64,
     pub(crate) encoding: String,
     pub(crate) content: String,
@@ -591,6 +601,7 @@ pub(crate) struct StorageProviderBindingResponse {
     pub(crate) purpose: String,
     pub(crate) storage_root_prefix: String,
     pub(crate) lifecycle_status: String,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
     pub(crate) version: i64,
     pub(crate) storage_provider: StorageProviderResponse,
 }
