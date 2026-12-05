@@ -38,6 +38,26 @@ use sdkwork_database_config::{DatabaseConfig, DatabaseEngine};
 use sdkwork_drive_workspace_service::application::storage_provider_kind_service::STORAGE_PROVIDER_KIND_TABLE;
 use sqlx::{Connection, PgPool, Row};
 
+/// The bootstrap path seals placeholder credentials, and the sealing service
+/// fails closed without a master secret. DB-backed tests must not depend on a
+/// developer exporting a production secret, so seed a deterministic test-only
+/// value once when the process has none.
+static TEST_CREDENTIAL_MASTER_SECRET: std::sync::Once = std::sync::Once::new();
+
+fn ensure_test_credential_master_secret() {
+    TEST_CREDENTIAL_MASTER_SECRET.call_once(|| {
+        let configured = std::env::var("SDKWORK_IAM_PROVIDER_CREDENTIAL_MASTER_SECRET")
+            .map(|value| !value.trim().is_empty())
+            .unwrap_or(false);
+        if !configured {
+            std::env::set_var(
+                "SDKWORK_IAM_PROVIDER_CREDENTIAL_MASTER_SECRET",
+                "sdkwork-drive-test-only-provider-credential-master-secret",
+            );
+        }
+    });
+}
+
 /// Placeholder URL used by [`lazy_postgres_test_pool`] when the operator has not
 /// configured a real test database.
 ///
@@ -179,6 +199,8 @@ pub async fn postgres_test_database() -> Option<(PgPool, PostgresTestDatabaseGua
             return None;
         }
     };
+
+    ensure_test_credential_master_secret();
 
     // Serialize the whole test, not just setup: a sibling that truncated after
     // this fixture returned would wipe the rows this test is about to assert on.
