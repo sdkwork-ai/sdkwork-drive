@@ -73,6 +73,10 @@ export default defineConfig({
     },
   },
   test: {
+    // `tests/**/*.test.mjs` and `scripts/*.test.mjs` use Node's `node:test`
+    // runner (see `test:admin`). Vitest would collect them as empty suites and
+    // fail the whole run, so keep each runner on its own files.
+    exclude: ['**/node_modules/**', '**/.git/**', '**/dist/**', '**/*.test.mjs'],
     server: {
       deps: {
         inline: [
