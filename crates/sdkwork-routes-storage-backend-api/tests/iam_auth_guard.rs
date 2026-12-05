@@ -202,7 +202,11 @@ async fn admin_storage_routes_validate_token_derived_app_context() {
         )
         .await
         .expect("protected request should be handled");
-    assert_problem(tenant_conflict, StatusCode::FORBIDDEN, 40301).await;
+    // Contradictory auth/access-token tenant claims are contradictory
+    // credentials, not an authorization denial: API_SPEC §15.3 maps malformed
+    // or contradictory tokens to 401/40103. The dual-token verifier rejects
+    // this pair before the request-context projection guard can answer 40301.
+    assert_problem(tenant_conflict, StatusCode::UNAUTHORIZED, 40103).await;
 
     let operator_conflict = app
         .clone()
