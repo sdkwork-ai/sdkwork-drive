@@ -4461,14 +4461,17 @@ async fn seed_logical_storage_buckets_routes_every_space_type_and_stays_idempote
     .fetch_one(&pool)
     .await
     .expect("business binding count should be readable");
-    assert_eq!(business_bindings, 12);
+    // Thirteen space types plus the tenant-level binding: the seed routes the
+    // documents and certificate space types as well, so the count grew by two
+    // when migration 0013 added them to the binding vocabulary.
+    assert_eq!(business_bindings, 14);
 
     let unbound_space_types: i64 = sqlx::query_scalar(
         "SELECT COUNT(*)
          FROM (VALUES
              ('personal'), ('team'), ('knowledge_base'), ('ai_generated'),
              ('git_repository'), ('deployment'), ('app_upload'), ('im'),
-             ('rtc'), ('notary'), ('website')
+             ('rtc'), ('notary'), ('website'), ('documents'), ('certificate')
          ) AS expected(space_type)
          WHERE NOT EXISTS (
              SELECT 1 FROM dr_drive_business_storage_binding binding
@@ -4504,7 +4507,7 @@ async fn seed_logical_storage_buckets_routes_every_space_type_and_stays_idempote
     .await
     .expect("logical resolution count should be readable");
     assert_eq!(
-        unresolved, 12,
+        unresolved, 14,
         "every seeded business binding must resolve to a logical bucket provider"
     );
 }
@@ -4609,7 +4612,7 @@ async fn one_click_provider_initialize_creates_bucket_default_binding_and_logica
         assert_eq!(item["bucket"], "init-bucket");
         assert_eq!(item["bucketVerified"], true);
         assert_eq!(item["logicalBucketCount"].as_str(), Some("4"));
-        assert_eq!(item["businessBindingCount"].as_str(), Some("12"));
+        assert_eq!(item["businessBindingCount"].as_str(), Some("14"));
         assert_eq!(item["objectWriteVerified"], true);
         assert_eq!(item["objectReadVerified"], true);
         assert_eq!(item["objectDeleteVerified"], true);
@@ -4635,11 +4638,11 @@ async fn one_click_provider_initialize_creates_bucket_default_binding_and_logica
     // Archiving a logical bucket/binding must not make initialization a
     // permanent no-op: re-running it has to revive the deterministic rows.
     for statement in [
-        "UPDATE dr_drive_logical_bucket SET lifecycle_status = 'inactive'
+        "UPDATE dr_drive_logical_bucket SET lifecycle_status = 'archived'
          WHERE id = 'logical-bucket:tenant-provider-init:business'",
-        "UPDATE dr_drive_logical_bucket_provider_binding SET lifecycle_status = 'inactive'
+        "UPDATE dr_drive_logical_bucket_provider_binding SET lifecycle_status = 'disabled'
          WHERE id = 'logical-bucket-provider:tenant-provider-init:business'",
-        "UPDATE dr_drive_business_storage_binding SET lifecycle_status = 'inactive'
+        "UPDATE dr_drive_business_storage_binding SET lifecycle_status = 'disabled'
          WHERE id = 'business-storage:tenant-provider-init:space_type:personal'",
     ] {
         sqlx::query(statement)
@@ -4697,10 +4700,11 @@ async fn one_click_provider_initialize_creates_bucket_default_binding_and_logica
             .expect("overview response should be read"),
     )
     .expect("overview response should be json");
-    let data = &overview["data"];
+    let data = &overview["data"]["item"];
     assert_eq!(
         data["bindings"]["byScope"]["spaceTypeCount"].as_str(),
-        Some("11")
+        Some("13"),
+        "overview: {overview}"
     );
     assert_eq!(
         data["bindings"]["byScope"]["tenantCount"].as_str(),
