@@ -946,6 +946,51 @@ fn aws_create_bucket_sets_a_location_constraint_outside_us_east_1() {
     );
 }
 
+#[test]
+fn endpoint_must_be_an_http_url() {
+    let mut config = test_config();
+    config.endpoint = Some("ftp://files.example.com".to_string());
+    let error = config
+        .validate()
+        .expect_err("non-http endpoint must be rejected");
+    assert_eq!(error.code(), "invalid_request");
+
+    config.endpoint = Some("https://s3.example.com".to_string());
+    config.strict_tls = true;
+    config.validate().expect("https endpoint is valid");
+}
+
+#[test]
+fn cos_bucket_names_reject_dots() {
+    let mut config = test_config();
+    config.provider_profile = S3ProviderProfile::TencentCos;
+    config.endpoint = Some("https://cos.ap-guangzhou.myqcloud.com".to_string());
+    config.strict_tls = true;
+    config.default_bucket = "my.bucket-1250000000".to_string();
+    let error = config
+        .validate()
+        .expect_err("COS rejects dotted bucket names");
+    assert_eq!(error.code(), "invalid_request");
+
+    config.default_bucket = "my-bucket-1250000000".to_string();
+    config.validate().expect("a hyphenated COS bucket is valid");
+
+    config.provider_profile = S3ProviderProfile::AliyunOss;
+    config.endpoint = Some("https://oss-cn-hangzhou.aliyuncs.com".to_string());
+    config.default_bucket = "my.bucket".to_string();
+    assert!(
+        config.validate().is_err(),
+        "Aliyun OSS also rejects dotted bucket names"
+    );
+
+    config.provider_profile = S3ProviderProfile::AwsS3;
+    config.endpoint = Some("https://s3.us-east-1.amazonaws.com".to_string());
+    config.default_bucket = "my.bucket".to_string();
+    config
+        .validate()
+        .expect("AWS S3 allows dotted bucket names");
+}
+
 fn with_env_lock(action: impl FnOnce()) {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());

@@ -99,6 +99,29 @@ impl S3ProviderProfile {
         }
     }
 
+    /// Whether the vendor's bucket-name rules allow a dot.
+    ///
+    /// AWS S3 and most western S3-compatible vendors allow dots; the Chinese
+    /// vendors in the catalog publish a lowercase/digit/hyphen namespace. A
+    /// dotted name passes the generic S3 check but is rejected by those
+    /// vendors, so reject it at save time.
+    pub fn bucket_name_allows_dots(self) -> bool {
+        !matches!(
+            self,
+            Self::AliyunOss
+                | Self::AliyunOssInternational
+                | Self::TencentCos
+                | Self::TencentCosInternational
+                | Self::VolcengineTos
+                | Self::BaiduBos
+                | Self::KingsoftKs3
+                | Self::QiniuKodo
+                | Self::ChinaMobileEcloud
+                | Self::ChinaTelecomEos
+                | Self::ChinaUnicomWo
+        )
+    }
+
     /// Account-level ("service") host the vendor answers its bucket inventory
     /// on, when that is not the regional endpoint a provider configuration
     /// stores.
@@ -572,6 +595,12 @@ impl S3StoreConfig {
             ));
         }
         validate_s3_bucket_name(&self.default_bucket, "default_bucket")?;
+        if !self.provider_profile.bucket_name_allows_dots() && self.default_bucket.contains('.') {
+            return Err(DriveObjectStoreError::new(
+                DriveObjectStoreErrorKind::InvalidRequest,
+                "bucket names for this provider must not contain dots",
+            ));
+        }
         if self.access_key_id.trim().is_empty() {
             return Err(DriveObjectStoreError::new(
                 DriveObjectStoreErrorKind::InvalidRequest,
@@ -583,6 +612,16 @@ impl S3StoreConfig {
                 DriveObjectStoreErrorKind::InvalidRequest,
                 "secret_access_key must not be empty",
             ));
+        }
+        if let Some(endpoint) = self.endpoint.as_deref() {
+            let endpoint = endpoint.trim();
+            let scheme = endpoint.to_ascii_lowercase();
+            if !(scheme.starts_with("https://") || scheme.starts_with("http://")) {
+                return Err(DriveObjectStoreError::new(
+                    DriveObjectStoreErrorKind::InvalidRequest,
+                    "endpoint must be an http(s) URL",
+                ));
+            }
         }
         if self.strict_tls
             && self
