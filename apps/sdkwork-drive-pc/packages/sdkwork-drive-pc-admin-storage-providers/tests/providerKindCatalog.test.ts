@@ -84,6 +84,12 @@ describe('provider kind catalog', () => {
     }
   });
 
+  it('resolves a custom vendor alias to the underlying account vendor', () => {
+    expect(providerVendorCodeForKind('custom:tencent_cos')).toBe('tencent');
+    expect(providerVendorCodeForKind('custom:alibaba_cloud_international')).toBe('aliyun');
+    expect(providerVendorCodeForKind('custom:unknown_gateway')).toBe('custom');
+  });
+
   it('keeps mainland and rest-of-world vendors in one catalog', () => {
     // Guards the user-visible requirement: both markets are fully covered, so a
     // tenant in either completes the picker without resorting to `custom:`.

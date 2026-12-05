@@ -1613,6 +1613,14 @@ export function resolveProviderKindMeta(kind: StorageProviderKind): ProviderKind
  * only the pre-selection for the "new account" form, not a restriction.
  */
 export function providerVendorCodeForKind(kind: string): string {
+  // `custom:<vendor>` is a real provider kind on the server: the suffix picks
+  // the wire profile and the bucket rules. Resolve the suffix here too, so the
+  // account picker offers that vendor's accounts instead of the generic
+  // "custom" bucket.
+  if (kind.startsWith('custom:')) {
+    const resolved = providerVendorCodeForKind(kind.slice('custom:'.length));
+    return resolved === 'custom' ? 'custom' : resolved;
+  }
   switch (kind) {
     case 's3_compatible':
       return 'aws';
