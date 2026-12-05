@@ -181,7 +181,11 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     storageClasses: ['Standard', 'IA', 'Archive', 'ColdArchive', 'DeepColdArchive'],
     features: {
       hasRegion: true,
-      hasPathStyle: false,
+      // Oracle's S3 compatibility host is
+      // `<namespace>.compat.objectstorage.<region>...`; a virtual-hosted
+      // `bucket.<namespace>...` host is not a published endpoint. Address it
+      // bucket-in-path.
+      hasPathStyle: true,
       hasSse: true,
       hasStorageClass: true,
       isLocal: false,
@@ -1487,6 +1491,7 @@ const PATH_STYLE_DEFAULT_KINDS = new Set([
   'linode_object_storage',
   'vultr_object_storage',
   'ibm_cos',
+  'oracle_cloud_storage',
 ]);
 
 export function providerKindDefaultPathStyle(kind: string): boolean {

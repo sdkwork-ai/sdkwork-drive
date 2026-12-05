@@ -94,7 +94,8 @@ impl S3ProviderProfile {
             | Self::ChinaUnicomWo
             | Self::LinodeObjectStorage
             | Self::VultrObjectStorage
-            | Self::IbmCos => true,
+            | Self::IbmCos
+            | Self::OracleCloudStorage => true,
             _ => false,
         }
     }

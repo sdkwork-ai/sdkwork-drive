@@ -6,6 +6,7 @@ import {
   getProviderKindMeta,
   providerEndpointIsDerivable,
   providerEndpointMatchesRegion,
+  providerKindDefaultPathStyle,
   providerRegionInputMode,
   providerVendorCodeForKind,
 } from '../src/utils/providerKindConfig';
@@ -181,6 +182,15 @@ describe('provider endpoint templates for the added vendors', () => {
     expect(buildProviderEndpointUrl('minio', 'us-east-1')).toBeUndefined();
     expect(buildProviderEndpointUrl('cloudflare_r2', 'auto')).toBeUndefined();
     expect(buildProviderEndpointUrl('oracle_cloud_storage', 'us-ashburn-1')).toBeUndefined();
+  });
+
+  it('addresses Oracle Cloud bucket-in-path', () => {
+    // Oracle publishes `<namespace>.compat.objectstorage...` for path style and
+    // a separate `vhcompat` host for virtual-hosted style; the editor's
+    // namespace endpoint only works bucket-in-path.
+    expect(providerKindDefaultPathStyle('oracle_cloud_storage')).toBe(true);
+    expect(providerKindDefaultPathStyle('s3_compatible')).toBe(true);
+    expect(providerKindDefaultPathStyle('aliyun_oss')).toBe(false);
   });
 });
 

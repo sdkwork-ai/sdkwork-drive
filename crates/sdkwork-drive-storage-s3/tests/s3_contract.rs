@@ -961,6 +961,13 @@ fn endpoint_must_be_an_http_url() {
 }
 
 #[test]
+fn oracle_and_ibm_use_path_style_addressing() {
+    assert!(S3ProviderProfile::OracleCloudStorage.default_force_path_style());
+    assert!(S3ProviderProfile::IbmCos.default_force_path_style());
+    assert!(!S3ProviderProfile::AwsS3.default_force_path_style());
+}
+
+#[test]
 fn cos_bucket_names_reject_dots() {
     let mut config = test_config();
     config.provider_profile = S3ProviderProfile::TencentCos;
