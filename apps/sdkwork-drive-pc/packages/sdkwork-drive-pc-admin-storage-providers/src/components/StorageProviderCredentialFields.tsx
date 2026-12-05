@@ -62,9 +62,9 @@ interface StorageProviderCredentialFieldsProps {
  *   one "select account" affordance; picking one opens the picker dialog,
  *   which also registers a new account inline when none exists yet. The bound
  *   account then reads back as its own summary row.
- * - `manual`: the legacy direct / env / secret credential_ref forms, demoted
- *   behind a muted toggle for deployments that resolve credentials from the
- *   environment instead of the account center.
+ * - `manual`: the legacy direct / secret credential_ref forms, demoted behind a
+ *   muted toggle. The environment form is gone: the process environment is not
+ *   a tenant-scoped secret store, and the server rejects `env:` references.
  */
 export function StorageProviderCredentialFields({
   credentialFields,
@@ -101,12 +101,6 @@ export function StorageProviderCredentialFields({
   const [mode, setMode] = useState<CredentialInputMode>(parsed?.mode ?? 'direct');
   const [accessKey, setAccessKey] = useState(parsed?.direct?.accessKey ?? '');
   const [secretKey, setSecretKey] = useState(parsed?.direct?.secretKey ?? '');
-  const [accessKeyEnv, setAccessKeyEnv] = useState(
-    parsed?.env?.accessKeyEnv ?? credentialFields.defaultEnvAccessKey,
-  );
-  const [secretKeyEnv, setSecretKeyEnv] = useState(
-    parsed?.env?.secretKeyEnv ?? credentialFields.defaultEnvSecretKey,
-  );
   const [secretRef, setSecretRef] = useState(parsed?.secret?.secretRef ?? '');
   const [showSecret, setShowSecret] = useState(false);
   const [replaceExisting, setReplaceExisting] = useState(!isEditing);
@@ -117,10 +111,6 @@ export function StorageProviderCredentialFields({
       if (parsed.direct) {
         setAccessKey(parsed.direct.accessKey);
         setSecretKey(parsed.direct.secretKey);
-      }
-      if (parsed.env) {
-        setAccessKeyEnv(parsed.env.accessKeyEnv);
-        setSecretKeyEnv(parsed.env.secretKeyEnv);
       }
       if (parsed.secret) {
         setSecretRef(parsed.secret.secretRef);
@@ -136,9 +126,7 @@ export function StorageProviderCredentialFields({
     const built =
       mode === 'direct'
         ? buildCredentialRef('direct', { accessKey, secretKey })
-        : mode === 'env'
-          ? buildCredentialRef('env', { accessKeyEnv, secretKeyEnv })
-          : buildCredentialRef('secret', { secretRef });
+        : buildCredentialRef('secret', { secretRef });
 
     const nextRef = built ?? '';
     if (source === 'manual' && nextRef !== credentialRef) {
@@ -148,8 +136,6 @@ export function StorageProviderCredentialFields({
     mode,
     accessKey,
     secretKey,
-    accessKeyEnv,
-    secretKeyEnv,
     secretRef,
     source,
     isEditing,
@@ -333,9 +319,6 @@ export function StorageProviderCredentialFields({
                 <button type="button" className={modeButtonClass('direct')} onClick={() => setMode('direct')}>
                   {t('credentialModeDirect')}
                 </button>
-                <button type="button" className={modeButtonClass('env')} onClick={() => setMode('env')}>
-                  {t('credentialModeEnv')}
-                </button>
                 <button type="button" className={modeButtonClass('secret')} onClick={() => setMode('secret')}>
                   {t('credentialModeSecret')}
                 </button>
@@ -358,26 +341,6 @@ export function StorageProviderCredentialFields({
                     showSecret={showSecret}
                     onToggleSecret={() => setShowSecret(!showSecret)}
                   />
-                </div>
-              )}
-
-              {mode === 'env' && (
-                <div className="mt-3 space-y-3">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <CredentialField
-                      label={t('credentialEnvAccessKey')}
-                      value={accessKeyEnv}
-                      onChange={setAccessKeyEnv}
-                      placeholder={credentialFields.defaultEnvAccessKey}
-                    />
-                    <CredentialField
-                      label={t('credentialEnvSecretKey')}
-                      value={secretKeyEnv}
-                      onChange={setSecretKeyEnv}
-                      placeholder={credentialFields.defaultEnvSecretKey}
-                    />
-                  </div>
-                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400">{t('credentialEnvHelp')}</p>
                 </div>
               )}
 

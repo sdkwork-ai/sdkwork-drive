@@ -806,12 +806,15 @@ async fn find_existing_account_id(
 /// Ensure the account-center account for one cloud provider kind.
 ///
 /// Returns `(account_id, account_created, credential_seeded)`.
+///
+/// The account always carries the catalog's unmistakable placeholder pair. No
+/// caller may hand in real material: a key pair reaches a provider account only
+/// through the console binding flow, which seals it in the account center.
 async fn ensure_vendor_account(
     state: &AdminStorageState,
     tenant_id: &str,
     operator_id: &str,
     builtin: &BuiltinCloudProvider,
-    credentials: Option<(&str, &str)>,
 ) -> Result<(String, bool, bool), (StatusCode, Json<ProblemDetail>)> {
     // A platform-scope account is resolvable from every tenant, which is what
     // makes one placeholder account reusable across the whole installation; it
@@ -881,11 +884,11 @@ async fn ensure_vendor_account(
     .await
     .map_err(map_provider_account_error)?;
 
-    // A deployment that configured real keys for this vendor gets them sealed
-    // instead of the placeholder pair, so a fresh plane is commercial-ready from
-    // its environment alone. Everything else keeps the unmistakable placeholder.
-    let (access_key_id, secret_access_key) =
-        credentials.unwrap_or((builtin.access_key_id, builtin.secret_access_key));
+    // The unmistakable placeholder pair. A fresh plane is never "commercial
+    // ready from its environment alone": the operator binds the real key pair in
+    // the storage console, where it is sealed in the account center and can be
+    // rotated afterwards.
+    let (access_key_id, secret_access_key) = (builtin.access_key_id, builtin.secret_access_key);
 
     upsert_active_credential(
         &state.pool,
@@ -1573,12 +1576,13 @@ pub(crate) async fn initialize_storage_provider_account_defaults(
 
         // A provider configuration that already exists is a decision, not a gap.
         // It is either the row the database seed installed
-        // (`database/seeds/common/002_storage_provider_catalog.sql`, which gives
-        // every vendor an `env:` credential reference) or a row the operator
-        // edited. Creating an account-center account here would produce a
-        // sealed placeholder nobody references, and re-writing the provider would
-        // discard the operator's endpoint/bucket/credential choice. Report the
-        // existing row instead so the console shows the real configuration.
+        // (`database/seeds/common/002_storage_provider_catalog.sql`, which seeds
+        // every vendor with no credential source and no account) or a row the
+        // operator already bound an account to. Creating an account-center
+        // account here would produce a sealed placeholder nobody references, and
+        // re-writing the provider would discard the operator's
+        // endpoint/bucket/credential choice. Report the existing row instead so
+        // the console shows the real configuration.
         if let Some(existing) = load_provider(&state, &provider_id).await? {
             items.push(StorageProviderAccountDefaultResponse {
                 provider_kind: builtin.provider_kind.to_owned(),
@@ -1596,7 +1600,7 @@ pub(crate) async fn initialize_storage_provider_account_defaults(
         }
 
         let (account_id, account_created, credential_seeded) =
-            ensure_vendor_account(&state, &tenant_id, &operator_id, builtin, None).await?;
+            ensure_vendor_account(&state, &tenant_id, &operator_id, builtin).await?;
         let provider_created = ensure_provider(
             &state,
             &tenant_id,
@@ -1693,11 +1697,22 @@ pub(crate) async fn initialize_storage_provider_account_defaults(
 const BOOTSTRAP_STORAGE_PROVIDERS_ENV: &str = "SDKWORK_DRIVE_BOOTSTRAP_STORAGE_PROVIDERS";
 /// Cloud vendor a fresh plane binds as its tenant default (`tencent_cos`).
 const DEFAULT_STORAGE_PROVIDER_ENV: &str = "SDKWORK_DRIVE_DEFAULT_STORAGE_PROVIDER";
-const TENCENT_COS_SECRET_ID_ENV: &str = "SDKWORK_DRIVE_TENCENT_COS_SECRET_ID";
-const TENCENT_COS_SECRET_KEY_ENV: &str = "SDKWORK_DRIVE_TENCENT_COS_SECRET_KEY";
-const TENCENT_COS_BUCKET_ENV: &str = "SDKWORK_DRIVE_TENCENT_COS_BUCKET";
-const TENCENT_COS_REGION_ENV: &str = "SDKWORK_DRIVE_TENCENT_COS_REGION";
-const TENCENT_COS_ENDPOINT_ENV: &str = "SDKWORK_DRIVE_TENCENT_COS_ENDPOINT";
+
+// There are deliberately NO credential, bucket, region or endpoint variables
+// here.
+//
+// The bootstrap used to read `SDKWORK_DRIVE_TENCENT_COS_SECRET_ID`,
+// `..._SECRET_KEY`, `..._BUCKET`, `..._REGION` and `..._ENDPOINT` and seal that
+// pair into the account it created. That made the deployment environment a
+// second credential authority beside the account center: the console could not
+// rotate what the process read, a blank variable silently produced a provider
+// that looked configured until a request reached the vendor, and one
+// installation-wide variable stood in for what is really a per-tenant
+// credential. The account center (`iam_provider_account` +
+// `iam_provider_credential`, AES-256-GCM sealed, resolved per request) is the
+// only credential source, so the bootstrap now writes structure only: provider
+// rows, accounts and bindings. The operator binds a real key pair in the storage
+// console.
 
 const TENCENT_COS_PROVIDER_KIND: &str = "tencent_cos";
 const STORAGE_BOOTSTRAP_OPERATOR_ID: &str = "sdkwork-storage-bootstrap";
@@ -1738,16 +1753,16 @@ const BOOTSTRAP_TENANT_ID_ENV: &str = "SDKWORK_DRIVE_BOOTSTRAP_TENANT_ID";
 /// Parsing is separate from the database work so a deployment can assert its
 /// effective configuration in a unit test, and so the startup hook can report
 /// exactly what it is about to do before it writes anything.
+///
+/// Note what is *not* here: any credential, bucket, region or endpoint. Those
+/// belong to the provider row and its account, not to the deployment
+/// environment. The bootstrap writes structure and the operator supplies the
+/// key pair through the storage console.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct StorageBootstrapEnv {
     pub enabled: bool,
     pub tenant_id: String,
     pub default_provider_kind: String,
-    pub tencent_cos_secret_id: Option<String>,
-    pub tencent_cos_secret_key: Option<String>,
-    pub tencent_cos_bucket: Option<String>,
-    pub tencent_cos_region: Option<String>,
-    pub tencent_cos_endpoint: Option<String>,
 }
 
 impl StorageBootstrapEnv {
@@ -1787,28 +1802,7 @@ impl StorageBootstrapEnv {
                 .unwrap_or_else(|| PLATFORM_TENANT_ID.to_owned()),
             default_provider_kind: text(DEFAULT_STORAGE_PROVIDER_ENV)
                 .unwrap_or_else(|| DEFAULT_PROVIDER_KIND.to_owned()),
-            tencent_cos_secret_id: text(TENCENT_COS_SECRET_ID_ENV),
-            tencent_cos_secret_key: text(TENCENT_COS_SECRET_KEY_ENV),
-            tencent_cos_bucket: text(TENCENT_COS_BUCKET_ENV),
-            tencent_cos_region: text(TENCENT_COS_REGION_ENV),
-            tencent_cos_endpoint: text(TENCENT_COS_ENDPOINT_ENV),
         }
-    }
-
-    /// The real Tencent Cloud key pair, only when both halves are configured.
-    pub fn tencent_cos_credentials(&self) -> Option<(&str, &str)> {
-        match (
-            self.tencent_cos_secret_id.as_deref(),
-            self.tencent_cos_secret_key.as_deref(),
-        ) {
-            (Some(secret_id), Some(secret_key)) => Some((secret_id, secret_key)),
-            _ => None,
-        }
-    }
-
-    /// Whether a fresh plane can bind Tencent COS as a *working* default.
-    pub fn tencent_cos_ready(&self) -> bool {
-        self.tencent_cos_credentials().is_some() && self.tencent_cos_bucket.is_some()
     }
 }
 
@@ -1922,34 +1916,17 @@ pub async fn bootstrap_storage_provider_defaults(
             continue;
         }
         let is_default_vendor = builtin.provider_kind == TENCENT_COS_PROVIDER_KIND;
-        // A deployment that configured the default vendor's real key pair and
-        // bucket gets them sealed into the account instead of the placeholder;
-        // every other vendor keeps the unmistakable placeholder until edited.
-        let credentials = if is_default_vendor && env.tencent_cos_ready() {
-            env.tencent_cos_credentials()
-        } else {
-            None
-        };
-        let bucket = if is_default_vendor {
-            env.tencent_cos_bucket.as_deref().unwrap_or(builtin.bucket)
-        } else {
-            builtin.bucket
-        };
-        let region = if is_default_vendor {
-            env.tencent_cos_region.as_deref().unwrap_or(builtin.region)
-        } else {
-            builtin.region
-        };
-        let endpoint = if is_default_vendor {
-            env.tencent_cos_endpoint
-                .as_deref()
-                .unwrap_or(builtin.endpoint_url)
-        } else {
-            builtin.endpoint_url
-        };
+        // Every vendor — the default one included — is created from the built-in
+        // catalog and keeps the unmistakable placeholder credential until the
+        // operator binds a real key pair. Endpoint, region and bucket come from
+        // the catalog too; they are edited on the provider row in the console,
+        // never overridden from the deployment environment.
+        let bucket = builtin.bucket;
+        let region = builtin.region;
+        let endpoint = builtin.endpoint_url;
 
         let (account_id, account_created, credential_seeded) =
-            ensure_vendor_account(&state, tenant_id, operator_id, builtin, credentials)
+            ensure_vendor_account(&state, tenant_id, operator_id, builtin)
                 .await
                 .map_err(bootstrap_problem)?;
         let provider_created = ensure_provider(
@@ -1998,18 +1975,15 @@ pub async fn bootstrap_storage_provider_defaults(
             .await
             .map_err(bootstrap_problem)?;
     }
-    // Only a Tencent row this run created can be described as "keeps its
-    // placeholder". A seeded row carries an `env:` credential reference instead,
-    // so an unset variable surfaces as a clear request-time error naming it —
-    // reporting a placeholder account here would be wrong.
-    if env.default_provider_kind == TENCENT_COS_PROVIDER_KIND
-        && !env.tencent_cos_ready()
-        && default_vendor_created_here
-    {
+    // Every catalog vendor this run created — the default one included — carries
+    // the placeholder key pair, because a credential can only arrive through the
+    // console binding flow. Say so once, naming the action the operator owes,
+    // instead of leaving them to discover it when the first upload fails.
+    if default_vendor_created_here && env.default_provider_kind == TENCENT_COS_PROVIDER_KIND {
         outcome.tencent_skipped = Some(
-            "SDKWORK_DRIVE_TENCENT_COS_SECRET_ID, SDKWORK_DRIVE_TENCENT_COS_SECRET_KEY and \
-             SDKWORK_DRIVE_TENCENT_COS_BUCKET are not all configured; the Tencent Cloud COS \
-             account keeps its placeholder credential until the operator edits it"
+            "the Tencent Cloud COS account was created with its placeholder credential; bind a \
+             real key pair in the storage console (/admin/storage/providers) before serving \
+             uploads"
                 .to_owned(),
         );
     }
@@ -2043,7 +2017,10 @@ mod tests {
     fn bootstrap_routes_every_bindable_space_type() {
         let mut seen = std::collections::BTreeSet::new();
         for (scope, bucket) in BUSINESS_SPACE_TYPE_SCOPES {
-            assert!(seen.insert(scope), "duplicate space type in bootstrap: {scope}");
+            assert!(
+                seen.insert(scope),
+                "duplicate space type in bootstrap: {scope}"
+            );
             assert!(
                 bucket == "business" || bucket == "system",
                 "{scope} routes to unknown logical bucket {bucket}"
@@ -2072,15 +2049,20 @@ mod tests {
         assert!(env.enabled, "a fresh deployment bootstraps by default");
         assert_eq!(env.tenant_id, PLATFORM_TENANT_ID);
         assert_eq!(env.default_provider_kind, TENCENT_COS_PROVIDER_KIND);
-        assert!(env.tencent_cos_credentials().is_none());
-        assert!(
-            !env.tencent_cos_ready(),
-            "no credentials means no cloud default"
-        );
     }
 
+    /// The deployment environment must not configure storage credentials,
+    /// buckets, regions or endpoints.
+    ///
+    /// This replaces `storage_bootstrap_reads_the_tencent_commercial_configuration`,
+    /// which asserted the opposite and had to be deleted along with the code it
+    /// covered: a container-carried COS key pair competed with the tenant's
+    /// account-center credential, could not be rotated from the console, and —
+    /// when the variable was blank, which is what the shipped compose file did —
+    /// produced a provider that looked configured until the vendor answered
+    /// `AccessDenied`. These variables are now ignored entirely.
     #[test]
-    fn storage_bootstrap_reads_the_tencent_commercial_configuration() {
+    fn storage_bootstrap_ignores_credential_and_target_environment_variables() {
         let env = StorageBootstrapEnv::from_lookup(env_map(&[
             ("SDKWORK_DRIVE_TENCENT_COS_SECRET_ID", " AKIDREAL "),
             ("SDKWORK_DRIVE_TENCENT_COS_SECRET_KEY", "REALSECRET"),
@@ -2094,20 +2076,12 @@ mod tests {
                 "https://cos.ap-shanghai.myqcloud.com",
             ),
         ]));
-        assert!(env.tencent_cos_ready());
-        assert_eq!(
-            env.tencent_cos_credentials(),
-            Some(("AKIDREAL", "REALSECRET"))
-        );
-        assert_eq!(
-            env.tencent_cos_bucket.as_deref(),
-            Some("sdkwork-prod-1250000000")
-        );
-        assert_eq!(env.tencent_cos_region.as_deref(), Some("ap-shanghai"));
-        assert_eq!(
-            env.tencent_cos_endpoint.as_deref(),
-            Some("https://cos.ap-shanghai.myqcloud.com")
-        );
+
+        // Only the three structural switches survive; a credential carried in the
+        // environment changes nothing about the plane this run will build.
+        assert!(env.enabled);
+        assert_eq!(env.tenant_id, PLATFORM_TENANT_ID);
+        assert_eq!(env.default_provider_kind, TENCENT_COS_PROVIDER_KIND);
     }
 
     #[test]
@@ -2135,17 +2109,6 @@ mod tests {
             env.tenant_id, PLATFORM_TENANT_ID,
             "provider rows written under the platform sentinel are invisible to every console"
         );
-    }
-
-    #[test]
-    fn storage_bootstrap_requires_both_halves_of_the_key_pair() {
-        let env = StorageBootstrapEnv::from_lookup(env_map(&[
-            ("SDKWORK_DRIVE_TENCENT_COS_SECRET_ID", "AKIDREAL"),
-            ("SDKWORK_DRIVE_TENCENT_COS_BUCKET", "bucket-1250000000"),
-        ]));
-        assert!(env.tencent_cos_credentials().is_none());
-        assert!(!env.tencent_cos_ready());
-        assert!(env.tencent_cos_secret_key.is_none());
     }
 
     /// The placeholder must be recognisable *as* a placeholder by the operator who
@@ -2717,27 +2680,30 @@ mod tests {
                     builtin.provider_kind
                 );
             }
-
-            // The seeded credential reference must name env variables an
-            // operator can actually set. Tencent keeps the deployment-time pair
-            // (`SDKWORK_DRIVE_TENCENT_COS_*`) because that is the contract the
-            // runtime bootstrap already reads; every other vendor uses its
-            // own conventional names, which the console shows next to the keys.
-            let expected_ref = if builtin.provider_kind == DEFAULT_PROVIDER_KIND {
-                format!("'env:{TENCENT_COS_SECRET_ID_ENV}:{TENCENT_COS_SECRET_KEY_ENV}'")
-            } else {
-                let fields = &builtin.credential_fields;
-                format!(
-                    "'env:{}:{}'",
-                    fields.default_env_access_key, fields.default_env_secret_key
-                )
-            };
-            assert!(
-                seed.contains(&expected_ref),
-                "the database seed must point {} at {expected_ref}",
-                builtin.provider_kind
-            );
         }
+
+        // The seed must NOT install an `env:` credential reference for any
+        // vendor.
+        //
+        // This assertion replaces an earlier one that required exactly the
+        // opposite and thereby pinned the production defect in place: the seed
+        // pointed all 25 providers at process environment variables, so a
+        // provider's key pair could come from a container variable the console
+        // knew nothing about. With the variables blank (the shipped default),
+        // the storage-center "initialize" action failed as a vendor
+        // `AccessDenied` — reported to the operator as a 422 on the storage
+        // target — while the database and the console both said the provider was
+        // configured. Storage credentials belong to the tenant's provider
+        // account, sealed in `iam_provider_credential`.
+        assert!(
+            !seed.contains("'env:"),
+            "the database seed must not source storage credentials from the process environment"
+        );
+        let seeded_env_refs = seed.matches("'env:").count();
+        assert_eq!(
+            seeded_env_refs, 0,
+            "every seeded provider must bind a provider account instead of an env: ref"
+        );
 
         // The credential-free fallback ships in the same seed, so a database
         // without any cloud key can still store objects.

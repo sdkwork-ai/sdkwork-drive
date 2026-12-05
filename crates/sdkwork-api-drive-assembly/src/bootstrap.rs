@@ -32,12 +32,15 @@ pub type ApiAssembly = ApiAssemblyContribution;
 /// Configuration is environment driven (`StorageBootstrapEnv`); the default
 /// vendor is Tencent Cloud COS. One reusable account and provider
 /// configuration is created per built-in cloud vendor, so the storage console
-/// opens with an account the operator only has to edit. When
-/// `SDKWORK_DRIVE_TENCENT_COS_SECRET_ID`, `SDKWORK_DRIVE_TENCENT_COS_SECRET_KEY`
-/// and `SDKWORK_DRIVE_TENCENT_COS_BUCKET` are configured the Tencent account is
-/// sealed with the real key pair; otherwise it keeps its unmistakable
-/// placeholder until the operator replaces it. The tenant the bootstrap seeds
-/// is `SDKWORK_DRIVE_BOOTSTRAP_TENANT_ID` (the platform tenant by default).
+/// opens with an account the operator only has to edit.
+///
+/// The bootstrap writes structure only. Every account it creates keeps its
+/// unmistakable placeholder credential, because a real key pair is supplied by
+/// binding a provider account in the storage console — sealed in the account
+/// center and rotatable there — never by a container environment variable.
+/// Only three switches are read: `SDKWORK_DRIVE_BOOTSTRAP_STORAGE_PROVIDERS`,
+/// `SDKWORK_DRIVE_BOOTSTRAP_TENANT_ID` (the platform tenant by default) and
+/// `SDKWORK_DRIVE_DEFAULT_STORAGE_PROVIDER`.
 static STORAGE_PROVIDER_BOOTSTRAP_STARTED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 

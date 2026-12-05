@@ -202,11 +202,20 @@ fn postgres_and_toml_examples_use_standard_drive_config_keys() {
         "[database]",
         "engine = \"postgresql\"",
         "ssl_mode = \"require\"",
-        "[database_sqlite_example]",
     ] {
         assert!(
             toml_example.contains(required),
             "drive database TOML example must include {required}"
+        );
+    }
+    // The example must NOT describe a SQLite profile. SQLite is a
+    // client-application engine (PC and mobile); a server-side example carrying a
+    // `[database_sqlite_example]` section invited deployments to run the gateway
+    // against a SQLite file, which no server entrypoint supports.
+    for forbidden in ["[database_sqlite_example]", "sqlite"] {
+        assert!(
+            !toml_example.to_ascii_lowercase().contains(forbidden),
+            "drive database TOML example must not describe a server SQLite profile: {forbidden}"
         );
     }
 }

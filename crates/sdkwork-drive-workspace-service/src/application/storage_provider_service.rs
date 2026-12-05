@@ -679,7 +679,7 @@ where
         }
         if !is_supported_credential_ref(credential_ref) {
             return Err(DriveServiceError::Validation(
-                "credential_ref must start with env:, secret:, kms:, vault:, or plain:".to_string(),
+                "credential_ref must start with secret:, kms:, vault:, or plain:".to_string(),
             ));
         }
         validate_credential_ref(credential_ref)?;
@@ -1298,14 +1298,29 @@ fn is_masked_credential_ref(raw: &str) -> bool {
 
 fn validate_credential_ref(raw: &str) -> Result<(), DriveServiceError> {
     let trimmed = raw.trim();
+    // `env:` is accepted only so the rejection below can name it explicitly. A
+    // storage credential that lives in the process environment is not a
+    // tenancy-scoped secret: this gateway serves many tenants, the console
+    // cannot rotate a container variable, and a blank variable used to degrade
+    // into a vendor `AccessDenied` at request time. Providers bind a provider
+    // account instead, whose key pair is sealed in the account center.
+    if trimmed.starts_with("env:") {
+        return Err(DriveServiceError::Validation(
+            "credential_ref must not use env:: the process environment is not a tenant-scoped \
+             credential store; bind a provider account so the key pair is sealed in the account \
+             center and resolved per request"
+                .to_string(),
+        ));
+    }
     if !is_supported_credential_ref(trimmed) {
         return Err(DriveServiceError::Validation(
-            "credential_ref must start with env:, secret:, kms:, vault:, or plain:".to_string(),
+            "credential_ref must start with secret:, kms:, vault:, or plain:".to_string(),
         ));
     }
     if trimmed.starts_with("plain:") && !allows_plain_credential_refs() {
         return Err(DriveServiceError::Validation(
-            "plain credential_ref is not allowed in production runtime; use env:, secret:, kms:, or vault:"
+            "plain credential_ref is not allowed in production runtime; use secret:, kms:, or \
+             vault:, or bind a provider account"
                 .to_string(),
         ));
     }

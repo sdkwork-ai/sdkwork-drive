@@ -1,4 +1,14 @@
-export type CredentialInputMode = 'direct' | 'env' | 'secret';
+/**
+ * How a provider's credential reference is authored.
+ *
+ * `env` is deliberately absent: the console must never write an
+ * environment-sourced storage credential. This gateway serves many tenants, and
+ * a tenant's object-storage key pair belongs to that tenant's provider account
+ * (sealed in the account center and resolved per request), not to a container
+ * variable. The server rejects `env:` outright, so offering the mode here would
+ * only produce a form that cannot be saved.
+ */
+export type CredentialInputMode = 'direct' | 'secret';
 
 export interface DirectCredentialValues {
   accessKey: string;
@@ -6,6 +16,13 @@ export interface DirectCredentialValues {
   sessionToken?: string;
 }
 
+/**
+ * Legacy read-only shape.
+ *
+ * An `env:` reference may still exist on a provider written before the mode was
+ * removed. It is parsed so the editor can show what is stored and prompt for an
+ * account binding, but it is never *built*.
+ */
 export interface EnvCredentialValues {
   accessKeyEnv: string;
   secretKeyEnv: string;
@@ -53,7 +70,9 @@ export function parseCredentialRef(credentialRef: string): ParsedCredentialRef |
     const [accessKeyEnv, secretKeyEnv, sessionTokenEnv] = parts;
     if (!accessKeyEnv || !secretKeyEnv) return undefined;
     return {
-      mode: 'env',
+      // A stored `env:` reference is surfaced as a secret-style ref the operator
+      // must replace; it is never round-tripped back to the server.
+      mode: 'secret',
       env: { accessKeyEnv, secretKeyEnv, sessionTokenEnv: sessionTokenEnv || undefined },
     };
   }
@@ -82,13 +101,6 @@ export function buildCredentialRef(
     if (!accessKey.trim() || !secretKey.trim()) return undefined;
     const base = `plain:${accessKey.trim()}:${secretKey.trim()}`;
     return sessionToken?.trim() ? `${base}:${sessionToken.trim()}` : base;
-  }
-
-  if (mode === 'env') {
-    const { accessKeyEnv, secretKeyEnv, sessionTokenEnv } = values as EnvCredentialValues;
-    if (!accessKeyEnv.trim() || !secretKeyEnv.trim()) return undefined;
-    const base = `env:${accessKeyEnv.trim()}:${secretKeyEnv.trim()}`;
-    return sessionTokenEnv?.trim() ? `${base}:${sessionTokenEnv.trim()}` : base;
   }
 
   const { secretRef } = values as SecretCredentialValues;

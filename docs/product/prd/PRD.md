@@ -36,7 +36,7 @@ SDKWork Drive must provide a professional file workspace with metadata/object se
 
 - Deliver Drive spaces, nodes, upload sessions, uploader, download grants, share links, trash, quotas, and watch/outbox change delivery.
 - Keep all protected APIs on dual-token IAM with RFC 9457 problem responses.
-- Support PostgreSQL production and SQLite development with governed database lifecycle assets.
+- Support PostgreSQL as the only server database (production, development, tests) with governed database lifecycle assets. SQLite is a client-application concern (PC and mobile), outside the Drive server scope.
 - Ship browser and desktop clients that consume generated SDKs only.
 - Publish release artifacts with checksums, SBOM, and deployment descriptors suitable for commercial distribution.
 - Provide explicit `website` Spaces whose default Space-root or selected-folder WebsiteRoots can be

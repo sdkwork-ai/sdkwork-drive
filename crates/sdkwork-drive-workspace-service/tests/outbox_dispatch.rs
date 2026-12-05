@@ -28,7 +28,7 @@ async fn postgres_claims_pending_outbox_event() {
 
     let result = dispatch_pending_outbox_events(&pool)
         .await
-        .expect("sqlite outbox dispatch should run");
+        .expect("outbox dispatch should run against the PostgreSQL test database");
     assert_eq!(1, result.processed);
     assert_eq!(1, result.delivered);
     assert_eq!(0, result.failed);

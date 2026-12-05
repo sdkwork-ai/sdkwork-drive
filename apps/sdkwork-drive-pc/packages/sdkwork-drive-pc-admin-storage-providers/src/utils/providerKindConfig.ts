@@ -101,7 +101,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'me-central-1', label: 'Middle East (UAE) me-central-1' },
       { value: 'sa-east-1', label: 'South America (São Paulo) sa-east-1' },
     ],
-    credentialHint: 'env:AWS_ACCESS_KEY_ID:AWS_SECRET_ACCESS_KEY or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'AWS Access Key',
     credentialFields: {
       accessKeyLabel: 'Access Key ID',
@@ -164,7 +164,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'us-east-1', label: '弗吉尼亚 us-east-1' },
       { value: 'us-west-1', label: '硅谷 us-west-1' },
     ],
-    credentialHint: 'env:ALIBABA_CLOUD_ACCESS_KEY_ID:ALIBABA_CLOUD_ACCESS_KEY_SECRET or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'AccessKey',
     credentialFields: {
       accessKeyLabel: 'AccessKey ID',
@@ -218,7 +218,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'eu-frankfurt', label: '法兰克福 eu-frankfurt' },
       { value: 'eu-moscow', label: '莫斯科 eu-moscow' },
     ],
-    credentialHint: 'env:COS_SECRET_ID:COS_SECRET_KEY or plain:secret_id:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'API 密钥',
     credentialFields: {
       accessKeyLabel: 'SecretId',
@@ -273,7 +273,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'ap-southeast-4', label: '雅加达 ap-southeast-4' },
       { value: 'me-east-1', label: '利雅得 me-east-1' },
     ],
-    credentialHint: 'env:HUAWEI_ACCESS_KEY_ID:HUAWEI_SECRET_ACCESS_KEY or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'AK/SK',
     credentialFields: {
       accessKeyLabel: 'Access Key ID (AK)',
@@ -323,7 +323,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'us-east-1', label: '美东（弗吉尼亚）us-east-1' },
       { value: 'us-west-1', label: '美西（硅谷）us-west-1' },
     ],
-    credentialHint: 'env:VOLC_ACCESSKEY:VOLC_SECRETKEY or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'Access Key',
     credentialFields: {
       accessKeyLabel: 'Access Key ID (AK)',
@@ -397,7 +397,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'me-central2', label: 'Dammam me-central2' },
       { value: 'africa-south1', label: 'Johannesburg africa-south1' },
     ],
-    credentialHint: 'env:GOOGLE_ACCESS_KEY_ID:GOOGLE_SECRET_ACCESS_KEY or secret:gcs-hmac',
+    credentialHint: 'secret:gcs-hmac',
     credentialLabel: 'HMAC Key',
     credentialFields: {
       accessKeyLabel: 'HMAC Access ID',
@@ -441,7 +441,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'fsh', label: '华东-上海 fsh' },
       { value: 'sin', label: '新加坡 sin' },
     ],
-    credentialHint: 'env:BCE_ACCESS_KEY_ID:BCE_SECRET_ACCESS_KEY or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'AK/SK',
     credentialFields: {
       accessKeyLabel: 'Access Key ID (AK)',
@@ -485,7 +485,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'SINGAPORE', label: '新加坡 SINGAPORE' },
       { value: 'RUSSIA', label: '俄罗斯 RUSSIA' },
     ],
-    credentialHint: 'env:KS3_ACCESS_KEY_ID:KS3_SECRET_ACCESS_KEY or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'AK/SK',
     credentialFields: {
       accessKeyLabel: 'Access Key ID',
@@ -529,7 +529,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'ap-southeast-1', label: '东南亚-新加坡 ap-southeast-1' },
       { value: 'us-north-1', label: '北美-美国 us-north-1' },
     ],
-    credentialHint: 'env:QINIU_ACCESS_KEY:QINIU_SECRET_KEY or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'AK/SK',
     credentialFields: {
       accessKeyLabel: 'AccessKey',
@@ -571,7 +571,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'chengdu-1', label: '西南-成都 chengdu-1' },
       { value: 'beijing-1', label: '华北-北京 beijing-1' },
     ],
-    credentialHint: 'env:ECLOUD_ACCESS_KEY:ECLOUD_SECRET_KEY or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'AK/SK',
     credentialFields: {
       accessKeyLabel: 'Access Key (AK)',
@@ -613,7 +613,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'chengdu', label: '西南-成都 chengdu' },
       { value: 'wuhan', label: '华中-武汉 wuhan' },
     ],
-    credentialHint: 'env:CTYUN_ACCESS_KEY:CTYUN_SECRET_KEY or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'AK/SK',
     credentialFields: {
       accessKeyLabel: 'Access Key (AK)',
@@ -654,7 +654,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'guangzhou', label: '华南-广州 guangzhou' },
       { value: 'shenzhen', label: '华南-深圳 shenzhen' },
     ],
-    credentialHint: 'env:WO_ACCESS_KEY:WO_SECRET_KEY or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'AK/SK',
     credentialFields: {
       accessKeyLabel: 'Access Key (AK)',
@@ -689,7 +689,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     endpointHint: 'https://minio.example.com:9000',
     regionHint: 'us-east-1',
     regions: [],
-    credentialHint: 'env:MINIO_ROOT_USER:MINIO_ROOT_PASSWORD or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'Access Key',
     credentialFields: {
       accessKeyLabel: 'Access Key',
@@ -729,7 +729,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     // and is shown read-only.
     fixedRegion: true,
     regions: [],
-    credentialHint: 'env:R2_ACCESS_KEY_ID:R2_SECRET_ACCESS_KEY or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'R2 API Token',
     credentialFields: {
       accessKeyLabel: 'Access Key ID',
@@ -773,7 +773,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'ca-central-001', label: 'Canada (Toronto) ca-central-001' },
       { value: 'ap-northeast-001', label: 'Asia Pacific (Sydney) ap-northeast-001' },
     ],
-    credentialHint: 'env:B2_APPLICATION_KEY_ID:B2_APPLICATION_KEY or plain:key_id:application_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'Application Key',
     credentialFields: {
       accessKeyLabel: 'Application Key ID',
@@ -822,7 +822,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'ap-southeast-1', label: 'AP Southeast 1 (Singapore) ap-southeast-1' },
       { value: 'ap-southeast-2', label: 'AP Southeast 2 (Sydney) ap-southeast-2' },
     ],
-    credentialHint: 'env:WASABI_ACCESS_KEY:WASABI_SECRET_KEY or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'Access Key',
     credentialFields: {
       accessKeyLabel: 'Access Key',
@@ -866,7 +866,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'fra1', label: 'Frankfurt 1 fra1' },
       { value: 'syd1', label: 'Sydney 1 syd1' },
     ],
-    credentialHint: 'env:SPACES_ACCESS_KEY_ID:SPACES_SECRET_ACCESS_KEY or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'Spaces Key',
     credentialFields: {
       accessKeyLabel: 'Access Key',
@@ -918,7 +918,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'sg-sin-1', label: 'Singapore, SG sg-sin-1' },
       { value: 'br-gru-1', label: 'São Paulo, BR br-gru-1' },
     ],
-    credentialHint: 'env:LINODE_ACCESS_KEY:LINODE_SECRET_KEY or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'Access Key',
     credentialFields: {
       accessKeyLabel: 'Access Key',
@@ -976,7 +976,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'jnb1', label: 'Johannesburg jnb1' },
       { value: 'sao1', label: 'São Paulo sao1' },
     ],
-    credentialHint: 'env:VULTR_ACCESS_KEY:VULTR_SECRET_KEY or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'Object Storage Key',
     credentialFields: {
       accessKeyLabel: 'Access Key',
@@ -1015,7 +1015,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'nl-ams', label: 'Amsterdam nl-ams' },
       { value: 'pl-waw', label: 'Warsaw pl-waw' },
     ],
-    credentialHint: 'env:SCW_ACCESS_KEY:SCW_SECRET_KEY or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'API Key',
     credentialFields: {
       accessKeyLabel: 'Access Key',
@@ -1053,7 +1053,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     // The host embeds an identifier the region cannot supply (tenancy namespace), so the
     // endpoint is operator-supplied rather than region-derived.
 
-    credentialHint: 'env:OCI_ACCESS_KEY:OCI_SECRET_KEY or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'Customer Secret Key',
     credentialFields: {
       accessKeyLabel: 'Access Key',
@@ -1100,7 +1100,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'br-sao', label: 'Brazil (São Paulo) br-sao' },
       { value: 'in-che', label: 'India (Chennai) in-che' },
     ],
-    credentialHint: 'env:IBM_COS_ACCESS_KEY_ID:IBM_COS_SECRET_ACCESS_KEY or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'HMAC Key',
     credentialFields: {
       accessKeyLabel: 'Access Key ID',
@@ -1150,7 +1150,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'us-east-1', label: '弗吉尼亚 us-east-1' },
       { value: 'us-west-1', label: '硅谷 us-west-1' },
     ],
-    credentialHint: 'env:ALIBABA_CLOUD_ACCESS_KEY_ID:ALIBABA_CLOUD_ACCESS_KEY_SECRET or plain:access_key:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'AccessKey',
     credentialFields: {
       accessKeyLabel: 'AccessKey ID',
@@ -1196,7 +1196,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
       { value: 'sa-saopaulo', label: '圣保罗 sa-saopaulo' },
       { value: 'eu-frankfurt', label: '法兰克福 eu-frankfurt' },
     ],
-    credentialHint: 'env:COS_SECRET_ID:COS_SECRET_KEY or plain:secret_id:secret_key',
+    credentialHint: 'secret:<your-ref>',
     credentialLabel: 'API 密钥',
     credentialFields: {
       accessKeyLabel: 'SecretId',
@@ -1257,7 +1257,7 @@ const CUSTOM_PROVIDER_META: ProviderKindMeta = {
   endpointHint: 'https://custom-endpoint.example.com',
   regionHint: 'us-east-1',
   regions: [],
-  credentialHint: 'env:CUSTOM_ACCESS_KEY_ID:CUSTOM_SECRET_ACCESS_KEY or plain:key:secret',
+  credentialHint: 'secret:<your-ref>',
   credentialLabel: 'Credential',
   credentialFields: {
     accessKeyLabel: 'Access Key ID',

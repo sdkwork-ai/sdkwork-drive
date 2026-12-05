@@ -275,7 +275,6 @@ assert.match(webhookUrl, /sdkwork_drive_security::validate_webhook_https_url/);
 assert.match(appValidators, /validate_webhook_https_url/);
 assert.match(outboxDispatch, /sdkwork_drive_security::validate_webhook_https_url/);
 assert.match(outboxDispatch, /FOR UPDATE SKIP LOCKED/);
-assert.match(outboxDispatch, /DatabaseEngine::Sqlite/);
 assert.match(outboxDispatch, /MAX_WATCH_CHANNELS_PER_OUTBOX_EVENT/);
 assert.match(jwtModule, /validate_jwt_expiry/);
 assert.match(jwtModule, /JWT exp claim is required/);
@@ -367,9 +366,6 @@ const domainEvents = read('crates/sdkwork-drive-contract/src/drive/domain_events
 const changeRecorder = read(
   'crates/sdkwork-drive-workspace-service/src/infrastructure/change_recorder.rs',
 );
-const installerModule = read(
-  'crates/sdkwork-drive-workspace-service/src/infrastructure/sql/installer.rs',
-);
 const uploaderStore = read(
   'crates/sdkwork-drive-workspace-service/src/infrastructure/sql/uploader_store.rs',
 );
@@ -384,8 +380,6 @@ assert.match(changeRecorder, /record_drive_change_on_connection/);
 assert.match(changeRecorder, /dr_drive_domain_outbox/);
 assert.match(changeRecorder, /begin_transaction_sql\(\)/);
 assert.match(backendValidators, /sdkwork_utils_rust::\{DEFAULT_LIST_PAGE_SIZE, MAX_LIST_PAGE_SIZE\}/);
-assert.match(installerModule, /sqlite_table_exists/);
-assert.match(installerModule, /upgrade_sqlite_dr_drive_node_head_columns\(pool\)\.await\?/);
 assert.match(nodeHandlers, /sdkwork_drive_contract::drive::domain_events as drive_events/);
 assert.match(uploadHandlers, /drive_events::upload_session::COMPLETED/);
 assert.match(downloadHandlers, /drive_events::download_grant::CREATED/);
@@ -610,13 +604,14 @@ const databaseManifest = read('database/database.manifest.json');
 const seedManifest = read('database/seeds/seed.manifest.json');
 assert.match(downloadTransfer, /assertInMemoryDownloadWithinLimit/);
 assert.match(downloadTransfer, /64 \* 1024 \* 1024/);
-assert.match(databaseManifest, /"sqlite"/);
+// PostgreSQL is the only server engine. A `sqlite` entry in the server manifest
+// would advertise a profile no server entrypoint accepts.
+assert.doesNotMatch(databaseManifest, /"sqlite"/);
 assert.match(databaseManifest, /"postgres"/);
 assert.match(seedManifest, /"i18nVersion"/);
 assert.match(seedManifest, /"fallbackLocale"/);
 assert.match(seedManifest, /"localeSets"/);
 read('database/migrations/postgres/0003_drive_tenant_quota.up.sql');
-read('tests/fixtures/database/sqlite/migrations/0003_drive_tenant_quota.up.sql');
 const adminOffsetNormalizer = read(
   'apps/sdkwork-drive-pc/packages/sdkwork-drive-pc-admin-operations/src/utils/normalizeBackendOffsetListPage.ts',
 );

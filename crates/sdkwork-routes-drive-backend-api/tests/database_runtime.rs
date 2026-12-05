@@ -1,14 +1,17 @@
 use sdkwork_drive_config::{DatabaseConfig, DatabaseEngine};
 use sdkwork_routes_drive_backend_api::build_router_with_database_config;
 
-#[tokio::test]
-async fn backend_runtime_accepts_sqlite_database_config() {
-    let config = DatabaseConfig::from_url_with_max_connections("sqlite::memory:", 1)
-        .expect("sqlite config should parse");
-
-    let _router = build_router_with_database_config(&config)
-        .await
-        .expect("sqlite database config should build backend router");
+/// The backend API is a server surface: SQLite is a client-application engine only.
+///
+/// This replaces `backend_runtime_accepts_sqlite_database_config`, which asserted
+/// the opposite. A server router must never come up on a SQLite file: the
+/// schema, the concurrency model and the migration lifecycle are PostgreSQL's,
+/// and a silent SQLite fallback in a deployment would fork a tenant's data into
+/// a file no other replica can read.
+#[test]
+fn backend_runtime_rejects_sqlite_database_config() {
+    DatabaseConfig::from_url_with_max_connections("sqlite::memory:", 1)
+        .expect_err("server runtime must reject SQLite URLs");
 }
 
 #[test]

@@ -881,8 +881,31 @@ pub fn resolve_drive_storage_credentials(
             }
             return resolve_plain_credential_ref(payload);
         }
-        if let Some(payload) = trimmed.strip_prefix("env:") {
-            return resolve_env_credential_ref(payload);
+        if trimmed.starts_with("env:") {
+            // Environment-sourced storage credentials are rejected on purpose.
+            //
+            // This platform serves many tenants from one process. A tenant's
+            // object-storage key pair belongs to that tenant's provider account
+            // (`iam_provider_account` + `iam_provider_credential`, sealed with
+            // AES-256-GCM and resolved per request); the process environment is
+            // not a tenancy-scoped secret store. Accepting `env:` gave one
+            // provider a second credential authority that the console could not
+            // rotate, and an unset variable degraded into a vendor
+            // `AccessDenied` at request time that named neither the provider nor
+            // the missing variable — an operator went auditing the vendor
+            // account while the real problem was an empty container variable.
+            //
+            // The rejection is explicit and names the correct action so a
+            // seeded or hand-written row is fixed the right way.
+            return Err(DriveObjectStoreError::new(
+                DriveObjectStoreErrorKind::InvalidRequest,
+                format!(
+                    "credential_ref {trimmed} reads the process environment, which is not a \
+                     tenant-scoped credential store; bind a provider account to this storage \
+                     provider instead so the key pair is sealed in the account center and \
+                     resolved per request"
+                ),
+            ));
         }
         for scheme in ["secret", "kms", "vault"] {
             let prefix = format!("{scheme}:");
@@ -892,7 +915,7 @@ pub fn resolve_drive_storage_credentials(
         }
         return Err(DriveObjectStoreError::new(
             DriveObjectStoreErrorKind::InvalidRequest,
-            "credential_ref must start with plain:, env:, secret:, kms:, or vault:",
+            "credential_ref must start with plain:, secret:, kms:, or vault:",
         ));
     }
 
@@ -938,51 +961,6 @@ fn resolve_plain_credential_ref(
         .get(2)
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty());
-    Ok(DriveStorageCredentialSnapshot {
-        access_key_id,
-        secret_access_key,
-        session_token,
-    })
-}
-
-fn resolve_env_credential_ref(
-    payload: &str,
-) -> Result<DriveStorageCredentialSnapshot, DriveObjectStoreError> {
-    let parts: Vec<&str> = payload.split(':').collect();
-    if !(2..=3).contains(&parts.len()) {
-        return Err(DriveObjectStoreError::new(
-            DriveObjectStoreErrorKind::InvalidRequest,
-            "credential_ref env format is invalid",
-        ));
-    }
-    let access_key_name = parts[0].trim();
-    let secret_key_name = parts[1].trim();
-    if access_key_name.is_empty() || secret_key_name.is_empty() {
-        return Err(DriveObjectStoreError::new(
-            DriveObjectStoreErrorKind::InvalidRequest,
-            "credential_ref env variable names are empty",
-        ));
-    }
-    let access_key_id = read_required_credential_env(access_key_name).map_err(|_| {
-        DriveObjectStoreError::new(
-            DriveObjectStoreErrorKind::InvalidRequest,
-            format!("missing env variable for credential_ref access key: {access_key_name}"),
-        )
-    })?;
-    let secret_access_key = read_required_credential_env(secret_key_name).map_err(|_| {
-        DriveObjectStoreError::new(
-            DriveObjectStoreErrorKind::InvalidRequest,
-            format!("missing env variable for credential_ref secret key: {secret_key_name}"),
-        )
-    })?;
-    let session_token = parts.get(2).and_then(|name| {
-        let trimmed = name.trim();
-        if trimmed.is_empty() {
-            None
-        } else {
-            read_optional_credential_env(trimmed)
-        }
-    });
     Ok(DriveStorageCredentialSnapshot {
         access_key_id,
         secret_access_key,
@@ -1066,7 +1044,9 @@ fn read_optional_credential_env(key: &str) -> Option<String> {
 
 #[cfg(test)]
 mod vendor_capability_defaults_tests {
-    use super::DriveStorageProviderKind;
+    use super::{
+        resolve_drive_storage_credentials, DriveObjectStoreErrorKind, DriveStorageProviderKind,
+    };
 
     /// Every built-in cloud kind must offer at least one SSE mode and at least
     /// one storage class, or the console renders an empty dropdown and the
@@ -1279,6 +1259,41 @@ mod vendor_capability_defaults_tests {
         assert!(
             tos.supported_storage_classes().len() == tencent.supported_storage_classes().len(),
             "the two vendors expose the same number of tiers, so only the spelling differs"
+        );
+    }
+
+    /// Storage credentials must never come from the process environment.
+    ///
+    /// This is the regression behind a production incident: the provider
+    /// catalog seed wrote `env:` references for all 25 vendors, so a provider's
+    /// key pair could be sourced from a container variable instead of the
+    /// tenant's sealed provider account. A blank variable then surfaced at
+    /// request time as a vendor `AccessDenied` naming neither the provider nor
+    /// the missing variable, while the console believed the provider was
+    /// configured. The resolver now rejects the scheme outright.
+    #[test]
+    fn env_credential_refs_are_rejected_with_an_actionable_message() {
+        let error = resolve_drive_storage_credentials(
+            Some("env:AWS_ACCESS_KEY_ID:AWS_SECRET_ACCESS_KEY"),
+            "SDKWORK_DRIVE_S3_ACCESS_KEY_ID",
+            "SDKWORK_DRIVE_S3_SECRET_ACCESS_KEY",
+            "SDKWORK_DRIVE_S3_SESSION_TOKEN",
+            "s3-compatible object store",
+        )
+        .expect_err("an env-sourced credential is not a tenant-scoped secret");
+
+        assert_eq!(error.kind, DriveObjectStoreErrorKind::InvalidRequest);
+        assert!(
+            error
+                .message
+                .contains("not a tenant-scoped credential store"),
+            "the operator must be told why env is refused, got: {}",
+            error.message
+        );
+        assert!(
+            error.message.contains("provider account"),
+            "the operator must be told the supported alternative, got: {}",
+            error.message
         );
     }
 }

@@ -41,9 +41,10 @@ tables:
         type: varchar(255)
         nullable: true
         constraints:
-          - "credential reference pattern: ^(plain|env|secret|kms|vault):.+$"
-          - "plain:<accessKeyId>:<secretAccessKey>[:<sessionToken>] stores only local/dev inline values; production providers should prefer env, secret, kms, or vault refs"
-          - "env:<accessKeyEnv>:<secretKeyEnv>[:<sessionTokenEnv>] resolves credentials from named environment variables"
+          - "credential reference pattern: ^(plain|secret|kms|vault):.+$"
+          - "mutually exclusive with provider_account_id; the account reference is the supported production path (key pair sealed in iam_provider_credential)"
+          - "plain:<accessKeyId>:<secretAccessKey>[:<sessionToken>] stores only local/dev inline values"
+          - "an env:<accessKeyEnv>:<secretKeyEnv> reference is rejected: the process environment is not a tenant-scoped credential store"
           - "secret/kms/vault refs are materialized before adapter construction through SDKWORK_DRIVE_STORAGE_CREDENTIAL__<sanitized_ref>__ACCESS_KEY_ID, __SECRET_ACCESS_KEY, and optional __SESSION_TOKEN"
       - name: server_side_encryption_mode
         type: varchar(64)

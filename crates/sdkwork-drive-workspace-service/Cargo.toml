@@ -9,7 +9,10 @@ workspace = true
 [features]
 default = ["postgres"]
 postgres = ["sdkwork-database-repository/postgres"]
-sqlite = ["postgres", "sdkwork-database-repository/sqlite"]
+# No `sqlite` feature. The workspace service is server-only code; SQLite is a
+# client-application engine (PC and mobile). Enabling it here would compile a
+# second SQL dialect into a crate whose schema, transactions and migrations are
+# PostgreSQL's, and no server entrypoint accepts such a database anyway.
 
 [dependencies]
 sdkwork-drive-database-host.workspace = true

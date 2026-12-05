@@ -11,7 +11,7 @@ This repository is scaffolded for contract-first and TDD-first delivery.
 - App API, backend API, open API, and admin storage API OpenAPI contracts.
 - SDK family generation skeleton (`sdks/sdkwork-drive-sdk`, `sdks/sdkwork-drive-app-sdk`, `sdks/sdkwork-drive-backend-sdk`, `sdks/sdkwork-drive-admin-storage-sdk`).
 - S3-compatible object-storage abstraction with extension-ready provider boundary.
-- PostgreSQL-first database configuration with SQLite local/private mode.
+- PostgreSQL-only server database configuration. SQLite is reserved for client applications (PC and mobile).
 
 ## SDKWork Standard Project Root
 

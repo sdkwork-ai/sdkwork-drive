@@ -921,7 +921,9 @@ async fn storage_provider_service_allows_location_corrections_when_active_bindin
             operator_id: "admin-002".to_string(),
         })
         .await
-        .expect_err("repointing the read address must be refused while objects still resolve through it");
+        .expect_err(
+            "repointing the read address must be refused while objects still resolve through it",
+        );
     // The message names the field the bytes actually follow. By this point the
     // earlier corrections in this test already moved the endpoint, so the only
     // remaining difference here is the region — and the region is exactly what
@@ -1658,14 +1660,17 @@ async fn storage_provider_service_returns_detail_capabilities_status_and_rotates
     let rotated = service
         .rotate_storage_provider_credential(RotateStorageProviderCredentialCommand {
             provider_id: "provider-s3-ops".to_string(),
-            credential_ref: "env:DRIVE_ACCESS_KEY:DRIVE_SECRET_KEY".to_string(),
+            // `env:` is rejected on purpose (the process environment is not a
+            // tenant-scoped credential store); `secret:` is the supported
+            // materialized-ref scheme for a local rotation.
+            credential_ref: "secret:drive/primary".to_string(),
             operator_id: "admin-004".to_string(),
         })
         .await
         .expect("provider credentials should be rotated");
     assert_eq!(
         rotated.credential_ref.as_deref(),
-        Some("env:DRIVE_ACCESS_KEY:DRIVE_SECRET_KEY")
+        Some("secret:drive/primary")
     );
 }
 
@@ -1771,7 +1776,7 @@ async fn storage_provider_rejects_conflicting_credential_sources_on_create() {
             bucket: "drive-bucket".to_string(),
             path_style: None,
             strict_tls: None,
-            credential_ref: Some("env:DRIVE_ACCESS_KEY:DRIVE_SECRET_KEY".to_string()),
+            credential_ref: Some("secret:drive/primary".to_string()),
             server_side_encryption_mode: None,
             default_storage_class: None,
             status: None,
@@ -1803,7 +1808,7 @@ async fn storage_provider_update_switches_credential_source_in_one_request() {
             bucket: "drive-bucket".to_string(),
             path_style: None,
             strict_tls: None,
-            credential_ref: Some("env:DRIVE_ACCESS_KEY:DRIVE_SECRET_KEY".to_string()),
+            credential_ref: Some("secret:drive/primary".to_string()),
             server_side_encryption_mode: None,
             default_storage_class: None,
             status: None,
@@ -1897,7 +1902,7 @@ async fn storage_provider_rotation_is_rejected_for_account_backed_providers() {
     let error = service
         .rotate_storage_provider_credential(RotateStorageProviderCredentialCommand {
             provider_id: "provider-account-rotation".to_string(),
-            credential_ref: "env:NEW_ACCESS_KEY:NEW_SECRET_KEY".to_string(),
+            credential_ref: "secret:drive/rotated".to_string(),
             operator_id: "admin-002".to_string(),
         })
         .await

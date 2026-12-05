@@ -614,11 +614,14 @@ mod tests {
 
     #[test]
     fn drive_multipart_part_conversion_preserves_order_and_etag() {
-        let parts = [DriveMultipartPart {
-            part_no: 3,
+        // The contract type is `CompletedMultipartPart { part_number, etag }`.
+        // This test previously named a `DriveMultipartPart { part_no }` type that
+        // does not exist, so the crate's own test target never compiled.
+        let parts = [CompletedMultipartPart {
+            part_number: 3,
             etag: "etag-3".to_string(),
         }];
-        assert_eq!(parts[0].part_no, 3);
+        assert_eq!(parts[0].part_number, 3);
         assert_eq!(parts[0].etag, "etag-3");
     }
 }

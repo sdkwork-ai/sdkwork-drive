@@ -19,18 +19,24 @@ describe('credentialRefUtils', () => {
     });
   });
 
-  it('builds and parses env credential refs with defaults for COS/TOS', () => {
-    const cosRef = buildCredentialRef('env', {
-      accessKeyEnv: 'COS_SECRET_ID',
-      secretKeyEnv: 'COS_SECRET_KEY',
-    });
-    expect(cosRef).toBe('env:COS_SECRET_ID:COS_SECRET_KEY');
+  /**
+   * The console must never author an environment-sourced storage credential.
+   *
+   * The server rejects `env:` because the process environment is not a
+   * tenant-scoped secret store; a seeded `env:` reference with a blank variable
+   * is exactly what produced a bare `AccessDenied` from the vendor on the
+   * storage-initialize action. Offering the mode in the UI would build a form
+   * that can only fail on save, so it is gone and a legacy value is surfaced as
+   * something the operator must replace.
+   */
+  it('never builds env credential refs and surfaces a legacy one as replaceable', () => {
+    const legacy = parseCredentialRef('env:COS_SECRET_ID:COS_SECRET_KEY');
+    expect(legacy?.mode).toBe('secret');
+    expect(legacy?.env).toEqual({ accessKeyEnv: 'COS_SECRET_ID', secretKeyEnv: 'COS_SECRET_KEY' });
 
-    const tosRef = buildCredentialRef('env', {
-      accessKeyEnv: 'TOS_ACCESS_KEY_ID',
-      secretKeyEnv: 'TOS_SECRET_ACCESS_KEY',
-    });
-    expect(tosRef).toBe('env:TOS_ACCESS_KEY_ID:TOS_SECRET_ACCESS_KEY');
+    // Round-tripping a legacy value through the builder must not reproduce it.
+    const rebuilt = buildCredentialRef(legacy!.mode, { secretRef: 'production/cos-main' });
+    expect(rebuilt).toBe('secret:production/cos-main');
   });
 
   it('detects masked credential refs from admin API responses', () => {

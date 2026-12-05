@@ -51,7 +51,7 @@ Deployment profiles:
 
 | Layer | Choice |
 | --- | --- |
-| Backend | Rust, Axum, sqlx (PostgreSQL/SQLite) |
+| Backend | Rust, Axum, sqlx (PostgreSQL only) |
 | Client | React + Tauri desktop host |
 | Contracts | OpenAPI → generated SDK families |
 | Auth | appbase IAM dual-token + IAM DB session resolver |
@@ -83,7 +83,7 @@ See repository `AGENTS.md` dictionary. Generated SDK output lives under `sdks/` 
 
 - OpenAPI authorities under `apis/` materialize SDK families under `sdks/`.
 - Drive-owned upload/download flows use uploader APIs; legacy global asset upload routes fail closed with explicit retired-route semantics.
-- PostgreSQL is the production database; SQLite is for development, tests, and single-writer standalone use only.
+- PostgreSQL is the only server runtime database. SQLite is a client-application engine (PC and mobile local data) and is not a server, development, or standalone profile.
 
 ## 6. Security, Privacy, And Observability
 

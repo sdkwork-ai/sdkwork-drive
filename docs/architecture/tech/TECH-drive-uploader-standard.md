@@ -217,7 +217,7 @@ metadata.
 Required verification for uploader implementation:
 
 ```powershell
-cargo test -p sdkwork-drive-workspace-service uploader_service sqlite_schema_contract maintenance_service
+cargo test -p sdkwork-drive-workspace-service uploader_service maintenance_service
 cargo test -p sdkwork-routes-drive-app-api uploader
 node tools/drive_sdk_generate.mjs --check --language typescript
 pnpm --dir apps/sdkwork-drive-pc test

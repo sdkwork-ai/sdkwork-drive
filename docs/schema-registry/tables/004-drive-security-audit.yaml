@@ -543,7 +543,7 @@ tables:
           - created_at
   - table: dr_drive_maintenance_leader
     domain: drive
-    description: SQLite/PostgreSQL install-worker leader election lease for single-writer maintenance sweeps.
+    description: PostgreSQL install-worker leader election lease (advisory lock metadata) for single-writer maintenance sweeps.
     columns:
       - name: lock_key
         type: text
