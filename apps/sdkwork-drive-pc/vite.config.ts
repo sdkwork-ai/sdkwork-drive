@@ -18,7 +18,6 @@ const DEFAULT_ADMIN_API_PROXY_TARGET = 'http://127.0.0.1:18083';
  * behavior — mode first, SDKWORK_ENVIRONMENT fallback second.
  */
 const resolveLifecycleEnvironment = (mode: string): string =>
-  // @ts-expect-error -- untyped shared .mjs helper narrows processEnv to undefined
   resolveViteEnvironment(mode, process.env);
 
 export default defineConfig(({ mode }) => {

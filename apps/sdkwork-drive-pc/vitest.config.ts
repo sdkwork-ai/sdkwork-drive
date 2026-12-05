@@ -8,7 +8,6 @@ const workspaceDependencyRoot = (dependencyId: string) =>
   path.resolve(repoRoot, '..', dependencyId);
 const appbaseRoot = process.env.SDKWORK_APPBASE_ROOT ?? workspaceDependencyRoot('sdkwork-appbase');
 const iamRoot = process.env.SDKWORK_IAM_ROOT ?? workspaceDependencyRoot('sdkwork-iam');
-const sdkCommonsRoot = process.env.SDKWORK_SDK_COMMONS_ROOT ?? workspaceDependencyRoot('sdkwork-sdk-commons');
 const utilsRoot = process.env.SDKWORK_UTILS_ROOT ?? workspaceDependencyRoot('sdkwork-utils');
 const uiRoot = process.env.SDKWORK_UI_PC_REACT_ROOT
   ?? path.resolve(workspaceDependencyRoot('sdkwork-ui'), 'sdkwork-ui-pc-react');
@@ -71,24 +70,10 @@ export default defineConfig({
         'apps/sdkwork-iam-common/packages/sdkwork-iam-credential-entry/src/index.ts',
       ),
       '@sdkwork/core-pc-react': path.resolve(__dirname, 'src/bootstrap/sdkworkCorePcReactShim.ts'),
-      // `@sdkwork/sdk-common` is a built workspace package reachable only through
-      // a cross-repo junction. Vitest's SSR loader otherwise reports the
-      // confusing "Failed to load url .../dist/index.js. Does the file exist?"
-      // for a file that is present; pointing at the exact entry keeps the test
-      // environment independent of the junction's package resolution.
-      '@sdkwork/sdk-common': path.resolve(
-        sdkCommonsRoot,
-        'sdkwork-sdk-common-typescript/dist/index.js',
-      ),
     },
   },
   test: {
     server: {
-      // Vite resolves the `@sdkwork/*` symlinks to their real sibling-repo
-      // paths; allow the whole workspace so those raw-TS modules can be loaded.
-      fs: {
-        allow: [repoRoot, path.resolve(repoRoot, '..')],
-      },
       deps: {
         inline: [
           /@radix-ui\/.*/,
@@ -98,6 +83,11 @@ export default defineConfig({
           // native Node, which cannot execute `.ts`.
           /@sdkwork\/utils/,
           /@sdkwork\/iam-/,
+          // Built workspace package reached through a cross-repo junction.
+          // Vitest's SSR loader otherwise reports "Failed to load url
+          // .../dist/index.js" for a file that exists; inlining keeps it in
+          // Vite's resolver instead of handing it to native Node.
+          /@sdkwork\/sdk-common/,
           // lucide-react has no `exports` map, so it must both resolve to ESM
           // (mainFields above) and be inlined; externalized modules are handed
           // to native Node and bypass the resolver entirely.
