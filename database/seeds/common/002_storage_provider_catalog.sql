@@ -116,7 +116,7 @@ VALUES
      'KMS', 'Standard', 'active', 1, 'sdkwork-storage-seed', 'sdkwork-storage-seed'),
      ('builtin-storage-provider-100001-tencent-cos', '100001', 'tencent_cos',
       'Built-in Tencent Cloud COS', 'https://cos.ap-guangzhou.myqcloud.com', 'ap-guangzhou',
-      'sdkwork-drive-cos-1250000000', FALSE, TRUE,
+      'sdkwork-drive-cos', FALSE, TRUE,
      NULL, NULL,
      'AES256', 'STANDARD', 'active', 1, 'sdkwork-storage-seed', 'sdkwork-storage-seed'),
      ('builtin-storage-provider-100001-huawei-obs', '100001', 'huawei_obs',
@@ -223,7 +223,7 @@ VALUES
      ('builtin-storage-provider-100001-tencent-cloud-international', '100001',
       'tencent_cloud_international', 'Built-in Tencent Cloud COS (International)',
       'https://cos.ap-singapore.myqcloud.com', 'ap-singapore',
-     'sdkwork-drive-cos-intl-1250000000', FALSE, TRUE,
+     'sdkwork-drive-cos-intl', FALSE, TRUE,
      NULL, NULL,
      'AES256', 'STANDARD', 'active', 1, 'sdkwork-storage-seed', 'sdkwork-storage-seed')
 ON CONFLICT (id) DO NOTHING;

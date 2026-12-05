@@ -147,6 +147,12 @@ pub mod admin_audit {
         pub const DELETED: &str = "drive.storage_provider.deleted";
         pub const BUCKET_CREATED: &str = "drive.storage_provider.bucket_created";
         pub const BUCKET_DELETED: &str = "drive.storage_provider.bucket_deleted";
+        /// 桶名按密钥所属账号的 APPID 自动校正（backend-api）。
+        ///
+        /// 腾讯云 COS 的桶名以账号 APPID 结尾；内置供应商种子写入的是厂商文档示例
+        /// APPID，任何真实账号都无法创建该桶。初始化时按账号自己的桶清单推导真实
+        /// APPID 并改写真名，这次改写必须留痕，否则运维看到的桶名与当初配置不一致。
+        pub const BUCKET_APPID_ALIGNED: &str = "drive.storage_provider.bucket_appid_aligned";
         pub const OBJECT_PUT: &str = "drive.storage_provider.object_put";
         pub const OBJECT_DELETED: &str = "drive.storage_provider.object_deleted";
         pub const OBJECT_COPIED: &str = "drive.storage_provider.object_copied";

@@ -29,6 +29,7 @@ mod response;
 mod route_paths;
 mod routes;
 mod state;
+mod tencent_appid;
 mod validators;
 mod web_bootstrap;
 

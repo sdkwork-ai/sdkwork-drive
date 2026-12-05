@@ -224,6 +224,146 @@ async fn mock_s3_endpoint(
     StatusCode::OK.into_response()
 }
 
+/// Mock stand-in for a Tencent COS account whose APPID is `1253947560`.
+///
+/// It only answers for names in that account's namespace and refuses the seeded
+/// placeholder appid, which is what the real vendor does: a bucket whose suffix
+/// belongs to another account is answered with `Access Denied.` no matter how
+/// capable the key pair is.
+async fn start_tencent_appid_mock_server() -> (String, CapturedS3Requests) {
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let router = Router::new()
+        .fallback(mock_tencent_appid_endpoint)
+        .with_state(requests.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("mock tencent cos listener should bind");
+    let address = listener
+        .local_addr()
+        .expect("mock tencent cos listener address should be available");
+    tokio::spawn(async move {
+        axum::serve(listener, router)
+            .await
+            .expect("mock tencent cos server should run");
+    });
+    (format!("http://{address}"), requests)
+}
+
+const ACCOUNT_BUCKET: &str = "/sdkwork-drive-cos-1253947560";
+
+async fn mock_tencent_appid_endpoint(
+    State(requests): State<CapturedS3Requests>,
+    method: Method,
+    uri: Uri,
+    body: Body,
+) -> Response {
+    let query = uri.query().unwrap_or_default().to_string();
+    let _ = to_bytes(body, usize::MAX)
+        .await
+        .expect("mock tencent cos request body should be readable");
+    requests
+        .lock()
+        .expect("captured s3 requests mutex should not be poisoned")
+        .push(CapturedS3Request {
+            method: method.as_str().to_string(),
+            path: uri.path().to_string(),
+            query: query.clone(),
+        });
+
+    let path = uri.path();
+    let bucket_created = || {
+        requests
+            .lock()
+            .expect("captured s3 requests mutex should not be poisoned")
+            .iter()
+            .any(|request| {
+                request.method == "PUT" && request.path.trim_end_matches('/') == ACCOUNT_BUCKET
+            })
+    };
+
+    // Another account's namespace: this is the answer that made every operator
+    // audit their own CAM roles instead of the bucket name.
+    if path.contains("1250000000") {
+        return (
+            StatusCode::FORBIDDEN,
+            [("content-type", "application/xml")],
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<Error>
+  <Code>AccessDenied</Code>
+  <Message>Access Denied.</Message>
+  <Resource>/</Resource>
+</Error>"#,
+        )
+            .into_response();
+    }
+    if method == Method::GET
+        && path == "/"
+        && (query.is_empty() || query.contains("x-id=ListBuckets"))
+    {
+        return (
+            StatusCode::OK,
+            [("content-type", "application/xml")],
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<ListAllMyBucketsResult>
+  <Buckets>
+    <Bucket>
+      <Name>ai-1253947560</Name>
+      <CreationDate>2026-06-04T00:00:00.000Z</CreationDate>
+    </Bucket>
+    <Bucket>
+      <Name>sdkwork-drive-cos-1253947560</Name>
+      <CreationDate>2026-06-05T00:00:00.000Z</CreationDate>
+    </Bucket>
+  </Buckets>
+</ListAllMyBucketsResult>"#,
+        )
+            .into_response();
+    }
+    if uri.path().trim_end_matches('/') == ACCOUNT_BUCKET {
+        if method == Method::PUT {
+            return (StatusCode::OK, [("content-length", "0")], Body::empty()).into_response();
+        }
+        return if bucket_created() {
+            (StatusCode::OK, [("content-length", "0")], Body::empty()).into_response()
+        } else {
+            StatusCode::NOT_FOUND.into_response()
+        };
+    }
+    if method == Method::POST && query.contains("uploads") {
+        return (
+            StatusCode::OK,
+            [("content-type", "application/xml")],
+            format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<InitiateMultipartUploadResult>
+  <Bucket>sdkwork-drive-cos-1253947560</Bucket>
+  <Key>{}</Key>
+  <UploadId>upload-appid-1</UploadId>
+</InitiateMultipartUploadResult>"#,
+                path.trim_start_matches('/')
+            ),
+        )
+            .into_response();
+    }
+    if method == Method::DELETE && query.contains("uploadId=") {
+        return StatusCode::NO_CONTENT.into_response();
+    }
+    if path.contains("/.sdkwork-initialization/") {
+        if method == Method::HEAD {
+            return (StatusCode::OK, [("content-length", "34")], Body::empty()).into_response();
+        }
+        if method == Method::GET {
+            return (
+                StatusCode::OK,
+                [("content-type", "application/octet-stream")],
+                Body::from("sdkwork-drive-initialization-probe"),
+            )
+                .into_response();
+        }
+    }
+    StatusCode::OK.into_response()
+}
+
 #[tokio::test]
 async fn admin_storage_provider_routes_mask_credentials_and_report_capabilities() {
     let Some((pool, _database_guard)) = sdkwork_drive_test_support::postgres_test_database().await
@@ -4698,4 +4838,111 @@ async fn bucket_list_shows_the_configured_bucket_before_the_vendor_creates_it() 
         .find(|item| item["bucket"] == "bucket-admin")
         .expect("vendor inventory rows must still be listed");
     assert_eq!(vendor_bucket["exists"], true);
+}
+
+/// The regression that made the storage console's 初始化 button fail with
+/// `422 storage target rejected the request / Access Denied.` for an operator who
+/// had already configured a fully privileged Tencent Cloud key pair.
+///
+/// The seeded provider carried the vendor documentation's example APPID
+/// (`1250000000`), which no operator account owns, so the very first bucket
+/// operation was addressed to another account's namespace and rejected. The
+/// credential was fine; the bucket name was not this account's.
+#[tokio::test]
+async fn tencent_initialize_repairs_the_seeded_placeholder_appid_before_the_vendor_sees_it() {
+    let (s3_endpoint, captured_requests) = start_tencent_appid_mock_server().await;
+    let Some((pool, _database_guard)) = sdkwork_drive_test_support::postgres_test_database().await
+    else {
+        return;
+    };
+    let tenant_id = "tenant-tencent-appid";
+
+    sqlx::query(
+        "INSERT INTO dr_drive_storage_provider (
+            id, tenant_id, provider_kind, name, endpoint_url, region, bucket, path_style,
+            strict_tls, credential_ref, status, version, created_by, updated_by
+        ) VALUES ('provider-tencent-appid', $1, 'tencent_cos', 'Tencent COS', $2, 'ap-beijing',
+            'sdkwork-drive-cos-1250000000', TRUE, FALSE,
+            'plain:test-secret-id:test-secret-key', 'active', 1, 'user-init', 'user-init')",
+    )
+    .bind(tenant_id)
+    .bind(&s3_endpoint)
+    .execute(&pool)
+    .await
+    .expect("provider should be seeded");
+
+    let app = build_router_with_pool_without_iam_and_test_tenant(pool.clone(), tenant_id);
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/backend/v3/api/drive/storage/providers/provider-tencent-appid/initialize")
+                .body(Body::empty())
+                .expect("initialize request should be built"),
+        )
+        .await
+        .expect("initialize request should be handled");
+    let status = response.status();
+    let body = to_bytes(response.into_body(), usize::MAX)
+        .await
+        .expect("initialize response should be read");
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "initialize body: {}",
+        String::from_utf8_lossy(&body)
+    );
+    let payload: serde_json::Value =
+        serde_json::from_slice(&body).expect("initialize response should be json");
+    let item = &payload["data"]["item"];
+    assert_eq!(
+        item["bucket"], "sdkwork-drive-cos-1253947560",
+        "the placeholder APPID must be replaced with the account's own APPID"
+    );
+    assert_eq!(item["bucketCreated"], true);
+    assert_eq!(
+        item["ready"], true,
+        "readiness error: {}",
+        item["readinessError"]
+    );
+
+    let persisted: String = sqlx::query_scalar(
+        "SELECT bucket FROM dr_drive_storage_provider WHERE id = 'provider-tencent-appid'",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("the repaired provider bucket should be readable");
+    assert_eq!(
+        persisted, "sdkwork-drive-cos-1253947560",
+        "the repair must persist so every later store build addresses the same bucket"
+    );
+
+    let audit_events: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM dr_drive_audit_event
+          WHERE action = 'drive.storage_provider.bucket_appid_aligned'
+            AND resource_id = 'provider-tencent-appid'",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("the APPID alignment audit event should be readable");
+    assert_eq!(
+        audit_events, 1,
+        "an implicit bucket rename must stay attributable in the audit trail"
+    );
+
+    let captured = captured_requests
+        .lock()
+        .expect("captured s3 requests mutex should not be poisoned")
+        .clone();
+    assert!(
+        captured.iter().any(|request| request.method == "PUT"
+            && request.path.trim_end_matches('/') == "/sdkwork-drive-cos-1253947560"),
+        "the bucket must be created in the account's own namespace: {captured:?}"
+    );
+    assert!(
+        !captured
+            .iter()
+            .any(|request| request.path.contains("1250000000")),
+        "the placeholder namespace must never reach the vendor: {captured:?}"
+    );
 }

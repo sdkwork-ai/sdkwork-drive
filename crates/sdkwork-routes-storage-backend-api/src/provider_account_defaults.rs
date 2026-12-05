@@ -64,9 +64,7 @@ use crate::dto::{
     StorageProviderInitializeResponse, VendorCapabilityDefaultsResponse,
     VendorCredentialFieldResponse,
 };
-use crate::error::{
-    map_object_store_route_error, map_provider_account_error, map_service_error, ProblemDetail,
-};
+use crate::error::{map_provider_account_error, map_service_error, ProblemDetail};
 use crate::object_store::build_bucket_store_for_provider;
 use crate::provider_lookup::get_active_provider;
 use crate::provider_mappers::parse_storage_provider_kind;
@@ -74,6 +72,9 @@ use crate::response::{
     success_item, success_list_page_simple, StorageItemHttpResponse, StorageListHttpResponse,
 };
 use crate::state::AdminStorageState;
+use crate::tencent_appid::{
+    align_provider_bucket_appid, map_bucket_operation_error, unresolved_bucket_appid_error,
+};
 use crate::validators::{
     default_storage_provider_binding_id, default_storage_root_prefix,
     storage_provider_binding_purpose, storage_provider_binding_scope, StorageProviderBindingTarget,
@@ -238,7 +239,13 @@ const BUILTIN_CLOUD_PROVIDERS: [BuiltinCloudProvider; 24] = [
         provider_name: "Built-in Tencent Cloud COS",
         endpoint_url: "https://cos.ap-guangzhou.myqcloud.com",
         region: "ap-guangzhou",
-        bucket: "sdkwork-drive-cos-1250000000",
+        // No APPID suffix on purpose: Tencent COS addresses a bucket as
+        // `<name>-<APPID>`, and only the operator's own account knows its APPID.
+        // Hard-coding the vendor documentation's example value here made every
+        // fresh plane address another account's namespace and answer
+        // `Access Denied.` even with a fully privileged key pair. Initialization
+        // appends the APPID derived from the bound account's own inventory.
+        bucket: "sdkwork-drive-cos",
         vendor_code: "tencent",
         account_code: "builtin-tencent-storage",
         account_display_name: "Built-in Tencent Cloud storage account",
@@ -639,7 +646,7 @@ const BUILTIN_CLOUD_PROVIDERS: [BuiltinCloudProvider; 24] = [
         provider_name: "Built-in Tencent Cloud COS (International)",
         endpoint_url: "https://cos.ap-singapore.myqcloud.com",
         region: "ap-singapore",
-        bucket: "sdkwork-drive-cos-intl-1250000000",
+        bucket: "sdkwork-drive-cos-intl",
         vendor_code: "tencent",
         account_code: "builtin-tencent-intl-storage",
         account_display_name: "Built-in Tencent Cloud international storage account",
@@ -1330,7 +1337,17 @@ pub(crate) async fn initialize_storage_provider(
         .and_then(|Json(payload)| payload.adopt_as_default)
         .unwrap_or(false);
     let provider_id = crate::validators::require_non_empty_text(provider_id, "providerId")?;
-    let provider = get_active_provider(&state, &tenant_id, &provider_id).await?;
+    let mut provider = get_active_provider(&state, &tenant_id, &provider_id).await?;
+
+    // A Tencent COS bucket is addressed as `<name>-<APPID>`; the seeded default
+    // carries the vendor documentation's *example* APPID, which no real account
+    // owns, so the vendor answers `Access Denied.` even for a capable key pair.
+    // Repair the suffix from the bound account's own bucket inventory before the
+    // store is asked to create anything.
+    let appid_alignment = align_provider_bucket_appid(&state, &mut provider, &operator_id).await?;
+    if let Some(problem) = unresolved_bucket_appid_error(&provider, &appid_alignment) {
+        return Err(problem);
+    }
 
     let object_store = build_bucket_store_for_provider(&state, &provider).await?;
     let created = object_store
@@ -1338,7 +1355,7 @@ pub(crate) async fn initialize_storage_provider(
             bucket: provider.bucket.clone(),
         })
         .await
-        .map_err(map_object_store_route_error)?;
+        .map_err(|error| map_bucket_operation_error(&provider, &appid_alignment, error))?;
     if created.created {
         record_storage_provider_audit(
             &state,
