@@ -13,6 +13,8 @@ interface FileSidebarProps {
   knowledgeBaseSpaces?: KnowledgeBaseSpace[];
   storageSummary?: DriveStorageSummary;
   storageSummaryUnavailable?: boolean;
+  /** Total transfer jobs; shown as a badge next to the transfer entry. */
+  transferCount?: number;
   onAddSpaceClick?: () => void;
   onDeleteSpace?: (id: string) => void;
   onOpenStorageSettings?: () => void;
@@ -25,6 +27,7 @@ export function FileSidebar({
   knowledgeBaseSpaces = [],
   storageSummary,
   storageSummaryUnavailable = false,
+  transferCount,
   onAddSpaceClick,
   onDeleteSpace,
   onOpenStorageSettings
@@ -44,7 +47,7 @@ export function FileSidebar({
   return (
     <div className="w-[220px] xl:w-[260px] h-full min-h-0 bg-[#f2f2f2] dark:bg-[#1b1b1b] border-r border-[#d6d6d6] dark:border-[#2a2a2a] flex flex-col shrink-0 transition-colors select-none">
       <div className="p-6 h-20 flex items-center">
-        <span className="text-lg font-semibold tracking-tight text-[#1a1a1a] dark:text-[#eee]">Sdkwork Drive</span>
+        <span className="text-lg font-semibold tracking-tight text-[#1a1a1a] dark:text-[#eee]">Drive</span>
       </div>
       
       <div className="flex-1 overflow-y-auto px-3 space-y-1 flex flex-col">
@@ -98,7 +101,7 @@ export function FileSidebar({
         <div 
           onClick={onAddSpaceClick}
           className="flex items-center justify-between px-3 pb-2 text-[11px] font-semibold text-[#888] dark:text-[#666] uppercase tracking-wider group cursor-pointer hover:text-blue-600 dark:hover:text-blue-400 transition-colors" 
-          title="Create new Shared Space"
+          title={t('sidebar.newSharedSpace')}
         >
           <span>{t('sidebar.sharedSpaces')}</span>
           <Plus size={13} className="opacity-100 sm:opacity-0 group-hover:opacity-100 text-gray-500 hover:text-blue-600 dark:hover:text-blue-400 transition-opacity" />
@@ -125,7 +128,13 @@ export function FileSidebar({
         {showComputersSection && (
           <SidebarItem icon={<HardDrive size={18} />} label={t('sidebar.computers')} active={activeSection === 'computers'} onClick={() => onSectionChange('computers')} />
         )}
-        <SidebarItem icon={<Activity size={18} />} label={t('sidebar.transferCenter')} active={activeSection === 'transfer'} onClick={() => onSectionChange('transfer')} />
+        <SidebarItem
+          icon={<Activity size={18} />}
+          label={t('sidebar.transferCenter')}
+          active={activeSection === 'transfer'}
+          onClick={() => onSectionChange('transfer')}
+          badge={transferCount}
+        />
         <SidebarItem icon={<Trash2 size={18} />} label={t('sidebar.trash')} active={activeSection === 'trash'} onClick={() => onSectionChange('trash')} />
       </div>
 
@@ -166,14 +175,17 @@ function SidebarItem({
   label, 
   active, 
   onClick,
-  onDelete 
+  onDelete,
+  badge,
 }: { 
   icon: React.ReactNode;
   label: string;
   active?: boolean;
   onClick?: () => void;
   onDelete?: () => void;
+  badge?: number;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="group/item relative w-full animate-in slide-in-from-left-2 duration-200">
       <button 
@@ -188,6 +200,17 @@ function SidebarItem({
           {icon}
         </span>
         <span className="truncate pr-5 text-[13.5px]" title={label}>{label}</span>
+        {badge !== undefined && badge > 0 ? (
+          <span
+            className={`ml-auto rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+              active
+                ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/45 dark:text-blue-200'
+                : 'bg-black/[0.06] text-gray-500 dark:bg-white/10 dark:text-neutral-400'
+            }`}
+          >
+            {badge}
+          </span>
+        ) : null}
       </button>
       
       {onDelete && (
@@ -197,7 +220,7 @@ function SidebarItem({
             onDelete();
           }}
           className="absolute right-2 top-[8px] p-1 text-gray-400 hover:text-red-500 hover:bg-neutral-200 dark:hover:bg-neutral-800 rounded opacity-0 group-hover/item:opacity-100 transition-opacity cursor-pointer flex items-center justify-center"
-          title="Delete shared space"
+          title={t('sidebar.deleteSharedSpace')}
         >
           <Trash2 size={12} className="stroke-[2.5]" />
         </button>

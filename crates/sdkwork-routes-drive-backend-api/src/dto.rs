@@ -185,6 +185,8 @@ pub(crate) struct ListFilesQuery {
     pub(crate) space_id: Option<String>,
     pub(crate) space_type: Option<String>,
     pub(crate) node_type: Option<String>,
+    pub(crate) parent_node_id: Option<String>,
+    pub(crate) at_root: Option<bool>,
     pub(crate) lifecycle_status: Option<String>,
     pub(crate) content_type_group: Option<String>,
     pub(crate) keyword: Option<String>,

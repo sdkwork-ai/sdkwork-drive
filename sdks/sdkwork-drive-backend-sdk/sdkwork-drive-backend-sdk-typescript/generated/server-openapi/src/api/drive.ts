@@ -120,8 +120,10 @@ async list(params?: DriveDownloadPackagesListParams, requestOptions?: ApiRequest
 
 export interface DriveFilesAdminListParams {
   spaceId?: string;
-  spaceType?: 'personal' | 'team' | 'knowledge_base' | 'ai_generated' | 'git_repository' | 'deployment' | 'app_upload' | 'im' | 'rtc' | 'notary' | 'website' | 'documents';
+  spaceType?: 'personal' | 'team' | 'knowledge_base' | 'ai_generated' | 'git_repository' | 'deployment' | 'app_upload' | 'im' | 'rtc' | 'notary' | 'website' | 'documents' | 'certificate';
   nodeType?: 'file' | 'folder' | 'shortcut' | 'virtual_reference';
+  parentNodeId?: string;
+  atRoot?: boolean;
   lifecycleStatus?: 'active' | 'trashed' | 'deleted';
   contentTypeGroup?: 'image' | 'video' | 'audio' | 'text' | 'document' | 'archive' | 'binary';
   keyword?: string;
@@ -143,6 +145,8 @@ async list(params?: DriveFilesAdminListParams, requestOptions?: ApiRequestOption
       { name: 'space_id', value: params?.spaceId, style: 'form', explode: true, allowReserved: false },
       { name: 'space_type', value: params?.spaceType, style: 'form', explode: true, allowReserved: false },
       { name: 'node_type', value: params?.nodeType, style: 'form', explode: true, allowReserved: false },
+      { name: 'parent_node_id', value: params?.parentNodeId, style: 'form', explode: true, allowReserved: false },
+      { name: 'at_root', value: params?.atRoot, style: 'form', explode: true, allowReserved: false },
       { name: 'lifecycle_status', value: params?.lifecycleStatus, style: 'form', explode: true, allowReserved: false },
       { name: 'content_type_group', value: params?.contentTypeGroup, style: 'form', explode: true, allowReserved: false },
       { name: 'keyword', value: params?.keyword, style: 'form', explode: true, allowReserved: false },

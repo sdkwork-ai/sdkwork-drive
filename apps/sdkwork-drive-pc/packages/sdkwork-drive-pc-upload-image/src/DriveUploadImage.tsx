@@ -232,7 +232,26 @@ export const DriveUploadImage = forwardRef<DriveUploadImageHandle, DriveUploadIm
     };
 
     const sizeStyle = { width: `${sizePx}px`, height: `${sizePx}px` };
-    const iconSize = Math.max(20, Math.round(sizePx / 3.5));
+    /*
+     * Interior scale of the empty slot.
+     *
+     * The slot is a fixed square and clips its content, so every inner element
+     * has to be derived from that square rather than from a constant: at the
+     * 56–80px sizes the admin drawers actually use, a fixed 40px badge plus a
+     * two-line label overflowed the box and the label was cut off mid-word.
+     *
+     * Layout is chosen off the square's height:
+     * - `sizePx >= 88` keeps the badge above the label (the large cover slot);
+     * - smaller slots stack nothing: a centred badge with its own tooltip, and
+     *   the label moves below the square where there is room for it. Showing an
+     *   icon-plus-text stack in a 56px box can only clip.
+     */
+    const showLabelInside = sizePx >= 88;
+    const iconSize = Math.min(
+      Math.round(sizePx * 0.34),
+      Math.round(sizePx * 0.5 - 8),
+    );
+    const badgeSize = Math.max(18, Math.round(sizePx * (showLabelInside ? 0.42 : 0.5)));
     const rejectionText =
       displayed?.status === "rejected" && displayed.rejectionCode !== null
         ? describeDriveUploadImageRejection(displayed.rejectionCode, copy, { maxSizeBytes })
@@ -240,7 +259,10 @@ export const DriveUploadImage = forwardRef<DriveUploadImageHandle, DriveUploadIm
     const errorText = displayed?.status === "error" ? (displayed.errorMessage ?? copy.uploadFailed) : null;
 
     return (
-      <div className={cx("inline-flex flex-col gap-1.5", className)}>
+      <div className={cx("inline-flex flex-col items-center gap-1.5", className)}>
+        {/* Centre the square with the label and hint lines under it: a stretched
+            flex item left-aligns the square while the label centres, so the pair
+            looked off by half a label width at every slot size. */}
         {label !== undefined && label !== "" ? (
           <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300">{label}</span>
         ) : null}
@@ -289,31 +311,68 @@ export const DriveUploadImage = forwardRef<DriveUploadImageHandle, DriveUploadIm
               draggable={false}
             />
           ) : (
-            <span className="flex flex-col items-center gap-1.5 p-2 text-neutral-400 dark:text-neutral-500">
-              <span className="flex items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-neutral-200 dark:bg-neutral-700 dark:ring-neutral-600" style={{ width: iconSize * 2, height: iconSize * 2 }}>
+            <span
+              className={cx(
+                "flex min-w-0 max-w-full flex-col items-center justify-center text-neutral-400 dark:text-neutral-500",
+                showLabelInside ? "gap-1 p-1" : "p-0",
+              )}
+            >
+              <span
+                className="flex shrink-0 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-neutral-200 dark:bg-neutral-700 dark:ring-neutral-600"
+                style={{ width: badgeSize, height: badgeSize }}
+              >
                 <ImagePlus aria-hidden="true" size={iconSize} />
               </span>
-              <span className="px-1 text-center text-[11px] font-medium leading-tight">{copy.pickImage}</span>
+              {showLabelInside ? (
+                <span
+                  className="block w-full truncate px-0.5 text-center font-medium leading-tight"
+                  style={{ fontSize: Math.max(9, Math.round(sizePx * 0.105)) }}
+                >
+                  {copy.pickImage}
+                </span>
+              ) : null}
             </span>
           )}
 
           {isUploaded && interactive ? (
             <span className="absolute inset-0 hidden flex-col items-center justify-center gap-1 bg-black/45 text-white group-hover:flex">
-              <RefreshCw aria-hidden="true" size={Math.max(14, Math.round(iconSize * 0.7))} />
-              <span className="px-1 text-center text-[11px] font-medium leading-tight">{copy.replaceImage}</span>
+              <RefreshCw aria-hidden="true" size={Math.max(12, Math.round(sizePx * 0.22))} />
+              {showLabelInside ? (
+                <span className="block w-full truncate px-0.5 text-center font-medium leading-tight" style={{ fontSize: Math.max(9, Math.round(sizePx * 0.105)) }}>
+                  {copy.replaceImage}
+                </span>
+              ) : null}
             </span>
           ) : null}
 
           {isUploading && showProgress ? (
-            <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/40 text-white">
-              <span className="text-[11px] font-medium">{copy.uploading}</span>
-              <span className="text-[11px] tabular-nums opacity-80">
+            <span className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 bg-black/40 text-white">
+              {showLabelInside ? (
+                <span
+                  className="block max-w-full truncate px-0.5 text-center font-medium"
+                  style={{ fontSize: Math.max(9, Math.round(sizePx * 0.105)) }}
+                >
+                  {copy.uploading}
+                </span>
+              ) : null}
+              <span
+                className="tabular-nums font-semibold"
+                style={{ fontSize: Math.max(9, Math.round(sizePx * 0.13)) }}
+              >
                 {displayed?.progressPercent ?? 0}%
               </span>
               <span className="absolute bottom-0 left-0 h-1 bg-blue-400 transition-all" style={{ width: `${displayed?.progressPercent ?? 0}%` }} />
             </span>
           ) : null}
         </div>
+
+        {/* Small slots carry the action label under the square instead of inside
+            it, so the affordance still reads without clipping the box. */}
+        {!showLabelInside && !readOnly ? (
+          <span className="max-w-full truncate text-center text-[11px] font-medium leading-tight text-neutral-500 dark:text-neutral-400">
+            {displayed?.status === "uploaded" ? copy.replaceImage : copy.pickImage}
+          </span>
+        ) : null}
 
         <span className="flex items-center gap-2">
           {displayed !== null && !readOnly ? (

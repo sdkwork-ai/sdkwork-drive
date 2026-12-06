@@ -1,10 +1,12 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   X,
   AlertCircle,
   CheckCircle2,
   RefreshCcw,
   FolderOpen,
+  ListFilter,
+  Search,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
@@ -59,6 +61,13 @@ import {
   FILE_LIST_ROW_CLASS,
 } from "../utils/fileListLayout";
 import { formatDriveFileTypeLabel } from "../utils/fileTypeLabel";
+import {
+  DEFAULT_DRIVE_FILE_FILTER,
+  createDriveFileFilterMatcher,
+  isDefaultDriveFileFilter,
+  type DriveFileFilter,
+} from "./fileBrowserFilter";
+import type { FileBrowserFilterPanelId } from "./FileBrowserFilterBar";
 
 // Import newly refactored sub-components
 import { FolderModal } from "./FolderModal";
@@ -86,6 +95,8 @@ interface FileBrowserProps {
    * instead of showing the previous account's nodes.
    */
   accountScopeKey?: string;
+  /** Signed-in user id, used by the "owned by me" filter scope. */
+  currentUserId?: string;
   openRequest?: DriveOpenRequest;
   downloadJobs: DownloadJob[];
   setDownloadJobs: React.Dispatch<React.SetStateAction<DownloadJob[]>>;
@@ -107,6 +118,7 @@ export function FileBrowser({
   activeSection,
   fileService,
   accountScopeKey = "",
+  currentUserId,
   openRequest,
   downloadJobs,
   setDownloadJobs,
@@ -124,8 +136,10 @@ export function FileBrowser({
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
+  const [filter, setFilter] = useState<DriveFileFilter>(DEFAULT_DRIVE_FILE_FILTER);
+  const [openFilterPanel, setOpenFilterPanel] = useState<FileBrowserFilterPanelId | null>(null);
   const [errorState, setErrorState] = useState<string | null>(null);
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { preferences } = useDrivePcPreferences();
   const { host } = useDriveRuntime();
   const hostDownloadStream = createHostDownloadStreamAdapter(host);
@@ -156,8 +170,18 @@ export function FileBrowser({
 
   // Server-driven pagination state
   const FILE_BROWSER_PAGE_SIZE = 50;
+  /**
+   * When a filter is active the browser keeps pulling pages until the section
+   * is exhausted (or this cap is reached) so the result is not silently
+   * limited to the first page. The cap keeps a very large workspace from
+   * issuing an unbounded request burst.
+   */
+  const FILTER_SCAN_PAGE_LIMIT = 20;
   const [nextPageToken, setNextPageToken] = useState<string | undefined>(undefined);
   const [loadingMore, setLoadingMore] = useState(false);
+  const loadingMoreRef = useRef(false);
+  const [filterScanStalled, setFilterScanStalled] = useState(false);
+  const [filterScanPages, setFilterScanPages] = useState(0);
   const [pageDetectorRef, setPageDetectorRef] = useState<HTMLDivElement | null>(
     null,
   );
@@ -204,15 +228,27 @@ export function FileBrowser({
     currentFolderId,
   );
 
+  const isFilterActive = !isDefaultDriveFileFilter(filter);
+  const filterMatcher = useMemo(
+    () => createDriveFileFilterMatcher(filter, { currentUserId }),
+    [filter, currentUserId],
+  );
+  // Filters run client-side over the pages the browser already holds, so
+  // search, sort and pagination keep a single ordering authority: the server's.
+  const filteredFiles = useMemo(
+    () => (isFilterActive ? files.filter((file) => filterMatcher(file)) : files),
+    [files, filterMatcher, isFilterActive],
+  );
+
   const sortedFiles = React.useMemo(() => {
     if (serverSideSort) {
-      return files;
+      return filteredFiles;
     }
     if (isDefaultFileBrowserSort(sortBy, sortOrder)) {
-      return files;
+      return filteredFiles;
     }
-    return sortDriveFiles(files, sortBy, sortOrder);
-  }, [files, sortBy, sortOrder, serverSideSort]);
+    return sortDriveFiles(filteredFiles, sortBy, sortOrder);
+  }, [filteredFiles, sortBy, sortOrder, serverSideSort]);
 
   // The account is part of the load scope: the same section/folder names a
   // different node set once another account is signed in.
@@ -976,7 +1012,7 @@ export function FileBrowser({
   loadFilesRef.current = loadFiles;
 
   const loadMoreFiles = React.useCallback(() => {
-    if (!nextPageToken || loadingMore || loading) {
+    if (!nextPageToken || loadingMoreRef.current || loadingMore || loading) {
       return;
     }
 
@@ -985,6 +1021,7 @@ export function FileBrowser({
       return;
     }
 
+    loadingMoreRef.current = true;
     setLoadingMore(true);
     fileService.listFilesPage(activeSection, debouncedSearchQuery, currentFolderId, {
       signal: loadAbortController.signal,
@@ -996,11 +1033,13 @@ export function FileBrowser({
       .then((page) => {
         setFiles((current) => mergeUniqueDriveFiles(current, page.files));
         setNextPageToken(page.nextPageToken);
+        setFilterScanStalled(false);
       })
       .catch((err: unknown) => {
         if (isDriveAbortError(err)) {
           return;
         }
+        setFilterScanStalled(true);
         triggerToast(
           err instanceof Error
             ? err.message
@@ -1009,6 +1048,7 @@ export function FileBrowser({
         );
       })
       .finally(() => {
+        loadingMoreRef.current = false;
         setLoadingMore(false);
       });
   }, [
@@ -1038,6 +1078,61 @@ export function FileBrowser({
       loadAbortControllerRef.current = null;
     };
   }, [activeSection, debouncedSearchQuery, currentFolderId, currentLoadScope, sortBy, sortOrder]);
+
+  // A different section is a different browsing context: keeping the previous
+  // section's filters would silently hide files the user expects to see.
+  useEffect(() => {
+    setFilter(DEFAULT_DRIVE_FILE_FILTER);
+    setOpenFilterPanel(null);
+  }, [activeSection, accountScopeKey]);
+
+  // A filter change redefines what "select all" and batch actions mean, so the
+  // previous selection is dropped instead of acting on now-hidden rows.
+  useEffect(() => {
+    setSelectedFileIds((current) => (current.length > 0 ? [] : current));
+    setActiveMenuId(null);
+  }, [currentLoadScope, filter]);
+
+  const filterScanExhausted = filterScanPages >= FILTER_SCAN_PAGE_LIMIT;
+
+  useEffect(() => {
+    setFilterScanStalled(false);
+    setFilterScanPages(0);
+  }, [currentLoadScope, filter]);
+
+  // Filter results are computed from loaded pages, so while a filter is active
+  // the browser drains the remaining pages (bounded by the scan cap) instead of
+  // reporting a false "no matches" for rows that are still on the server.
+  useEffect(() => {
+    if (
+      !isFilterActive
+      || !nextPageToken
+      || loading
+      || loadingMore
+      || filterScanExhausted
+      || filterScanStalled
+    ) {
+      return;
+    }
+    setFilterScanPages((count) => count + 1);
+    loadMoreFiles();
+  }, [
+    filterScanExhausted,
+    filterScanStalled,
+    isFilterActive,
+    loadMoreFiles,
+    loading,
+    loadingMore,
+    nextPageToken,
+  ]);
+
+  const isFilterScanning =
+    isFilterActive && Boolean(nextPageToken) && !filterScanExhausted && !filterScanStalled;
+
+  const restartFilterScan = () => {
+    setFilterScanStalled(false);
+    setFilterScanPages(0);
+  };
 
   // Intersection Observer for server-driven infinite scrolling
   useEffect(() => {
@@ -1070,12 +1165,17 @@ export function FileBrowser({
 
   // Format date helper
   const formatDate = (dateString: string) => {
-    try {
-      const d = new Date(dateString);
-      return `${d.toLocaleString("default", { month: "short" })} ${d.getDate()}, ${d.getFullYear()} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-    } catch {
+    const d = new Date(dateString);
+    if (Number.isNaN(d.getTime())) {
       return dateString;
     }
+    return d.toLocaleString(language, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   };
 
   // Dynamic Section title translations resolver
@@ -1587,7 +1687,9 @@ export function FileBrowser({
           <span>{toast.message}</span>
           <button
             onClick={() => setToast(null)}
-            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-202"
+            aria-label={t("fileBrowser.dismiss")}
+            title={t("fileBrowser.dismiss")}
+            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
           >
             <X size={14} />
           </button>
@@ -1623,6 +1725,11 @@ export function FileBrowser({
       <FileBrowserHeader
         searchQuery={searchQuery}
         onSearchQueryChange={setSearchQuery}
+        filter={filter}
+        onFilterChange={setFilter}
+        currentUserId={currentUserId}
+        openFilterPanel={openFilterPanel}
+        onOpenFilterPanelChange={setOpenFilterPanel}
         sectionTitle={getSectionLocalizedTitle(activeSection)}
         canCreateFolder={canCreateFolderInActiveSection}
         canUpload={canUploadToActiveSection}
@@ -1633,7 +1740,8 @@ export function FileBrowser({
         currentFolderId={currentFolderId}
         breadcrumbFiles={breadcrumbFiles}
         onNavigateFolder={setCurrentFolderId}
-        itemCount={!loading && !errorState ? files.length : null}
+        itemCount={!loading && !errorState ? sortedFiles.length : null}
+        hasMoreItems={Boolean(nextPageToken)}
         sortBy={sortBy}
         sortOrder={sortOrder}
         onSortChange={(field, order) => {
@@ -1702,7 +1810,7 @@ export function FileBrowser({
             >
             {/* Table layout titles header */}
             {viewMode === "list" &&
-              (files.length > 0 || isCreatingFolderInline) && (
+              (sortedFiles.length > 0 || isCreatingFolderInline) && (
                 <div className={FILE_LIST_HEADER_CLASS}>
                   <div className="flex items-center justify-center">
                     <input
@@ -1711,6 +1819,14 @@ export function FileBrowser({
                         sortedFiles.length > 0 &&
                         selectedFileIds.length === sortedFiles.length
                       }
+                      aria-label={t("fileBrowser.selectAll")}
+                      ref={(node) => {
+                        if (node) {
+                          node.indeterminate =
+                            selectedFileIds.length > 0 &&
+                            selectedFileIds.length < sortedFiles.length;
+                        }
+                      }}
                       onChange={handleSelectAllToggle}
                       className="h-4 w-4 cursor-pointer rounded border-gray-300 bg-white text-blue-600 focus:ring-0 dark:border-neutral-700 dark:bg-neutral-900"
                     />
@@ -1892,6 +2008,7 @@ export function FileBrowser({
                     <FileRowItem
                       key={file.id}
                       file={file}
+                      currentUserId={currentUserId}
                       activeSection={activeSection}
                       activeMenuId={activeMenuId}
                       setActiveMenuId={setActiveMenuId}
@@ -1966,28 +2083,47 @@ export function FileBrowser({
                   className={`mt-4 mb-2 py-6 flex flex-col items-center justify-center gap-2 border-t border-gray-100 dark:border-neutral-800/60 w-full select-none ${viewMode === "grid" ? "col-span-full" : ""}`}
                   ref={setPageDetectorRef}
                 >
-                  {nextPageToken ? (
+                  {isFilterScanning ? (
+                    <div className="flex items-center gap-2.5 text-gray-400 dark:text-neutral-500 text-xs">
+                      <div className="w-4 h-4 rounded-full border-2 border-blue-500/30 border-t-blue-600 animate-spin" />
+                      <span className="font-medium tracking-wide">
+                        {t("fileBrowser.filters.scanning")}
+                      </span>
+                    </div>
+                  ) : nextPageToken ? (
                     <div className="flex flex-col items-center gap-2.5 text-gray-400 dark:text-neutral-500 text-xs">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-4 h-4 rounded-full border-2 border-blue-500/30 border-t-blue-600 animate-spin" />
+                        {loadingMore ? (
+                          <div className="w-4 h-4 rounded-full border-2 border-blue-500/30 border-t-blue-600 animate-spin" />
+                        ) : null}
                         <span className="font-medium tracking-wide">
-                          {t("fileBrowser.loadingMore")}
+                          {isFilterActive
+                            ? t("fileBrowser.filters.scanPartial", {
+                                count: files.length,
+                              })
+                            : t("fileBrowser.loadingMore")}
                         </span>
                       </div>
                       <button
-                        onClick={loadMoreFiles}
+                        onClick={isFilterActive ? restartFilterScan : loadMoreFiles}
                         className="mt-1 px-3 py-1 text-[11px] font-semibold text-blue-500 hover:text-blue-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded transition-colors cursor-pointer"
                       >
-                        {t("fileBrowser.loadMoreBtn")}
+                        {isFilterActive
+                          ? t("fileBrowser.filters.loadMoreToFilter")
+                          : t("fileBrowser.loadMoreBtn")}
                       </button>
                     </div>
                   ) : (
                     <div className="text-gray-400 dark:text-neutral-500 text-[11px] font-semibold py-1.5 flex items-center gap-2">
                       <span className="h-[1px] w-6 bg-neutral-200 dark:bg-neutral-800/60" />
                       <span>
-                        {t("fileBrowser.allLoaded", {
-                          count: sortedFiles.length,
-                        })}
+                        {isFilterActive
+                          ? t("fileBrowser.filters.allFiltered", {
+                              count: sortedFiles.length,
+                            })
+                          : t("fileBrowser.allLoaded", {
+                              count: sortedFiles.length,
+                            })}
                       </span>
                       <span className="h-[1px] w-6 bg-neutral-200 dark:bg-neutral-800/60" />
                     </div>
@@ -1996,7 +2132,72 @@ export function FileBrowser({
               )}
 
               {/* Zero Assets Empty Workspace Layout */}
-              {files.length === 0 && !isCreatingFolderInline && (
+              {sortedFiles.length > 0 || isCreatingFolderInline ? null : isFilterScanning ? (
+                <div className="py-20 text-center flex flex-col items-center justify-center gap-3 w-full col-span-full select-none">
+                  <div className="w-7 h-7 rounded-full border-2 border-blue-500/30 border-t-blue-600 animate-spin" />
+                  <span className="text-xs font-medium text-gray-400 dark:text-neutral-500">
+                    {t("fileBrowser.filters.scanning")}
+                  </span>
+                </div>
+              ) : isFilterActive ? (
+                <div className="py-20 text-center flex flex-col items-center justify-center gap-4 w-full col-span-full select-none animate-in fade-in duration-200">
+                  <div className="w-16 h-16 rounded-full bg-blue-50 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/40 flex items-center justify-center text-blue-500 dark:text-blue-400">
+                    <ListFilter size={26} />
+                  </div>
+                  <div>
+                    <h3 className="text-[15px] font-bold text-gray-800 dark:text-gray-200">
+                      {t("fileBrowser.filters.noResultsTitle")}
+                    </h3>
+                    <p className="text-[12px] text-gray-400 dark:text-neutral-500 mt-1 max-w-[300px] mx-auto leading-relaxed">
+                      {t("fileBrowser.filters.noResultsSub")}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {nextPageToken ? (
+                      <button
+                        onClick={restartFilterScan}
+                        className="px-4 py-1.5 text-xs font-semibold text-slate-600 dark:text-neutral-200 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 rounded-lg transition-colors cursor-pointer"
+                      >
+                        {t("fileBrowser.filters.loadMoreToFilter")}
+                      </button>
+                    ) : null}
+                    <button
+                      onClick={() => setOpenFilterPanel("types")}
+                      className="px-4 py-1.5 text-xs font-semibold text-slate-600 dark:text-neutral-200 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 rounded-lg transition-colors cursor-pointer"
+                    >
+                      {t("fileBrowser.filters.adjustFilters")}
+                    </button>
+                    <button
+                      onClick={() => setFilter(DEFAULT_DRIVE_FILE_FILTER)}
+                      className="px-4 py-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/10 hover:bg-blue-100 dark:hover:bg-blue-900/25 rounded-lg transition-colors cursor-pointer"
+                    >
+                      {t("fileBrowser.filters.clearFilters")}
+                    </button>
+                  </div>
+                </div>
+              ) : debouncedSearchQuery.trim() ? (
+                <div className="py-20 text-center flex flex-col items-center justify-center gap-4 w-full col-span-full select-none animate-in fade-in duration-200">
+                  <div className="w-16 h-16 rounded-full bg-gray-50 dark:bg-neutral-900 border border-gray-100 dark:border-neutral-800 flex items-center justify-center text-gray-400 dark:text-neutral-600">
+                    <Search size={26} />
+                  </div>
+                  <div>
+                    <h3 className="text-[15px] font-bold text-gray-800 dark:text-gray-200">
+                      {t("fileBrowser.searchNoResultsTitle")}
+                    </h3>
+                    <p className="text-[12px] text-gray-400 dark:text-neutral-500 mt-1 max-w-[320px] mx-auto leading-relaxed">
+                      {t("fileBrowser.searchNoResultsSub", {
+                        query: debouncedSearchQuery.trim(),
+                      })}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setSearchQuery("")}
+                    className="px-4 py-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/10 hover:bg-blue-100 dark:hover:bg-blue-900/25 rounded-lg transition-colors cursor-pointer"
+                  >
+                    {t("fileBrowser.clearSearch")}
+                  </button>
+                </div>
+              ) : (
                 <div className="py-20 text-center flex flex-col items-center justify-center gap-4 w-full col-span-full select-none animate-in fade-in duration-200">
                   <div className="w-16 h-16 rounded-full bg-gray-50 dark:bg-neutral-900 border border-gray-100 dark:border-neutral-800 flex items-center justify-center text-gray-400 dark:text-neutral-600 relative">
                     <FolderOpen size={28} />

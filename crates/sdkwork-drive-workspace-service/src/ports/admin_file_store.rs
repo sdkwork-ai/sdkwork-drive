@@ -42,6 +42,13 @@ pub struct ListAdminFilesQuery {
     pub space_id: Option<String>,
     pub space_type: Option<String>,
     pub node_type: Option<String>,
+    /// Direct-children scope; `None` leaves the level unconstrained.
+    ///
+    /// Mutually exclusive with `at_root`; the application service rejects that
+    /// combination before the store sees the query.
+    pub parent_node_id: Option<String>,
+    /// Root scope; `true` selects rows whose `parent_node_id` is `NULL`.
+    pub at_root: bool,
     pub lifecycle_status: Option<String>,
     pub content_type_group: Option<String>,
     pub keyword: Option<String>,

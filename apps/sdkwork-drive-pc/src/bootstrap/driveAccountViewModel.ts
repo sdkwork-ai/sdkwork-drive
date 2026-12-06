@@ -30,7 +30,7 @@ export function createDriveAccountViewModel(
   storageSummary?: DriveStorageSummary,
 ): DriveAccountViewModel {
   const userId = session.user?.id ?? session.context?.userId ?? 'drive-user';
-  const displayName = session.user?.displayName?.trim() || 'SDKWork Drive User';
+  const displayName = session.user?.displayName?.trim() || 'Drive User';
   const environment = session.context?.environment?.trim();
   const deploymentMode = session.context?.deploymentMode?.trim();
   const storageUsedLabel = storageSummary ? formatDriveBytes(storageSummary.usedBytes) : undefined;

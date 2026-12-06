@@ -197,6 +197,48 @@ export interface StorageProviderBucketInitializeView {
   changed: boolean;
 }
 
+/**
+ * One bucket CORS rule as the console edits it.
+ *
+ * CORS is the vendor-side policy a browser-direct upload is checked against
+ * before the object request is sent: the presigned multipart `PUT` comes from
+ * the page, so a bucket with no matching rule answers the preflight without
+ * `Access-Control-Allow-Origin` and the browser aborts the upload.
+ */
+export interface StorageProviderBucketCorsRuleView {
+  /** Optional descriptive rule id; never used for matching. */
+  id?: string;
+  /** Origins allowed to call the bucket (`https://admin.example.com`, `*`, …). */
+  allowedOrigins: string[];
+  /** Methods allowed in a preflight: GET / PUT / POST / DELETE / HEAD. */
+  allowedMethods: string[];
+  /** Request headers the browser may send; `*` allows every header. */
+  allowedHeaders: string[];
+  /** Response headers the page may read (e.g. `ETag`). */
+  exposeHeaders: string[];
+  /** How long a browser may cache the preflight answer, in seconds. */
+  maxAgeSeconds?: number;
+}
+
+/** Current CORS configuration of one bucket. */
+export interface StorageProviderBucketCorsView {
+  providerId: string;
+  bucket: string;
+  /** Empty when the bucket has no CORS configuration yet. */
+  rules: StorageProviderBucketCorsRuleView[];
+}
+
+/**
+ * Replace the whole CORS configuration of one bucket.
+ *
+ * An empty `rules` list removes the configuration, which is what "no allowed
+ * origin" means: vendors reject an empty configuration document.
+ */
+export interface UpdateStorageProviderBucketCorsInput
+  extends StorageProviderObjectScopeOptions {
+  rules: StorageProviderBucketCorsRuleView[];
+}
+
 /** Result of the one-click provider initialization (bucket + routing plane). */
 export interface StorageProviderInitializationView {
   providerId: string;

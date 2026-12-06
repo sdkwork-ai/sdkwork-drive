@@ -1,21 +1,56 @@
 /* @vitest-environment jsdom */
 
-import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DriveBackendSdkClient } from 'sdkwork-drive-pc-admin-core';
 import { LanguageProvider } from 'sdkwork-drive-pc-commons';
 import { FilesAdminPage } from '../src/pages/FilesAdminPage';
 
-const FIRST_FILE = {
-  id: 'file-001',
+const SPACE_A = {
+  id: 'space-a',
   tenantId: 'tenant-001',
-  spaceId: 'space-001',
-  spaceName: 'Main',
-  spaceType: 'personal',
-  ownerSubjectType: 'user',
-  ownerSubjectId: 'user-001',
+  ownerSubjectType: 'team',
+  ownerSubjectId: 'team-001',
+  displayName: 'Team Space',
+  spaceType: 'team',
+  lifecycleStatus: 'active',
+  version: 1,
+};
+
+const SPACE_B = {
+  ...SPACE_A,
+  id: 'space-b',
+  displayName: 'Knowledge Space',
+  spaceType: 'knowledge_base',
+};
+
+const FOLDER = {
+  id: 'folder-docs',
+  tenantId: 'tenant-001',
+  spaceId: 'space-a',
+  spaceName: 'Team Space',
+  spaceType: 'team',
+  ownerSubjectType: 'team',
+  ownerSubjectId: 'team-001',
   parentNodeId: null,
+  nodeType: 'folder',
+  nodeName: 'Documents',
+  filePath: 'Documents',
+  fileExtension: null,
+  contentType: null,
+  contentTypeGroup: null,
+  contentLength: '0',
+  lifecycleStatus: 'active',
+  version: '1',
+  createdBy: 'user-001',
+  updatedBy: 'user-001',
+  createdAt: '2026-11-14T00:00:00Z',
+  updatedAt: '2026-11-14T00:00:00Z',
+};
+
+const FILE = {
+  ...FOLDER,
+  id: 'file-report',
   nodeType: 'file',
   nodeName: 'report.pdf',
   filePath: 'Docs/report.pdf',
@@ -23,107 +58,133 @@ const FIRST_FILE = {
   contentType: 'application/pdf',
   contentTypeGroup: 'document',
   contentLength: '2048',
-  lifecycleStatus: 'active',
-  version: '3',
-  createdBy: 'user-001',
-  updatedBy: 'user-001',
-  createdAt: '2026-11-14T00:00:00Z',
-  updatedAt: '2026-11-14T01:00:00Z',
+  version: '12',
 };
 
+const CHILD = {
+  ...FILE,
+  id: 'file-q4',
+  parentNodeId: 'folder-docs',
+  nodeName: 'Q4.pdf',
+  filePath: 'Documents/Q4.pdf',
+};
+
+function listPage(items: unknown[], total = items.length) {
+  return {
+    items,
+    pageInfo: {
+      mode: 'cursor',
+      pageSize: 200,
+      totalItems: String(total),
+      hasMore: false,
+      nextCursor: null,
+    },
+  };
+}
+
+function buildClient() {
+  const request = vi.fn(async (input: { operationId: string; query?: Record<string, unknown> }) => {
+    if (input.operationId === 'spaces.admin.list') {
+      return listPage([SPACE_A, SPACE_B]);
+    }
+    if (input.operationId === 'files.admin.list') {
+      if (input.query?.parent_node_id === 'folder-docs') {
+        return listPage([CHILD], 1);
+      }
+      return listPage([FOLDER, FILE], 2);
+    }
+    throw new Error(`Unexpected operation ${input.operationId}`);
+  });
+  return { request, backendSdkClient: { request } as unknown as DriveBackendSdkClient };
+}
+
+function renderPage(backendSdkClient: DriveBackendSdkClient, initialSpaceId?: string) {
+  render(
+    <LanguageProvider defaultLanguage="en-US" resolveHostLanguage={() => 'en-US'}>
+      <FilesAdminPage
+        backendSdkClient={backendSdkClient}
+        getSession={() => ({})}
+        initialSpaceId={initialSpaceId}
+      />
+    </LanguageProvider>,
+  );
+}
+
+afterEach(() => cleanup());
+
 describe('FilesAdminPage', () => {
-  it('renders the metadata projection and follows the server continuation cursor', async () => {
-    const request = vi.fn(async ({ operationId }: { operationId: string }) => {
-      if (operationId !== 'files.admin.list') {
-        throw new Error(`Unexpected operation ${operationId}`);
-      }
+  it('browses the selected space root and drills into a folder', async () => {
+    const { request, backendSdkClient } = buildClient();
 
-      if (request.mock.calls.length === 1) {
-        return {
-          items: [FIRST_FILE],
-          pageInfo: {
-            mode: 'cursor',
-            pageSize: 20,
-            totalItems: '2',
-            hasMore: true,
-            nextCursor: 'opaque-file-next',
-          },
-        };
-      }
+    renderPage(backendSdkClient);
 
-      return {
-        items: [
-          {
-            ...FIRST_FILE,
-            id: 'file-002',
-            nodeName: 'archive.zip',
-            filePath: 'Archive/archive.zip',
-            contentTypeGroup: 'archive',
-            contentLength: '0',
-          },
-        ],
-        pageInfo: {
-          mode: 'cursor',
-          pageSize: 20,
-          totalItems: '2',
-          hasMore: false,
-          nextCursor: null,
-        },
-      };
-    });
-    const backendSdkClient = { request } as unknown as DriveBackendSdkClient;
+    const folderRow = await screen.findByRole('row', { name: 'Documents (Folder)' });
+    expect(screen.getByRole('row', { name: /report\.pdf/ })).toBeTruthy();
 
-    render(
-      <LanguageProvider defaultLanguage="en-US" resolveHostLanguage={() => 'en-US'}>
-        <FilesAdminPage backendSdkClient={backendSdkClient} getSession={() => ({})} />
-      </LanguageProvider>,
+    const filesCall = request.mock.calls.find(
+      (call) => call[0].operationId === 'files.admin.list',
     );
-
-    await screen.findByText('report.pdf');
-    expect(screen.getByText('Docs/report.pdf')).toBeTruthy();
-    expect(screen.getByText('Main')).toBeTruthy();
-    expect(screen.getByText('space-001')).toBeTruthy();
-    expect(screen.getByText('2.00 KB')).toBeTruthy();
-    expect(screen.getByText('user-001')).toBeTruthy();
-    expect(screen.getAllByText('Active').length).toBeGreaterThan(0);
-    // The row renders a machine-readable timestamp; the human formatting is
-    // locale/timezone dependent and is not what this test guards.
-    expect(document.querySelector('time[datetime="2026-11-14T01:00:00Z"]')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-
-    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
-    expect(request.mock.calls[1]?.[0]).toMatchObject({
-      operationId: 'files.admin.list',
-      query: {
-        page_size: 20,
-        cursor: 'opaque-file-next',
-        lifecycle_status: 'active',
-      },
+    expect(filesCall?.[0].query).toMatchObject({
+      space_id: 'space-a',
+      at_root: true,
+      lifecycle_status: 'active',
+      page_size: 200,
     });
-    await screen.findByText('archive.zip');
+    expect(filesCall?.[0].query?.parent_node_id).toBeUndefined();
+
+    fireEvent.click(folderRow);
+
+    await screen.findByText('Q4.pdf');
+    expect(request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operationId: 'files.admin.list',
+        query: expect.objectContaining({
+          space_id: 'space-a',
+          parent_node_id: 'folder-docs',
+        }),
+      }),
+    );
   });
 
-  it('shows the int64 version and content metadata in the detail dialog without numeric coercion', async () => {
-    const request = vi.fn(async () => ({
-      items: [FIRST_FILE],
-      pageInfo: { mode: 'cursor', pageSize: 20, totalItems: '1', hasMore: false },
-    }));
-    const backendSdkClient = { request } as unknown as DriveBackendSdkClient;
+  it('honours the spaces-page handoff and switches spaces from the selector', async () => {
+    const { request, backendSdkClient } = buildClient();
 
-    render(
-      <LanguageProvider defaultLanguage="en-US" resolveHostLanguage={() => 'en-US'}>
-        <FilesAdminPage backendSdkClient={backendSdkClient} getSession={() => ({})} />
-      </LanguageProvider>,
+    renderPage(backendSdkClient, 'space-b');
+
+    expect((screen.getByLabelText('Space') as HTMLSelectElement).value).toBe('space-b');
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        expect.objectContaining({
+          operationId: 'files.admin.list',
+          query: expect.objectContaining({ space_id: 'space-b', at_root: true }),
+        }),
+      ),
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'report.pdf' }));
-    expect(screen.getByText('File details')).toBeTruthy();
-    expect(screen.getByText('file-001')).toBeTruthy();
-    expect(screen.getByText('3')).toBeTruthy();
-    expect(screen.getByText('application/pdf')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Space'), { target: { value: 'space-a' } });
 
-    fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByText('File details')).toBeNull());
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        expect.objectContaining({
+          operationId: 'files.admin.list',
+          query: expect.objectContaining({ space_id: 'space-a', at_root: true }),
+        }),
+      ),
+    );
+  });
+
+  it('shows an empty state when the tenant has no space', async () => {
+    const request = vi.fn(async (input: { operationId: string }) => {
+      if (input.operationId === 'spaces.admin.list') {
+        return listPage([]);
+      }
+      throw new Error(`Unexpected operation ${input.operationId}`);
+    });
+    const backendSdkClient = { request } as unknown as DriveBackendSdkClient;
+
+    renderPage(backendSdkClient);
+
+    expect(await screen.findByText('No Drive spaces yet')).toBeTruthy();
+    expect(screen.getByText('This tenant has no Drive space to inspect.')).toBeTruthy();
   });
 });

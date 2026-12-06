@@ -110,7 +110,10 @@ export function StorageObjectBrowser({ provider, service, initialPrefix = '' }: 
         setLoading(false);
       }
     }
-  }, [provider.id, service, t]);
+    // `provider.bucket` / `provider.region` are part of the request, so they are
+    // part of the callback identity: the bucket page can re-point this browser to
+    // another bucket of the same provider without remounting it.
+  }, [provider.id, provider.bucket, provider.region, service, t]);
 
   /**
    * 挂载即显示 `initialPrefix` 的内容。
@@ -120,13 +123,16 @@ export function StorageObjectBrowser({ provider, service, initialPrefix = '' }: 
    * 前缀只自动加载一次，之后交给刷新按钮或换 `key` 重挂载。
    */
   useEffect(() => {
-    const target = `${provider.id}\u0000${initialPrefix}`;
+    // The target is the exact bucket/folder pair being listed: re-pointing the
+    // browser at a sibling bucket of the same provider must reload, otherwise the
+    // header names the new bucket while the rows still belong to the old one.
+    const target = `${provider.id}\u0000${provider.bucket}\u0000${provider.region ?? ''}\u0000${initialPrefix}`;
     if (loadedTargetRef.current === target) {
       return;
     }
     loadedTargetRef.current = target;
     void loadObjects(initialPrefix);
-  }, [initialPrefix, loadObjects, provider.id]);
+  }, [initialPrefix, loadObjects, provider.bucket, provider.id, provider.region]);
 
   const navigateToFolder = (prefix: string) => {
     loadObjects(prefix);

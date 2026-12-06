@@ -31,6 +31,8 @@ import type {
   StorageProviderAccountScope,
   StorageProviderAccountView,
   StorageProviderBindingView,
+  StorageProviderBucketCorsRuleView,
+  StorageProviderBucketCorsView,
   StorageProviderBucketInitializeView,
   StorageProviderBucketListItemView,
   StorageProviderBucketView,
@@ -50,6 +52,7 @@ import type {
   StorageProviderUploadPartGrantsView,
   UpdateBusinessStorageBindingInput,
   UpdateStorageLogicalBucketInput,
+  UpdateStorageProviderBucketCorsInput,
   UpdateStorageProviderInput,
   WriteStorageProviderObjectContentInput,
 } from '../types/storageProviderAdminTypes';
@@ -206,6 +209,28 @@ export interface StorageProviderAdminService {
   listBuckets(providerId: string, options?: StorageProviderMutationOptions): Promise<StorageProviderBucketListItemView[]>;
   /** Idempotent initialization: ensures the configured bucket exists on the vendor. */
   initializeBucket(providerId: string, options?: StorageProviderMutationOptions): Promise<StorageProviderBucketInitializeView>;
+  /**
+   * Read one bucket's CORS policy from the vendor.
+   *
+   * A bucket that was never configured answers with an empty rule list rather
+   * than an error — that is exactly the state in which a browser-direct upload
+   * fails its preflight, so the console must be able to render it and offer to
+   * create the first rule.
+   */
+  getBucketCors(
+    providerId: string,
+    options?: StorageProviderObjectScopeOptions,
+  ): Promise<StorageProviderBucketCorsView>;
+  /**
+   * Replace one bucket's CORS policy on the vendor.
+   *
+   * Replace-all follows the vendor model (one configuration document per
+   * bucket); an empty rule list removes the configuration.
+   */
+  setBucketCors(
+    providerId: string,
+    input: UpdateStorageProviderBucketCorsInput,
+  ): Promise<StorageProviderBucketCorsView>;
   /**
    * One-click initialization after the operator stores the cloud account.
    *
@@ -793,6 +818,43 @@ export function createStorageProviderAdminService({
       return response === undefined || response === null
         ? true
         : booleanField(resourceRecord(response), 'changed') ?? false;
+    },
+    async getBucketCors(providerId, options = {}) {
+      const response = await adminStorageSdkClient.request<unknown>({
+        operationId: 'storageProviders.bucket.cors.retrieve',
+        signal: options.signal,
+        pathParams: { providerId },
+        query: {
+          // 桶随请求走：操作栏里点的是清单里的那一行，未必是配置桶。
+          bucket: options.bucket || undefined,
+          // 账号级桶清单跨地域，桶自己的地域决定该问哪个端点。
+          region: options.region || undefined,
+        },
+      });
+      return responseToBucketCors(response, providerId, options.bucket);
+    },
+    async setBucketCors(providerId, input) {
+      assertAdminWriteSession(getSession);
+      const response = await adminStorageSdkClient.request<unknown>({
+        operationId: 'storageProviders.bucket.cors.update',
+        signal: input.signal,
+        pathParams: { providerId },
+        query: {
+          bucket: input.bucket || undefined,
+          region: input.region || undefined,
+        },
+        body: {
+          rules: input.rules.map((rule) => ({
+            id: rule.id || undefined,
+            allowedOrigins: rule.allowedOrigins,
+            allowedMethods: rule.allowedMethods,
+            allowedHeaders: rule.allowedHeaders,
+            exposeHeaders: rule.exposeHeaders,
+            maxAgeSeconds: rule.maxAgeSeconds,
+          })),
+        },
+      });
+      return responseToBucketCors(response, providerId, input.bucket);
     },
     async listObjects(providerId, input = {}) {
       const response = await adminStorageSdkClient.request<unknown>({
@@ -1481,6 +1543,40 @@ function responseToBucketListItem(item: unknown): StorageProviderBucketListItemV
     // 地域既是"所属地域"这一列，也是后续读写这个桶时该用哪个端点的依据。
     region: stringField(record, 'region'),
   } satisfies StorageProviderBucketListItemView;
+}
+
+/**
+ * Bucket CORS response → view model.
+ *
+ * Unknown/missing fields degrade to the "no rule" shape instead of throwing:
+ * this projection feeds an editor, and a vendor that omits an empty list must
+ * still produce a valid, editable rule set.
+ */
+function responseToBucketCors(
+  response: unknown,
+  providerId: string,
+  requestedBucket: string | undefined,
+): StorageProviderBucketCorsView {
+  const record = resourceRecord(response);
+  const rules = Array.isArray(record.rules) ? record.rules : [];
+  return {
+    providerId: stringField(record, 'providerId') ?? providerId,
+    bucket: stringField(record, 'bucket') ?? requestedBucket ?? '',
+    rules: rules.map(responseToBucketCorsRule),
+  };
+}
+
+function responseToBucketCorsRule(rule: unknown): StorageProviderBucketCorsRuleView {
+  const record = recordOf(rule);
+  const maxAgeSeconds = numberField(record, 'maxAgeSeconds');
+  return {
+    id: stringField(record, 'id'),
+    allowedOrigins: stringArrayField(record, 'allowedOrigins'),
+    allowedMethods: stringArrayField(record, 'allowedMethods'),
+    allowedHeaders: stringArrayField(record, 'allowedHeaders'),
+    exposeHeaders: stringArrayField(record, 'exposeHeaders'),
+    maxAgeSeconds,
+  } satisfies StorageProviderBucketCorsRuleView;
 }
 
 /** 对象条目响应（list / content write）→ 视图模型。 */

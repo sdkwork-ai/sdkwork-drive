@@ -1,11 +1,14 @@
 use crate::app_context::DriveRequestContext;
 use crate::audit::record_storage_provider_audit;
 use crate::dto::{
-    ListProviderBucketsQuery, ProviderBucketListItemResponse, ProviderBucketMutationResponse,
-    ProviderBucketResponse,
+    BucketCorsConfigurationResponse, BucketCorsRuleRequest, BucketCorsRuleResponse,
+    ListProviderBucketsQuery, ProviderBucketCorsQuery, ProviderBucketListItemResponse,
+    ProviderBucketMutationResponse, ProviderBucketResponse, PutBucketCorsRequest,
 };
-use crate::error::{map_object_store_route_error, ProblemDetail};
-use crate::object_store::build_bucket_store_for_provider;
+use crate::error::{map_object_store_route_error, validation_problem, ProblemDetail};
+use crate::object_store::{
+    build_bucket_store_for_provider, build_bucket_store_for_provider_in_region,
+};
 use crate::provider_lookup::get_active_provider;
 use crate::response::{
     no_content, success_item, success_list_page_simple, StorageItemHttpResponse,
@@ -15,13 +18,16 @@ use crate::state::AdminStorageState;
 use crate::tencent_appid::{
     align_provider_bucket_appid, map_bucket_operation_error, unresolved_bucket_appid_error,
 };
-use crate::validators::{next_page_token, parse_offset_page};
+use crate::validators::{
+    next_page_token, parse_offset_page, resolve_object_bucket, resolve_object_region,
+};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
 use sdkwork_drive_contract::drive::domain_events::admin_audit;
 use sdkwork_drive_storage_contract::{
-    CreateBucketRequest, DeleteBucketRequest, HeadBucketRequest, ListBucketsRequest,
+    BucketCorsRule, CreateBucketRequest, DeleteBucketRequest, GetBucketCorsRequest,
+    HeadBucketRequest, ListBucketsRequest, PutBucketCorsRequest as PutBucketCorsCommand,
 };
 
 /// S3 ListBuckets returns the full account inventory in one call.
@@ -194,4 +200,298 @@ pub(crate) async fn delete_storage_provider_bucket(
     .await?;
     let _deleted = result.deleted;
     Ok(no_content())
+}
+
+/// Upper bound on one bucket's CORS rule count.
+///
+/// S3, Tencent COS and Aliyun OSS all cap a configuration at 100 rules; sending
+/// more is rejected by the vendor with an opaque malformed-XML error, so it is
+/// refused here with a field-level message instead.
+const MAX_BUCKET_CORS_RULES: usize = 100;
+
+/// Upper bound on one rule's value lists (origins / methods / headers).
+const MAX_BUCKET_CORS_VALUES_PER_RULE: usize = 100;
+
+/// HTTP methods a browser preflight can name.
+const ALLOWED_BUCKET_CORS_METHODS: [&str; 5] = ["GET", "PUT", "POST", "DELETE", "HEAD"];
+
+/// Read the CORS policy of one bucket on the vendor.
+pub(crate) async fn get_storage_provider_bucket_cors(
+    State(state): State<AdminStorageState>,
+    Extension(ctx): Extension<DriveRequestContext>,
+    Path(provider_id): Path<String>,
+    Query(query): Query<ProviderBucketCorsQuery>,
+) -> Result<
+    StorageItemHttpResponse<BucketCorsConfigurationResponse>,
+    (StatusCode, Json<ProblemDetail>),
+> {
+    let tenant_id = ctx.resolve_tenant_id()?;
+    let provider = get_active_provider(&state, &tenant_id, &provider_id).await?;
+    let bucket = resolve_object_bucket(&provider.bucket, query.bucket, "bucket")?;
+    let region = resolve_object_region(query.region, "region")?;
+    let object_store =
+        build_bucket_store_for_provider_in_region(&state, &provider, region.as_deref()).await?;
+    let result = object_store
+        .get_bucket_cors(GetBucketCorsRequest {
+            bucket: bucket.clone(),
+        })
+        .await
+        .map_err(map_object_store_route_error)?;
+    Ok(success_item(BucketCorsConfigurationResponse {
+        provider_id,
+        bucket: result.bucket,
+        rules: result.rules.into_iter().map(cors_rule_response).collect(),
+    }))
+}
+
+/// Replace the CORS policy of one bucket on the vendor.
+///
+/// An empty rule list removes the configuration: a browser-direct upload then
+/// fails its preflight again, which is the honest result of asking for no
+/// allowed origin rather than an empty configuration the vendor would reject.
+pub(crate) async fn put_storage_provider_bucket_cors(
+    State(state): State<AdminStorageState>,
+    Extension(ctx): Extension<DriveRequestContext>,
+    Path(provider_id): Path<String>,
+    Query(query): Query<ProviderBucketCorsQuery>,
+    Json(payload): Json<PutBucketCorsRequest>,
+) -> Result<
+    StorageItemHttpResponse<BucketCorsConfigurationResponse>,
+    (StatusCode, Json<ProblemDetail>),
+> {
+    let operator_id = ctx.resolve_operator_id()?;
+    let tenant_id = ctx.resolve_tenant_id()?;
+    let rules = normalize_cors_rules(payload.rules)?;
+    let provider = get_active_provider(&state, &tenant_id, &provider_id).await?;
+    let bucket = resolve_object_bucket(&provider.bucket, query.bucket, "bucket")?;
+    let region = resolve_object_region(query.region, "region")?;
+    let object_store =
+        build_bucket_store_for_provider_in_region(&state, &provider, region.as_deref()).await?;
+    object_store
+        .put_bucket_cors(PutBucketCorsCommand {
+            bucket: bucket.clone(),
+            rules: rules.clone(),
+        })
+        .await
+        .map_err(map_object_store_route_error)?;
+    record_storage_provider_audit(
+        &state,
+        admin_audit::storage_provider::BUCKET_CORS_UPDATED,
+        &provider_id,
+        &operator_id,
+        &tenant_id,
+    )
+    .await?;
+    Ok(success_item(BucketCorsConfigurationResponse {
+        provider_id,
+        bucket,
+        rules: rules.into_iter().map(cors_rule_response).collect(),
+    }))
+}
+
+fn cors_rule_response(rule: BucketCorsRule) -> BucketCorsRuleResponse {
+    BucketCorsRuleResponse {
+        id: rule.id,
+        allowed_origins: rule.allowed_origins,
+        allowed_methods: rule.allowed_methods,
+        allowed_headers: rule.allowed_headers,
+        expose_headers: rule.expose_headers,
+        max_age_seconds: rule.max_age_seconds,
+    }
+}
+
+/// Normalize and validate the rule set before it reaches the vendor.
+///
+/// Vendors validate the same document with a generic `MalformedXML`, which tells
+/// an operator nothing. The checks here are the intersection every
+/// S3-compatible vendor enforces, reported per field.
+fn normalize_cors_rules(
+    rules: Vec<BucketCorsRuleRequest>,
+) -> Result<Vec<BucketCorsRule>, (StatusCode, Json<ProblemDetail>)> {
+    if rules.len() > MAX_BUCKET_CORS_RULES {
+        return Err(validation_problem(format!(
+            "at most {MAX_BUCKET_CORS_RULES} CORS rules are supported per bucket"
+        )));
+    }
+    let mut normalized = Vec::with_capacity(rules.len());
+    for (index, rule) in rules.into_iter().enumerate() {
+        let allowed_origins = normalize_cors_values(
+            rule.allowed_origins,
+            &format!("rules[{index}].allowedOrigins"),
+            true,
+        )?;
+        let allowed_methods = normalize_cors_methods(
+            rule.allowed_methods,
+            &format!("rules[{index}].allowedMethods"),
+        )?;
+        let allowed_headers = normalize_cors_values(
+            rule.allowed_headers,
+            &format!("rules[{index}].allowedHeaders"),
+            false,
+        )?;
+        let expose_headers = normalize_cors_values(
+            rule.expose_headers,
+            &format!("rules[{index}].exposeHeaders"),
+            false,
+        )?;
+        // The vendor models the preflight TTL as a signed 32-bit integer; a
+        // larger value would be dropped by the adapter instead of stored, so it
+        // is a validation error here rather than a silent change on save.
+        if rule
+            .max_age_seconds
+            .is_some_and(|seconds| seconds > i32::MAX as u32)
+        {
+            return Err(validation_problem(format!(
+                "rules[{index}].maxAgeSeconds must be at most {}",
+                i32::MAX
+            )));
+        }
+        let id = rule
+            .id
+            .map(|id| id.trim().to_string())
+            .filter(|id| !id.is_empty());
+        if id.as_ref().is_some_and(|id| id.chars().count() > 255) {
+            return Err(validation_problem(format!(
+                "rules[{index}].id must be at most 255 characters"
+            )));
+        }
+        normalized.push(BucketCorsRule {
+            id,
+            allowed_origins,
+            allowed_methods,
+            allowed_headers,
+            expose_headers,
+            max_age_seconds: rule.max_age_seconds,
+        });
+    }
+    Ok(normalized)
+}
+
+fn normalize_cors_values(
+    values: Vec<String>,
+    field_name: &str,
+    required: bool,
+) -> Result<Vec<String>, (StatusCode, Json<ProblemDetail>)> {
+    if values.len() > MAX_BUCKET_CORS_VALUES_PER_RULE {
+        return Err(validation_problem(format!(
+            "{field_name} must contain at most {MAX_BUCKET_CORS_VALUES_PER_RULE} values"
+        )));
+    }
+    let mut normalized: Vec<String> = Vec::with_capacity(values.len());
+    for value in values {
+        let value = value.trim();
+        if value.is_empty() {
+            continue;
+        }
+        if value.len() > 1024 {
+            return Err(validation_problem(format!(
+                "{field_name} values must be at most 1024 characters"
+            )));
+        }
+        if !normalized.iter().any(|existing| existing == value) {
+            normalized.push(value.to_string());
+        }
+    }
+    if required && normalized.is_empty() {
+        return Err(validation_problem(format!(
+            "{field_name} must contain at least one value"
+        )));
+    }
+    Ok(normalized)
+}
+
+fn normalize_cors_methods(
+    methods: Vec<String>,
+    field_name: &str,
+) -> Result<Vec<String>, (StatusCode, Json<ProblemDetail>)> {
+    let mut normalized: Vec<String> = Vec::with_capacity(methods.len());
+    for method in methods {
+        let method = method.trim().to_ascii_uppercase();
+        if method.is_empty() {
+            continue;
+        }
+        if !ALLOWED_BUCKET_CORS_METHODS.contains(&method.as_str()) {
+            return Err(validation_problem(format!(
+                "{field_name} supports only GET, PUT, POST, DELETE and HEAD"
+            )));
+        }
+        if !normalized.iter().any(|existing| existing == &method) {
+            normalized.push(method);
+        }
+    }
+    if normalized.is_empty() {
+        return Err(validation_problem(format!(
+            "{field_name} must contain at least one method"
+        )));
+    }
+    Ok(normalized)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rule(origins: &[&str], methods: &[&str]) -> BucketCorsRuleRequest {
+        BucketCorsRuleRequest {
+            id: None,
+            allowed_origins: origins.iter().map(|value| (*value).to_string()).collect(),
+            allowed_methods: methods.iter().map(|value| (*value).to_string()).collect(),
+            allowed_headers: Vec::new(),
+            expose_headers: Vec::new(),
+            max_age_seconds: None,
+        }
+    }
+
+    #[test]
+    fn cors_rules_are_trimmed_deduplicated_and_methods_uppercased() {
+        let normalized = normalize_cors_rules(vec![BucketCorsRuleRequest {
+            id: Some("  desktop-upload  ".to_string()),
+            allowed_origins: vec![
+                " dsh-app://app ".to_string(),
+                "dsh-app://app".to_string(),
+                "   ".to_string(),
+            ],
+            allowed_methods: vec!["put".to_string(), "PUT".to_string(), "get".to_string()],
+            allowed_headers: vec!["*".to_string()],
+            expose_headers: vec!["ETag".to_string()],
+            max_age_seconds: Some(3600),
+        }])
+        .expect("a well-formed rule set must be accepted");
+        assert_eq!(normalized.len(), 1);
+        assert_eq!(normalized[0].id.as_deref(), Some("desktop-upload"));
+        assert_eq!(normalized[0].allowed_origins, vec!["dsh-app://app"]);
+        assert_eq!(normalized[0].allowed_methods, vec!["PUT", "GET"]);
+        assert_eq!(normalized[0].max_age_seconds, Some(3600));
+    }
+
+    #[test]
+    fn cors_rule_without_an_origin_is_rejected_before_the_vendor_call() {
+        let error = normalize_cors_rules(vec![rule(&["  "], &["PUT"])])
+            .expect_err("an origin-less rule would be rejected by the vendor anyway");
+        assert_eq!(error.0, StatusCode::BAD_REQUEST);
+    }
+
+    #[test]
+    fn cors_rule_with_an_unsupported_method_is_rejected() {
+        let error = normalize_cors_rules(vec![rule(&["*"], &["PATCH"])])
+            .expect_err("a browser preflight cannot name PATCH");
+        assert_eq!(error.0, StatusCode::BAD_REQUEST);
+    }
+
+    #[test]
+    fn cors_rule_set_is_capped_at_the_vendor_limit() {
+        let rules = vec![rule(&["*"], &["PUT"]); MAX_BUCKET_CORS_RULES + 1];
+        let error =
+            normalize_cors_rules(rules).expect_err("vendors cap a configuration at 100 rules");
+        assert_eq!(error.0, StatusCode::BAD_REQUEST);
+    }
+
+    #[test]
+    fn cors_rule_id_is_bounded_before_the_vendor_call() {
+        let mut overlong = rule(&["*"], &["PUT"]);
+        overlong.id = Some("x".repeat(256));
+        let error = normalize_cors_rules(vec![overlong])
+            .expect_err("the contract caps a rule id at 255 characters");
+        assert_eq!(error.0, StatusCode::BAD_REQUEST);
+    }
 }

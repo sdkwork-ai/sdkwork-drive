@@ -540,7 +540,7 @@ function AboutSettings({
   return (
     <div className="space-y-6">
       <SettingsSection title={t('settings.aboutAppTitle')} description={t('settings.aboutAppDesc')}>
-        <KeyValueRow label={t('settings.application')} value="SDKWork Drive" />
+        <KeyValueRow label={t('settings.application')} value="Drive" />
         <KeyValueRow label={t('settings.runtimeMode')} value={runtimeMode ?? '--'} />
         <KeyValueRow label={t('settings.appApi')} value={appApiBaseUrl ?? '--'} mono />
         <KeyValueRow label={t('settings.identityIntegration')} value={t('settings.identityIntegrationValue')} />

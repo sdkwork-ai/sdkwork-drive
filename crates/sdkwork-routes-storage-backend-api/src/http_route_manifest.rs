@@ -191,6 +191,18 @@ const HTTP_ROUTES: &[HttpRoute] = &[
     ),
     HttpRoute::dual_token(
         HttpMethod::Get,
+        "/backend/v3/api/drive/storage/providers/{providerId}/bucket/cors",
+        "drive-admin-storage-api",
+        "storageProviders.bucket.cors.retrieve",
+    ),
+    HttpRoute::dual_token(
+        HttpMethod::Put,
+        "/backend/v3/api/drive/storage/providers/{providerId}/bucket/cors",
+        "drive-admin-storage-api",
+        "storageProviders.bucket.cors.update",
+    ),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
         "/backend/v3/api/drive/storage/providers/{providerId}/buckets",
         "drive-admin-storage-api",
         "storageProviders.buckets.list",

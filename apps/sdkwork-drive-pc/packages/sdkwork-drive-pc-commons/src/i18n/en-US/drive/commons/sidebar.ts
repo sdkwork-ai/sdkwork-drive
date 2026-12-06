@@ -9,6 +9,8 @@ export default {
   recent: 'Recent',
   starred: 'Starred',
   sharedSpaces: 'Shared spaces',
+  newSharedSpace: 'Create shared space',
+  deleteSharedSpace: 'Delete shared space',
   marketingAssets: 'Marketing Assets',
   designTeam: 'Design Team',
   financialDocs: 'Financial Docs',

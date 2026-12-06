@@ -87,6 +87,37 @@ pub trait DriveObjectStore: Send + Sync {
         request: DeleteBucketRequest,
     ) -> Result<DeleteBucketResponse, DriveObjectStoreError>;
 
+    /// Read the bucket's CORS configuration.
+    ///
+    /// Defaults to `NotSupported`: CORS is a vendor bucket policy, so it only
+    /// exists for the adapters that talk to a vendor bucket API (the S3
+    /// adapter). A local filesystem store has no CORS — requests never cross an
+    /// origin — and must not pretend it can read a policy it does not have.
+    async fn get_bucket_cors(
+        &self,
+        _request: GetBucketCorsRequest,
+    ) -> Result<GetBucketCorsResponse, DriveObjectStoreError> {
+        Err(DriveObjectStoreError::new(
+            DriveObjectStoreErrorKind::NotSupported,
+            "this object store does not expose bucket CORS configuration",
+        ))
+    }
+
+    /// Replace the bucket's CORS configuration.
+    ///
+    /// Replace-all, matching the vendor wire format; see
+    /// [`PutBucketCorsRequest`]. Defaults to `NotSupported` for the same reason
+    /// as [`Self::get_bucket_cors`].
+    async fn put_bucket_cors(
+        &self,
+        _request: PutBucketCorsRequest,
+    ) -> Result<PutBucketCorsResponse, DriveObjectStoreError> {
+        Err(DriveObjectStoreError::new(
+            DriveObjectStoreErrorKind::NotSupported,
+            "this object store does not expose bucket CORS configuration",
+        ))
+    }
+
     async fn list_objects(
         &self,
         request: ListObjectsRequest,

@@ -7,8 +7,8 @@ use aws_sdk_s3::config::RequestChecksumCalculation;
 use aws_sdk_s3::error::{ProvideErrorMetadata, SdkError};
 use aws_sdk_s3::presigning::PresigningConfig;
 use aws_sdk_s3::types::{
-    BucketLocationConstraint, CompletedMultipartUpload, CompletedPart, CreateBucketConfiguration,
-    ServerSideEncryption, StorageClass,
+    BucketLocationConstraint, CompletedMultipartUpload, CompletedPart, CorsConfiguration, CorsRule,
+    CreateBucketConfiguration, ServerSideEncryption, StorageClass,
 };
 use aws_sdk_s3::{Client, Config};
 use aws_smithy_runtime_api::box_error::BoxError;
@@ -18,17 +18,18 @@ use aws_smithy_types::config_bag::ConfigBag;
 use aws_types::region::Region;
 use futures_util::stream::{self, StreamExt};
 use sdkwork_drive_storage_contract::{
-    AbortMultipartUploadRequest, CompleteMultipartUploadRequest, CompleteMultipartUploadResponse,
-    CopyObjectRequest, CopyObjectResponse, CreateBucketRequest, CreateBucketResponse,
-    CreateMultipartUploadRequest, CreateMultipartUploadResponse, DeleteBucketRequest,
-    DeleteBucketResponse, DeleteObjectRequest, DeleteObjectResponse, DriveObjectChunkStream,
-    DriveObjectHeaders, DriveObjectStore, DriveObjectStoreError, DriveObjectStoreErrorKind,
-    DriveStorageProviderCapabilities, DriveStorageProviderKind, HeadBucketRequest,
-    HeadBucketResponse, HeadObjectRequest, HeadObjectResponse, ListBucketsRequest,
-    ListBucketsResponse, ListObjectsRequest, ListObjectsResponse, ListedBucket, ListedObject,
-    PresignDownloadRequest, PresignUploadPartRequest, PresignedDownloadResponse,
-    PresignedUploadPartResponse, PutObjectFromPathRequest, PutObjectRequest, PutObjectResponse,
-    ReadObjectRangeRequest, ReadObjectRangeResponse,
+    AbortMultipartUploadRequest, BucketCorsRule, CompleteMultipartUploadRequest,
+    CompleteMultipartUploadResponse, CopyObjectRequest, CopyObjectResponse, CreateBucketRequest,
+    CreateBucketResponse, CreateMultipartUploadRequest, CreateMultipartUploadResponse,
+    DeleteBucketRequest, DeleteBucketResponse, DeleteObjectRequest, DeleteObjectResponse,
+    DriveObjectChunkStream, DriveObjectHeaders, DriveObjectStore, DriveObjectStoreError,
+    DriveObjectStoreErrorKind, DriveStorageProviderCapabilities, DriveStorageProviderKind,
+    GetBucketCorsRequest, GetBucketCorsResponse, HeadBucketRequest, HeadBucketResponse,
+    HeadObjectRequest, HeadObjectResponse, ListBucketsRequest, ListBucketsResponse,
+    ListObjectsRequest, ListObjectsResponse, ListedBucket, ListedObject, PresignDownloadRequest,
+    PresignUploadPartRequest, PresignedDownloadResponse, PresignedUploadPartResponse,
+    PutBucketCorsRequest, PutBucketCorsResponse, PutObjectFromPathRequest, PutObjectRequest,
+    PutObjectResponse, ReadObjectRangeRequest, ReadObjectRangeResponse,
 };
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -479,6 +480,47 @@ impl S3DriveObjectStore {
     /// walked before the message is cut off.
     const SDK_ERROR_SOURCE_CHAIN_DEPTH: usize = 3;
 
+    /// Normalize one vendor CORS rule into the contract shape.
+    ///
+    /// `max_age_seconds` is an `i32` on the wire (S3 models it as a signed
+    /// integer) while the contract exposes it as unsigned: a negative value a
+    /// vendor somehow stored is dropped rather than wrapped into a huge TTL.
+    fn cors_rule_from_sdk(rule: &CorsRule) -> BucketCorsRule {
+        BucketCorsRule {
+            id: rule.id().map(str::to_string),
+            allowed_origins: rule.allowed_origins().to_vec(),
+            allowed_methods: rule.allowed_methods().to_vec(),
+            allowed_headers: rule.allowed_headers().to_vec(),
+            expose_headers: rule.expose_headers().to_vec(),
+            max_age_seconds: rule
+                .max_age_seconds()
+                .and_then(|seconds| u32::try_from(seconds).ok()),
+        }
+    }
+
+    /// Whether a failed `GetBucketCors` means "this bucket has no CORS policy".
+    ///
+    /// The typed service code is authoritative. A code-less `404` is accepted as
+    /// the same state for vendors that answer the empty state without the S3
+    /// error document; a `404` that carries a different code (for example
+    /// `NoSuchBucket`) is a real failure and is forwarded unchanged.
+    fn is_missing_cors_configuration<E>(error: &SdkError<E>) -> bool
+    where
+        E: ProvideErrorMetadata,
+    {
+        let code = error
+            .as_service_error()
+            .and_then(ProvideErrorMetadata::code)
+            .unwrap_or_default();
+        if code.eq_ignore_ascii_case("NoSuchCORSConfiguration") {
+            return true;
+        }
+        code.is_empty()
+            && error
+                .raw_response()
+                .is_some_and(|response| response.status().as_u16() == 404)
+    }
+
     fn map_sdk_error<E>(error: SdkError<E>, default_message: &str) -> DriveObjectStoreError
     where
         E: ProvideErrorMetadata + std::error::Error + Send + Sync + 'static,
@@ -491,6 +533,7 @@ impl S3DriveObjectStore {
 
         let kind = if code.contains("notfound")
             || code.contains("nosuchkey")
+            || code.contains("nosuchbucket")
             || code.contains("nosuchupload")
         {
             DriveObjectStoreErrorKind::NotFound
@@ -888,6 +931,102 @@ impl DriveObjectStore for S3DriveObjectStore {
         Ok(DeleteBucketResponse {
             bucket: request.bucket,
             deleted: true,
+        })
+    }
+
+    async fn get_bucket_cors(
+        &self,
+        request: GetBucketCorsRequest,
+    ) -> Result<GetBucketCorsResponse, DriveObjectStoreError> {
+        let bucket = self.resolve_bucket(&request.bucket)?;
+        let outcome = self.client.get_bucket_cors().bucket(bucket).send().await;
+        match outcome {
+            Ok(output) => Ok(GetBucketCorsResponse {
+                bucket: request.bucket,
+                rules: output
+                    .cors_rules()
+                    .iter()
+                    .map(Self::cors_rule_from_sdk)
+                    .collect(),
+            }),
+            // "No CORS configuration" is a normal state for a fresh bucket, not
+            // a read failure. Vendors answer it with `404 NoSuchCORSConfiguration`
+            // (AWS, Tencent COS, Aliyun OSS); surfacing that as an error would
+            // make the console unable to show — or create — the first rule.
+            Err(error) if Self::is_missing_cors_configuration(&error) => {
+                Ok(GetBucketCorsResponse {
+                    bucket: request.bucket,
+                    rules: Vec::new(),
+                })
+            }
+            Err(error) => Err(Self::map_sdk_error(error, "get bucket CORS failed")),
+        }
+    }
+
+    async fn put_bucket_cors(
+        &self,
+        request: PutBucketCorsRequest,
+    ) -> Result<PutBucketCorsResponse, DriveObjectStoreError> {
+        let bucket = self.resolve_bucket(&request.bucket)?;
+        // "No rules" means "no CORS configuration": S3 requires at least one
+        // rule in a configuration document, so writing an empty one is rejected
+        // while deleting the configuration is exactly the operator's intent.
+        if request.rules.is_empty() {
+            match self.client.delete_bucket_cors().bucket(bucket).send().await {
+                Ok(_) => {}
+                // Nothing configured already — the desired end state.
+                Err(error) if Self::is_missing_cors_configuration(&error) => {}
+                Err(error) => {
+                    return Err(Self::map_sdk_error(error, "delete bucket CORS failed"));
+                }
+            }
+            return Ok(PutBucketCorsResponse {
+                bucket: request.bucket,
+                rule_count: 0,
+            });
+        }
+        let mut configuration = CorsConfiguration::builder();
+        for rule in &request.rules {
+            let mut sdk_rule = CorsRule::builder()
+                .set_allowed_origins(Some(rule.allowed_origins.clone()))
+                .set_allowed_methods(Some(rule.allowed_methods.clone()))
+                .set_max_age_seconds(
+                    rule.max_age_seconds
+                        .and_then(|seconds| i32::try_from(seconds).ok()),
+                );
+            if let Some(id) = rule.id.as_deref() {
+                sdk_rule = sdk_rule.id(id);
+            }
+            if !rule.allowed_headers.is_empty() {
+                sdk_rule = sdk_rule.set_allowed_headers(Some(rule.allowed_headers.clone()));
+            }
+            if !rule.expose_headers.is_empty() {
+                sdk_rule = sdk_rule.set_expose_headers(Some(rule.expose_headers.clone()));
+            }
+            let sdk_rule = sdk_rule.build().map_err(|error| {
+                DriveObjectStoreError::new(
+                    DriveObjectStoreErrorKind::InvalidRequest,
+                    format!("invalid CORS rule: {error}"),
+                )
+            })?;
+            configuration = configuration.cors_rules(sdk_rule);
+        }
+        let configuration = configuration.build().map_err(|error| {
+            DriveObjectStoreError::new(
+                DriveObjectStoreErrorKind::InvalidRequest,
+                format!("invalid CORS configuration: {error}"),
+            )
+        })?;
+        self.client
+            .put_bucket_cors()
+            .bucket(bucket)
+            .cors_configuration(configuration)
+            .send()
+            .await
+            .map_err(|error| Self::map_sdk_error(error, "put bucket CORS failed"))?;
+        Ok(PutBucketCorsResponse {
+            bucket: request.bucket,
+            rule_count: request.rules.len(),
         })
     }
 

@@ -37,6 +37,8 @@ export const operations = {
   "storageProviderKinds.list": { method: "GET", path: "/backend/v3/api/drive/storage/provider-kinds" },
   "storageProviderKinds.update": { method: "PATCH", path: "/backend/v3/api/drive/storage/provider-kinds/{providerKind}" },
   "storageProviders.activate": { method: "POST", path: "/backend/v3/api/drive/storage/providers/{providerId}/activate" },
+  "storageProviders.bucket.cors.retrieve": { method: "GET", path: "/backend/v3/api/drive/storage/providers/{providerId}/bucket/cors" },
+  "storageProviders.bucket.cors.update": { method: "PUT", path: "/backend/v3/api/drive/storage/providers/{providerId}/bucket/cors" },
   "storageProviders.bucket.delete": { method: "DELETE", path: "/backend/v3/api/drive/storage/providers/{providerId}/bucket" },
   "storageProviders.bucket.retrieve": { method: "GET", path: "/backend/v3/api/drive/storage/providers/{providerId}/bucket" },
   "storageProviders.bucket.update": { method: "PUT", path: "/backend/v3/api/drive/storage/providers/{providerId}/bucket" },

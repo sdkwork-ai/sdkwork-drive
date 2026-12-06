@@ -504,6 +504,108 @@ describe('storage provider admin service', () => {
     ).resolves.toMatchObject({ id: 'provider-new', displayName: 'New COS' });
   });
 
+  it('reads and replaces a bucket CORS policy for the clicked bucket', async () => {
+    const calls: DriveAdminStorageSdkRequest[] = [];
+    const responses: Record<string, unknown> = {
+      'storageProviders.bucket.cors.retrieve': {
+        item: {
+          providerId: 'provider-cos',
+          bucket: 'drive-prod-1253947560',
+          rules: [
+            {
+              id: 'desktop-upload',
+              allowedOrigins: ['dsh-app://app'],
+              allowedMethods: ['PUT', 'POST', 'GET', 'HEAD'],
+              allowedHeaders: ['*'],
+              exposeHeaders: ['ETag'],
+              maxAgeSeconds: 3600,
+            },
+          ],
+        },
+      },
+      'storageProviders.bucket.cors.update': {
+        item: {
+          providerId: 'provider-cos',
+          bucket: 'drive-prod-1253947560',
+          rules: [
+            {
+              allowedOrigins: ['*'],
+              allowedMethods: ['PUT', 'POST', 'GET', 'HEAD'],
+              allowedHeaders: ['*'],
+              exposeHeaders: ['ETag'],
+              maxAgeSeconds: 3600,
+            },
+          ],
+        },
+      },
+    };
+    const service = createServiceWithClient(
+      recordingClient(calls, () => responses[calls.at(-1)?.operationId ?? '']),
+    );
+
+    // 行操作栏配置的是清单里点开的那个桶，地域也要随行带上：账号级清单跨地域，
+    // 少了 region 端点会落到配置地域，跨地域的桶会 404。
+    await expect(
+      service.getBucketCors('provider-cos', {
+        bucket: 'drive-prod-1253947560',
+        region: 'ap-beijing',
+      }),
+    ).resolves.toMatchObject({
+      providerId: 'provider-cos',
+      bucket: 'drive-prod-1253947560',
+      rules: [
+        {
+          id: 'desktop-upload',
+          allowedOrigins: ['dsh-app://app'],
+          allowedMethods: ['PUT', 'POST', 'GET', 'HEAD'],
+          allowedHeaders: ['*'],
+          exposeHeaders: ['ETag'],
+          maxAgeSeconds: 3600,
+        },
+      ],
+    });
+    expect(lastCall(calls)).toMatchObject({
+      operationId: 'storageProviders.bucket.cors.retrieve',
+      pathParams: { providerId: 'provider-cos' },
+      query: { bucket: 'drive-prod-1253947560', region: 'ap-beijing' },
+    });
+
+    await expect(
+      service.setBucketCors('provider-cos', {
+        bucket: 'drive-prod-1253947560',
+        region: 'ap-beijing',
+        rules: [
+          {
+            allowedOrigins: ['*'],
+            allowedMethods: ['PUT', 'POST', 'GET', 'HEAD'],
+            allowedHeaders: ['*'],
+            exposeHeaders: ['ETag'],
+            maxAgeSeconds: 3600,
+          },
+        ],
+      }),
+    ).resolves.toMatchObject({
+      bucket: 'drive-prod-1253947560',
+      rules: [{ allowedOrigins: ['*'], allowedMethods: ['PUT', 'POST', 'GET', 'HEAD'] }],
+    });
+    expect(lastCall(calls)).toMatchObject({
+      operationId: 'storageProviders.bucket.cors.update',
+      pathParams: { providerId: 'provider-cos' },
+      query: { bucket: 'drive-prod-1253947560', region: 'ap-beijing' },
+      body: {
+        rules: [
+          {
+            allowedOrigins: ['*'],
+            allowedMethods: ['PUT', 'POST', 'GET', 'HEAD'],
+            allowedHeaders: ['*'],
+            exposeHeaders: ['ETag'],
+            maxAgeSeconds: 3600,
+          },
+        ],
+      },
+    });
+  });
+
   it('narrows the binding list to one resolution step', async () => {
     const { calls, service } = createFakeService();
 

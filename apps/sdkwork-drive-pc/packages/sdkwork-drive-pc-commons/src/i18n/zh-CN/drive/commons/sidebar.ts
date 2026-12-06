@@ -9,6 +9,8 @@ export default {
   recent: '最近使用',
   starred: '已加星标',
   sharedSpaces: '共享空间',
+  newSharedSpace: '新建共享空间',
+  deleteSharedSpace: '删除共享空间',
   marketingAssets: '市场资产',
   designTeam: '设计团队',
   financialDocs: '财务文档',

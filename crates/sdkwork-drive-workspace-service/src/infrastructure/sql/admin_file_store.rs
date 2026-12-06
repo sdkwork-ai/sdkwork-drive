@@ -121,6 +121,17 @@ impl DriveAdminFileStore for SqlAdminFileStore {
         if let Some(space_type) = &query.space_type {
             builder.push(" AND n.space_type = ").push_bind(space_type);
         }
+        // Hierarchy scope is applied after the tenant/space predicates so the
+        // filters compose: a directory listing is always narrowed to the
+        // caller's space before the parent link is matched. With neither filter
+        // present the list keeps its historical cross-level behaviour.
+        if query.at_root {
+            builder.push(" AND n.parent_node_id IS NULL");
+        } else if let Some(parent_node_id) = &query.parent_node_id {
+            builder
+                .push(" AND n.parent_node_id = ")
+                .push_bind(parent_node_id);
+        }
         if let Some(node_type) = &query.node_type {
             builder.push(" AND n.node_type = ").push_bind(node_type);
         }

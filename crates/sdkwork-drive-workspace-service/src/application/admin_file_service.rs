@@ -42,6 +42,10 @@ pub struct ListAdminFilesCommand {
     pub space_id: Option<String>,
     pub space_type: Option<String>,
     pub node_type: Option<String>,
+    /// Restrict the page to the direct children of one node.
+    pub parent_node_id: Option<String>,
+    /// Restrict the page to root nodes (`parent_node_id IS NULL`).
+    pub at_root: bool,
     pub lifecycle_status: Option<String>,
     pub content_type_group: Option<String>,
     pub keyword: Option<String>,
@@ -106,6 +110,12 @@ where
             NODE_TYPES,
             "nodeType is invalid",
         )?;
+        let parent_node_id = normalize_optional(command.parent_node_id);
+        if command.at_root && parent_node_id.is_some() {
+            return Err(DriveServiceError::Validation(
+                "atRoot and parentNodeId are mutually exclusive".to_string(),
+            ));
+        }
         let lifecycle_status = validate_choice(
             normalize_optional(command.lifecycle_status),
             NODE_LIFECYCLE_STATUSES,
@@ -137,6 +147,8 @@ where
                 space_id,
                 space_type,
                 node_type,
+                parent_node_id,
+                at_root: command.at_root,
                 lifecycle_status,
                 content_type_group,
                 keyword,
@@ -248,6 +260,8 @@ mod tests {
             space_id: None,
             space_type: None,
             node_type: None,
+            parent_node_id: None,
+            at_root: false,
             lifecycle_status: None,
             content_type_group: None,
             keyword: None,
@@ -255,6 +269,16 @@ mod tests {
             offset: 0,
             limit,
         }
+    }
+
+    fn recorded_query(store: &RecordingStore) -> ListAdminFilesQuery {
+        store
+            .queries
+            .lock()
+            .expect("queries")
+            .first()
+            .expect("query")
+            .clone()
     }
 
     #[tokio::test]
@@ -323,5 +347,71 @@ mod tests {
         assert!(
             matches!(error, DriveServiceError::Validation(message) if message.contains("limit"))
         );
+    }
+
+    #[tokio::test]
+    async fn forwards_the_root_scope_without_a_parent_filter() {
+        let store = RecordingStore::default();
+
+        let mut root_command = command(20);
+        root_command.at_root = true;
+        DriveAdminFileService::new(store.clone())
+            .list_files(root_command)
+            .await
+            .expect("root page should load");
+
+        let query = recorded_query(&store);
+        assert!(query.at_root);
+        assert_eq!(None, query.parent_node_id);
+    }
+
+    #[tokio::test]
+    async fn forwards_the_parent_node_scope() {
+        let store = RecordingStore::default();
+
+        let mut child_command = command(20);
+        child_command.parent_node_id = Some("node-parent".to_string());
+        DriveAdminFileService::new(store.clone())
+            .list_files(child_command)
+            .await
+            .expect("child page should load");
+
+        let query = recorded_query(&store);
+        assert!(!query.at_root);
+        assert_eq!(Some("node-parent".to_string()), query.parent_node_id);
+    }
+
+    #[tokio::test]
+    async fn rejects_root_scope_combined_with_a_parent_node() {
+        let store = RecordingStore::default();
+
+        let mut conflicting_command = command(20);
+        conflicting_command.at_root = true;
+        conflicting_command.parent_node_id = Some("node-parent".to_string());
+        let error = DriveAdminFileService::new(store.clone())
+            .list_files(conflicting_command)
+            .await
+            .expect_err("atRoot and parentNodeId must not be combined");
+        assert!(
+            matches!(error, DriveServiceError::Validation(message) if message.contains("mutually exclusive"))
+        );
+        assert!(
+            store.queries.lock().expect("queries").is_empty(),
+            "a rejected command must not reach the store"
+        );
+    }
+
+    #[tokio::test]
+    async fn keeps_the_cross_level_behaviour_when_no_hierarchy_filter_is_given() {
+        let store = RecordingStore::default();
+
+        DriveAdminFileService::new(store.clone())
+            .list_files(command(20))
+            .await
+            .expect("unscoped page should load");
+
+        let query = recorded_query(&store);
+        assert!(!query.at_root);
+        assert_eq!(None, query.parent_node_id);
     }
 }

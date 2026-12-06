@@ -167,6 +167,7 @@ export function DrivePage({
   }, [activeSection, openRequest, setActiveSection]);
   
   const {
+    snapshot: accountSnapshot,
     scope: storageScope,
     scopeKey: storageScopeKey,
     canPersist: canPersistTransferJobs,
@@ -859,6 +860,7 @@ export function DrivePage({
         knowledgeBaseSpaces={knowledgeBaseSpaces}
         storageSummary={storageSummary}
         storageSummaryUnavailable={storageSummaryUnavailable}
+        transferCount={downloadJobs.length}
         onAddSpaceClick={() => setIsCreateSpaceOpen(true)}
         onDeleteSpace={handleDeleteSpace}
         onOpenStorageSettings={onOpenStorageSettings}
@@ -880,6 +882,7 @@ export function DrivePage({
           activeSection={activeSection} 
           fileService={fileService}
           accountScopeKey={storageScopeKey}
+          currentUserId={accountSnapshot.context?.userId}
           openRequest={openRequest}
           downloadJobs={downloadJobs}
           setDownloadJobs={setDownloadJobs}

@@ -512,6 +512,68 @@ pub struct DeleteBucketResponse {
     pub deleted: bool,
 }
 
+/// One CORS rule on a bucket.
+///
+/// CORS is the bucket-side half of a browser-direct upload: a presigned `PUT`
+/// is sent by the page itself, so the vendor evaluates the bucket's CORS
+/// configuration before the request ever reaches the object. A bucket with no
+/// matching rule answers the preflight without `Access-Control-Allow-Origin`
+/// and the browser refuses the upload (`net::ERR_FAILED`), which is why the
+/// console has to be able to read and write this policy.
+///
+/// The shape mirrors the S3 `CORSRule` element every S3-compatible vendor
+/// implements (Tencent COS, Aliyun OSS, AWS S3 …). `id` is optional because
+/// vendors only echo it back when the operator set one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BucketCorsRule {
+    /// Rule identifier. Purely descriptive; never used for matching requests.
+    pub id: Option<String>,
+    /// Origins allowed to call the bucket, e.g. `https://admin.example.com`,
+    /// `dsh-app://app` (a desktop WebView shell), or `*`.
+    pub allowed_origins: Vec<String>,
+    /// HTTP methods allowed in a preflight, e.g. `GET`, `PUT`, `POST`, `HEAD`.
+    pub allowed_methods: Vec<String>,
+    /// Request headers the browser may send, e.g. `*` or `Content-Type`.
+    pub allowed_headers: Vec<String>,
+    /// Response headers the page may read, e.g. `ETag`.
+    pub expose_headers: Vec<String>,
+    /// How long a browser may cache the preflight answer, in seconds.
+    pub max_age_seconds: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GetBucketCorsRequest {
+    pub bucket: String,
+}
+
+/// Current CORS configuration of one bucket.
+///
+/// `rules` is empty when the bucket has no CORS configuration at all: vendors
+/// answer that state with a `404 NoSuchCORSConfiguration`, which is "nothing
+/// configured yet", not a failure to read the bucket.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GetBucketCorsResponse {
+    pub bucket: String,
+    pub rules: Vec<BucketCorsRule>,
+}
+
+/// Replace the whole CORS configuration of one bucket.
+///
+/// Replace-all rather than per-rule patching: vendors define CORS as a single
+/// configuration document, and a partial update would require inventing rule
+/// identity the wire format does not guarantee.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PutBucketCorsRequest {
+    pub bucket: String,
+    pub rules: Vec<BucketCorsRule>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PutBucketCorsResponse {
+    pub bucket: String,
+    pub rule_count: usize,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ListObjectsRequest {
     pub bucket: String,

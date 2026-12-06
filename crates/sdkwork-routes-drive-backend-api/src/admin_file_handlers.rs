@@ -38,6 +38,11 @@ pub(crate) async fn list_files(
             space_id: normalize_optional_text(query.space_id),
             space_type: normalize_optional_text(query.space_type),
             node_type: normalize_optional_text(query.node_type),
+            parent_node_id: normalize_optional_text(query.parent_node_id),
+            // `at_root=false` is the documented spelling of "not provided", so
+            // the flag is normalized to a plain bool at the HTTP boundary and
+            // the service only has to reject the contradictory combination.
+            at_root: query.at_root.unwrap_or(false),
             lifecycle_status: normalize_optional_text(query.lifecycle_status),
             content_type_group: normalize_optional_text(query.content_type_group),
             keyword: normalize_optional_text(query.keyword),

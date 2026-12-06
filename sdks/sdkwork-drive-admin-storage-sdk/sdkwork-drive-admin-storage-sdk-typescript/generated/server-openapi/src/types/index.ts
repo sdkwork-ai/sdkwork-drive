@@ -10,6 +10,9 @@ export type { RotateStorageProviderCredentialRequest } from './rotate-storage-pr
 export type { TestStorageProviderResponse } from './test-storage-provider-response';
 export type { ProviderBucket } from './provider-bucket';
 export type { ProviderBucketMutation } from './provider-bucket-mutation';
+export type { BucketCorsRule } from './bucket-cors-rule';
+export type { BucketCorsConfiguration } from './bucket-cors-configuration';
+export type { PutBucketCorsRequest } from './put-bucket-cors-request';
 export type { CreateProviderObjectMultipartUploadRequest } from './create-provider-object-multipart-upload-request';
 export type { ProviderObjectMultipartUpload } from './provider-object-multipart-upload';
 export type { PresignProviderObjectUploadPartsRequest } from './presign-provider-object-upload-parts-request';
@@ -81,6 +84,8 @@ export type { StorageProvidersObjectsMultipartUploadCreateResponse } from './sto
 export type { StorageProvidersObjectsMultipartUploadPartsPresignResponse } from './storage-providers-objects-multipart-upload-parts-presign-response';
 export type { StorageProvidersObjectsMultipartUploadCompleteResponse } from './storage-providers-objects-multipart-upload-complete-response';
 export type { StorageProvidersObjectsMultipartUploadAbortResponse } from './storage-providers-objects-multipart-upload-abort-response';
+export type { StorageProvidersBucketCorsRetrieveResponse } from './storage-providers-bucket-cors-retrieve-response';
+export type { StorageProvidersBucketCorsUpdateResponse } from './storage-providers-bucket-cors-update-response';
 export type { StorageProvidersBucketsListResponse } from './storage-providers-buckets-list-response';
 export type { StorageProviderBindingsListResponse } from './storage-provider-bindings-list-response';
 export type { StorageProviderKindsListResponse } from './storage-provider-kinds-list-response';

@@ -147,6 +147,11 @@ pub mod admin_audit {
         pub const DELETED: &str = "drive.storage_provider.deleted";
         pub const BUCKET_CREATED: &str = "drive.storage_provider.bucket_created";
         pub const BUCKET_DELETED: &str = "drive.storage_provider.bucket_deleted";
+        /// 桶级 CORS 策略被改写（backend-api）。
+        ///
+        /// 浏览器直传（预签名 PUT / 分片）先经厂商的预检请求，桶上没有匹配规则时
+        /// 浏览器直接拒绝上传。改写这条策略等于放行或收紧一个来源集合，必须留痕。
+        pub const BUCKET_CORS_UPDATED: &str = "drive.storage_provider.bucket_cors_updated";
         /// 桶名按密钥所属账号的 APPID 自动校正（backend-api）。
         ///
         /// 腾讯云 COS 的桶名以账号 APPID 结尾；内置供应商种子写入的是厂商文档示例
@@ -313,6 +318,7 @@ mod tests {
         admin_audit::storage_provider::DELETED,
         admin_audit::storage_provider::BUCKET_CREATED,
         admin_audit::storage_provider::BUCKET_DELETED,
+        admin_audit::storage_provider::BUCKET_CORS_UPDATED,
         admin_audit::storage_provider::OBJECT_DELETED,
         admin_audit::storage_provider::OBJECT_COPIED,
         admin_audit::storage_provider::MULTIPART_UPLOAD_CREATED,

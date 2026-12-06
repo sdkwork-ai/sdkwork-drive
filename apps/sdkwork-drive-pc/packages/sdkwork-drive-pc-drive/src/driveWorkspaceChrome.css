@@ -1,4 +1,4 @@
-﻿/* Drive file browser header - commercial workspace chrome */
+/* Drive file browser header - commercial workspace chrome */
 .sdkwork-drive-file-header {
   --drive-header-border: rgba(15, 23, 42, 0.08);
   --drive-header-command-bg: #ffffff;
@@ -91,6 +91,14 @@
 
 .sdkwork-drive-file-header__search-input::placeholder {
   color: #94a3b8;
+}
+
+/* The toolbar renders its own clear affordance; the native WebKit one would
+   double up next to it. */
+.sdkwork-drive-file-header__search-input::-webkit-search-cancel-button,
+.sdkwork-drive-file-header__search-input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 .sdkwork-drive-file-header__search-input:hover {
@@ -274,6 +282,27 @@
   overflow: hidden;
 }
 
+.sdkwork-drive-file-header__search-scope {
+  align-items: center;
+  color: #475569;
+  display: inline-flex;
+  flex: 1 1 auto;
+  font-size: 12.5px;
+  font-weight: 600;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sdkwork-drive-file-header__search-scope-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dark .sdkwork-drive-file-header__search-scope {
+  color: #d4d4d8;
+}
+
 .sdkwork-drive-file-header__meta {
   align-items: center;
   display: inline-flex;
@@ -330,8 +359,8 @@
   font-size: 11px;
   font-weight: 600;
   height: 28px;
-  max-width: 8.75rem;
-  min-width: 6.75rem;
+  max-width: 10.5rem;
+  min-width: 7.5rem;
   outline: none;
   padding: 0 22px 0 10px;
   transition: background-color 140ms ease;
@@ -695,5 +724,507 @@
 @media (min-width: 1280px) {
   .sdkwork-drive-file-list-body--grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* ------------------------------------------------------------------------- */
+/* Search-bar filter entry, active-condition chips and Drive-style panel.     */
+/* ------------------------------------------------------------------------- */
+.sdkwork-drive-file-header__search-bar {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Filter row: one chip per condition, each with its own dropdown panel.      */
+/* ------------------------------------------------------------------------- */
+.sdkwork-drive-filter-bar {
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sdkwork-drive-filter-bar__control {
+  position: relative;
+}
+
+.sdkwork-drive-filter-bar__chip {
+  align-items: center;
+  background: var(--drive-header-search-bg);
+  border: 1px solid var(--drive-header-search-border);
+  border-radius: 999px;
+  color: #475569;
+  display: inline-flex;
+  height: 40px;
+  overflow: hidden;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.sdkwork-drive-filter-bar__chip:hover {
+  border-color: rgba(37, 99, 235, 0.22);
+  color: #1d4ed8;
+}
+
+.sdkwork-drive-filter-bar__chip.is-active {
+  background: rgba(37, 99, 235, 0.09);
+  border-color: rgba(37, 99, 235, 0.24);
+  color: #1d4ed8;
+}
+
+.sdkwork-drive-filter-bar__chip:focus-within {
+  border-color: rgba(37, 99, 235, 0.45);
+  box-shadow: 0 0 0 4px var(--drive-header-search-focus-ring);
+}
+
+.dark .sdkwork-drive-filter-bar__chip {
+  color: #d4d4d8;
+}
+
+.dark .sdkwork-drive-filter-bar__chip:hover,
+.dark .sdkwork-drive-filter-bar__chip.is-active {
+  background: rgba(96, 165, 250, 0.12);
+  border-color: rgba(96, 165, 250, 0.32);
+  color: #bfdbfe;
+}
+
+.sdkwork-drive-filter-bar__trigger {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 12.5px;
+  font-weight: 600;
+  gap: 6px;
+  height: 100%;
+  outline: none;
+  padding: 0 8px 0 14px;
+  white-space: nowrap;
+}
+
+.sdkwork-drive-filter-bar__label {
+  max-width: 9.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sdkwork-drive-filter-bar__caret {
+  color: #94a3b8;
+  transition: transform 140ms ease;
+}
+
+.sdkwork-drive-filter-bar__trigger[aria-expanded="true"] .sdkwork-drive-filter-bar__caret {
+  transform: rotate(180deg);
+}
+
+.dark .sdkwork-drive-filter-bar__caret {
+  color: #71717a;
+}
+
+.sdkwork-drive-filter-bar__remove {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  height: 26px;
+  justify-content: center;
+  margin-right: 5px;
+  opacity: 0.72;
+  padding: 0;
+  transition: background-color 120ms ease, opacity 120ms ease;
+  width: 26px;
+}
+
+.sdkwork-drive-filter-bar__remove:hover {
+  background: rgba(37, 99, 235, 0.16);
+  opacity: 1;
+}
+
+.dark .sdkwork-drive-filter-bar__remove:hover {
+  background: rgba(96, 165, 250, 0.22);
+}
+
+.sdkwork-drive-filter-menu__type-list {
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+}
+
+.sdkwork-drive-filter-menu__list-row {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: #202124;
+  cursor: pointer;
+  display: flex;
+  font-size: 13.5px;
+  gap: 12px;
+  min-height: 38px;
+  padding: 0 12px;
+  text-align: left;
+  transition: background-color 120ms ease;
+  width: 100%;
+}
+
+.sdkwork-drive-filter-menu__list-row:hover {
+  background: #f1f3f4;
+}
+
+.sdkwork-drive-filter-menu__list-row.is-selected {
+  background: #e8f0fe;
+}
+
+.sdkwork-drive-filter-menu__list-row:focus-visible {
+  outline: 2px solid rgba(26, 115, 232, 0.55);
+  outline-offset: -2px;
+}
+
+.sdkwork-drive-filter-menu__list-icon {
+  align-items: center;
+  display: inline-flex;
+  flex: 0 0 auto;
+  height: 20px;
+  justify-content: center;
+  width: 20px;
+}
+
+.dark .sdkwork-drive-filter-menu__list-row {
+  color: #e4e4e7;
+}
+
+.dark .sdkwork-drive-filter-menu__list-row:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.dark .sdkwork-drive-filter-menu__list-row.is-selected {
+  background: rgba(96, 165, 250, 0.18);
+}
+
+.sdkwork-drive-filter-menu {
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-radius: 14px;
+  box-shadow:
+    0 18px 48px -12px rgba(15, 23, 42, 0.28),
+    0 2px 6px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  left: 0;
+  max-width: calc(100vw - 32px);
+  outline: none;
+  overflow: hidden;
+  position: absolute;
+  top: calc(100% + 8px);
+  width: 348px;
+  z-index: 40;
+}
+
+.sdkwork-drive-filter-menu__body {
+  max-height: min(70vh, 604px);
+  overscroll-behavior: contain;
+  overflow-y: auto;
+  padding: 8px 0 4px;
+  scrollbar-width: thin;
+}
+
+.sdkwork-drive-filter-menu__body::-webkit-scrollbar {
+  width: 8px;
+}
+
+.sdkwork-drive-filter-menu__body::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.16);
+  border-radius: 999px;
+}
+
+.sdkwork-drive-filter-menu__section {
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  padding: 6px 12px 10px;
+}
+
+.sdkwork-drive-filter-menu__section:last-child {
+  border-bottom: 0;
+}
+
+.sdkwork-drive-filter-menu__section-title {
+  color: #94a3b8;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  margin: 0 0 6px;
+  padding: 0 4px;
+  text-transform: uppercase;
+}
+
+.sdkwork-drive-filter-menu__option-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sdkwork-drive-filter-menu__list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+
+
+
+
+
+
+
+.sdkwork-drive-filter-menu__chevron {
+  color: #94a3b8;
+  margin-left: auto;
+  transition: transform 140ms ease;
+}
+
+.sdkwork-drive-filter-menu__chevron.is-open {
+  transform: rotate(90deg);
+}
+
+.sdkwork-drive-filter-menu__date-range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 8px 2px;
+}
+
+.sdkwork-drive-filter-menu__date-field {
+  color: #94a3b8;
+  display: flex;
+  flex: 1 1 120px;
+  flex-direction: column;
+  font-size: 10.5px;
+  font-weight: 600;
+  gap: 3px;
+  letter-spacing: 0.02em;
+}
+
+.sdkwork-drive-filter-menu__date-field input {
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  border-radius: 8px;
+  color: #0f172a;
+  font-size: 12px;
+  height: 32px;
+  outline: none;
+  padding: 0 8px;
+}
+
+.sdkwork-drive-filter-menu__date-field input:focus {
+  border-color: rgba(37, 99, 235, 0.55);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.sdkwork-drive-filter-menu__footer {
+  align-items: center;
+  background: #fafbfc;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 12px;
+}
+
+.sdkwork-drive-filter-menu__clear {
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: #64748b;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 8px;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.sdkwork-drive-filter-menu__clear:hover:not(:disabled) {
+  background: rgba(15, 23, 42, 0.06);
+  color: #334155;
+}
+
+.sdkwork-drive-filter-menu__clear:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.sdkwork-drive-filter-menu__footer-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.sdkwork-drive-filter-menu__button {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #2563eb;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  height: 32px;
+  padding: 0 14px;
+  transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.sdkwork-drive-filter-menu__button:hover:not(:disabled) {
+  background: rgba(37, 99, 235, 0.08);
+}
+
+.sdkwork-drive-filter-menu__button.is-primary {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.sdkwork-drive-filter-menu__button.is-primary:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.sdkwork-drive-filter-menu__button.is-primary:disabled {
+  background: #e2e8f0;
+  color: #94a3b8;
+  opacity: 1;
+}
+
+.sdkwork-drive-filter-menu__button:disabled {
+  cursor: default;
+}
+
+.sdkwork-drive-filter-menu__button:not(.is-primary):disabled {
+  opacity: 0.45;
+}
+
+.sdkwork-drive-filter-menu__button:focus-visible {
+  outline: 2px solid rgba(37, 99, 235, 0.6);
+  outline-offset: 1px;
+}
+
+.dark .sdkwork-drive-filter-menu {
+  background: #1a1a1c;
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 20px 52px -12px rgba(0, 0, 0, 0.75),
+    0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+.dark .sdkwork-drive-filter-menu__section {
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+
+.dark .sdkwork-drive-filter-menu__section-title {
+  color: #71717a;
+}
+
+.dark .sdkwork-drive-filter-menu__option,
+
+.dark .sdkwork-drive-filter-menu__option:hover,
+
+.dark .sdkwork-drive-filter-menu__option.is-checked,
+
+.dark .sdkwork-drive-filter-menu__checkbox,
+
+.dark .sdkwork-drive-filter-menu__option.is-checked .sdkwork-drive-filter-menu__checkbox {
+  background: #3b82f6;
+  border-color: #3b82f6;
+  color: #0b1120;
+}
+
+.dark .sdkwork-drive-filter-menu__option-icon {
+  color: #a1a1aa;
+}
+
+.dark .sdkwork-drive-filter-menu__option.is-checked .sdkwork-drive-filter-menu__option-icon {
+  color: #93c5fd;
+}
+
+
+
+.dark .sdkwork-drive-filter-menu__date-field {
+  color: #71717a;
+}
+
+.dark .sdkwork-drive-filter-menu__date-field input {
+  background: #141416;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f4f4f5;
+}
+
+.dark .sdkwork-drive-filter-menu__date-field input:focus {
+  border-color: rgba(96, 165, 250, 0.55);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+}
+
+.dark .sdkwork-drive-filter-menu__footer {
+  background: #161618;
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+.dark .sdkwork-drive-filter-menu__clear {
+  color: #a1a1aa;
+}
+
+.dark .sdkwork-drive-filter-menu__clear:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.07);
+  color: #e4e4e7;
+}
+
+.dark .sdkwork-drive-filter-menu__button {
+  color: #93c5fd;
+}
+
+.dark .sdkwork-drive-filter-menu__button:hover:not(:disabled) {
+  background: rgba(96, 165, 250, 0.14);
+}
+
+.dark .sdkwork-drive-filter-menu__button.is-primary {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.dark .sdkwork-drive-filter-menu__button.is-primary:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.dark .sdkwork-drive-filter-menu__button.is-primary:disabled {
+  background: rgba(255, 255, 255, 0.08);
+  color: #71717a;
+}
+
+.dark .sdkwork-drive-filter-menu__body::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* Per-condition dropdown widths (the shared panel chrome lives above). */
+.sdkwork-drive-filter-menu--types {
+  width: 320px;
+}
+
+.sdkwork-drive-filter-menu--modified {
+  width: 300px;
+}
+
+.sdkwork-drive-filter-menu--owner {
+  width: 250px;
+}
+
+@media (max-width: 420px) {
+  .sdkwork-drive-filter-menu--types {
+    width: calc(100vw - 32px);
   }
 }

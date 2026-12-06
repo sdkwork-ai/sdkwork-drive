@@ -53,7 +53,7 @@ export function DriveAuthShell({ children }: { children: ReactNode }) {
             <span className="sdkwork-drive-auth-header-mark">
               <FileText size={12} />
             </span>
-            <span>SDKWork Drive</span>
+            <span>Drive</span>
           </div>
           <div className="sdkwork-drive-auth-header-center" />
           <div className="sdkwork-drive-auth-header-actions no-drag">

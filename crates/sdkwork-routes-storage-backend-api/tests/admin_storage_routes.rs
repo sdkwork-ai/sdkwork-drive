@@ -171,6 +171,32 @@ async fn mock_s3_endpoint(
         )
             .into_response();
     }
+    // Bucket CORS lives on the bucket root with the `cors` sub-resource, the way
+    // `PUT/GET /{bucket}?cors` is defined by S3 and implemented by Tencent COS.
+    if query.contains("cors") {
+        if method == Method::PUT || method == Method::DELETE {
+            return StatusCode::OK.into_response();
+        }
+        if method == Method::GET {
+            return (
+                StatusCode::OK,
+                [("content-type", "application/xml")],
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<CORSConfiguration>
+  <CORSRule>
+    <ID>desktop-upload</ID>
+    <AllowedOrigin>dsh-app://app</AllowedOrigin>
+    <AllowedMethod>PUT</AllowedMethod>
+    <AllowedMethod>GET</AllowedMethod>
+    <AllowedHeader>*</AllowedHeader>
+    <ExposeHeader>ETag</ExposeHeader>
+    <MaxAgeSeconds>3600</MaxAgeSeconds>
+  </CORSRule>
+</CORSConfiguration>"#,
+            )
+                .into_response();
+        }
+    }
     // 分片上传：厂商用查询参数区分四个动作，响应体是 XML（SDK 按 XML 解析上传 id 与 ETag）。
     if method == Method::POST && query.contains("uploads") {
         return (
@@ -1441,6 +1467,207 @@ async fn admin_storage_bucket_and_object_routes_use_configured_s3_store() {
         requests.iter().any(|request| request.method == "DELETE"
             && request.path == "/bucket-admin/objects/file-a.bin"),
         "object delete route should call S3 DeleteObject"
+    );
+}
+
+#[tokio::test]
+async fn admin_storage_bucket_cors_routes_read_and_replace_the_vendor_policy() {
+    let (s3_endpoint, captured_requests) = start_s3_mock_server().await;
+    let Some((pool, _database_guard)) = sdkwork_drive_test_support::postgres_test_database().await
+    else {
+        return;
+    };
+
+    sqlx::query(
+        "INSERT INTO dr_drive_storage_provider (
+            id, tenant_id, provider_kind, name, endpoint_url, region, bucket, path_style,
+            strict_tls, credential_ref, server_side_encryption_mode, default_storage_class,
+            status, version, created_by, updated_by
+        ) VALUES ('provider-admin-s3', 'tenant-storage', 's3_compatible', 'Admin S3', $1, 'us-east-1', 'bucket-admin', true, false, 'plain:test-access-key:test-secret-key', 'AES256', 'STANDARD', 'active', 1, 'admin-storage', 'admin-storage')",
+    )
+    .bind(&s3_endpoint)
+    .execute(&pool)
+    .await
+    .expect("storage provider should be seeded");
+
+    let app = build_router_with_pool_without_iam(pool);
+    let cors_uri = "/backend/v3/api/drive/storage/providers/provider-admin-s3/bucket/cors";
+
+    // Replace the policy: the body carries the complete rule set, and the
+    // response echoes what was written so the editor can render saved state.
+    let put_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::PUT)
+                .uri(cors_uri)
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({
+                        "rules": [{
+                            "id": "desktop-upload",
+                            "allowedOrigins": ["dsh-app://app"],
+                            "allowedMethods": ["PUT", "GET"],
+                            "allowedHeaders": ["*"],
+                            "exposeHeaders": ["ETag"],
+                            "maxAgeSeconds": 3600
+                        }]
+                    })
+                    .to_string(),
+                ))
+                .expect("cors put request should be built"),
+        )
+        .await
+        .expect("cors put request should be handled");
+    assert_eq!(put_response.status(), StatusCode::OK);
+    let put_payload: serde_json::Value = serde_json::from_slice(
+        &to_bytes(put_response.into_body(), usize::MAX)
+            .await
+            .expect("cors put response body should be read"),
+    )
+    .expect("cors put response should be json");
+    assert_eq!(put_payload["code"], 0);
+    assert_eq!(put_payload["data"]["item"]["bucket"], "bucket-admin");
+    assert_eq!(
+        put_payload["data"]["item"]["rules"][0]["allowedOrigins"][0],
+        "dsh-app://app"
+    );
+
+    // Read it back: a missing configuration is a normal state (the vendor's
+    // `404 NoSuchCORSConfiguration`), so the read answers rules, not an error.
+    let get_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(cors_uri)
+                .body(Body::empty())
+                .expect("cors get request should be built"),
+        )
+        .await
+        .expect("cors get request should be handled");
+    assert_eq!(get_response.status(), StatusCode::OK);
+    let get_payload: serde_json::Value = serde_json::from_slice(
+        &to_bytes(get_response.into_body(), usize::MAX)
+            .await
+            .expect("cors get response body should be read"),
+    )
+    .expect("cors get response should be json");
+    assert_eq!(get_payload["code"], 0);
+    assert_eq!(
+        get_payload["data"]["item"]["rules"][0]["id"],
+        "desktop-upload"
+    );
+    assert_eq!(
+        get_payload["data"]["item"]["rules"][0]["exposeHeaders"][0],
+        "ETag"
+    );
+    assert_eq!(
+        get_payload["data"]["item"]["rules"][0]["maxAgeSeconds"],
+        3600
+    );
+
+    // The bucket action column configures the clicked row, not only the provider's
+    // configured bucket; the override must reach the vendor as that bucket.
+    let override_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!("{cors_uri}?bucket=other-bucket"))
+                .body(Body::empty())
+                .expect("cors bucket-override request should be built"),
+        )
+        .await
+        .expect("cors bucket-override request should be handled");
+    assert_eq!(override_response.status(), StatusCode::OK);
+
+    // An unsupported preflight method is refused before any vendor call: the
+    // vendor would answer with an opaque `MalformedXML` instead.
+    let invalid_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::PUT)
+                .uri(cors_uri)
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({
+                        "rules": [{
+                            "allowedOrigins": ["*"],
+                            "allowedMethods": ["PATCH"],
+                            "allowedHeaders": ["*"],
+                            "exposeHeaders": ["ETag"]
+                        }]
+                    })
+                    .to_string(),
+                ))
+                .expect("invalid cors request should be built"),
+        )
+        .await
+        .expect("invalid cors request should be handled");
+    assert_eq!(invalid_response.status(), StatusCode::BAD_REQUEST);
+
+    // An empty rule set removes the configuration instead of writing an empty
+    // document, which every vendor rejects.
+    let clear_response = app
+        .oneshot(
+            Request::builder()
+                .method(Method::PUT)
+                .uri(cors_uri)
+                .header("content-type", "application/json")
+                .body(Body::from(serde_json::json!({ "rules": [] }).to_string()))
+                .expect("cors clear request should be built"),
+        )
+        .await
+        .expect("cors clear request should be handled");
+    assert_eq!(clear_response.status(), StatusCode::OK);
+    let clear_payload: serde_json::Value = serde_json::from_slice(
+        &to_bytes(clear_response.into_body(), usize::MAX)
+            .await
+            .expect("cors clear response body should be read"),
+    )
+    .expect("cors clear response should be json");
+    assert_eq!(
+        clear_payload["data"]["item"]["rules"],
+        serde_json::json!([])
+    );
+
+    let requests = captured_requests
+        .lock()
+        .expect("captured s3 requests mutex should not be poisoned")
+        .clone();
+    assert!(
+        requests
+            .iter()
+            .any(|request| request.method == "PUT" && request.query.contains("cors")),
+        "cors update route should call S3 PutBucketCors"
+    );
+    assert!(
+        requests
+            .iter()
+            .any(|request| request.method == "GET" && request.query.contains("cors")),
+        "cors read route should call S3 GetBucketCors"
+    );
+    assert!(
+        requests.iter().any(|request| request.method == "GET"
+            && request.path.trim_end_matches('/') == "/other-bucket"
+            && request.query.contains("cors")),
+        "the bucket override must be addressed as its own bucket"
+    );
+    assert_eq!(
+        requests
+            .iter()
+            .filter(|request| request.method == "PUT" && request.query.contains("cors"))
+            .count(),
+        1,
+        "an invalid rule set must be refused before the vendor write"
+    );
+    assert!(
+        requests
+            .iter()
+            .any(|request| request.method == "DELETE" && request.query.contains("cors")),
+        "an empty rule set should call S3 DeleteBucketCors"
     );
 }
 

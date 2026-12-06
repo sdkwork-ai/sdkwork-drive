@@ -233,6 +233,11 @@ export interface BucketObjectManagerDialogProps {
    */
   region?: string;
   service: StorageProviderAdminService;
+  /**
+   * 弹窗尺寸。`fullscreen` 用于宿主希望把桶浏览器铺满整个屏幕的场景
+   * （例如 Cloud Router 存储中心的「浏览文件」），默认保持 drive 页面的 90% 视口。
+   */
+  size?: 'default' | 'fullscreen';
 }
 
 /**
@@ -252,6 +257,7 @@ export function BucketObjectManagerDialog({
   provider,
   region,
   service,
+  size = 'default',
 }: BucketObjectManagerDialogProps) {
   const { t, language } = useTranslation();
   const [loading, setLoading] = useState(false);
@@ -954,8 +960,17 @@ export function BucketObjectManagerDialog({
       <Modal open={open} onOpenChange={onOpenChange}>
         <ModalContent
           align="center"
-          className="h-[90vh] max-h-[90vh] w-[90vw] max-w-[90vw] grid-rows-[auto_minmax(0,1fr)]"
+          className={
+            size === 'fullscreen'
+              ? 'h-screen max-h-screen w-screen grid-rows-[auto_minmax(0,1fr)] rounded-none'
+              : 'h-[90vh] max-h-[90vh] w-[90vw] max-w-[90vw] grid-rows-[auto_minmax(0,1fr)]'
+          }
           size="full"
+          style={
+            size === 'fullscreen'
+              ? { width: '100vw', height: '100vh', maxWidth: 'none', maxHeight: 'none', borderRadius: 0 }
+              : undefined
+          }
         >
           {/* 头部压成一行：标题 + 桶 + 端点，其余交给正文。关闭入口是右上角的 X 与 Esc。 */}
           <ModalHeader className="flex-row flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 pr-12">

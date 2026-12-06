@@ -130,6 +130,9 @@ export function FileGridItem({
               e.stopPropagation();
               onToggleSelect?.(e, file.id);
             }}
+            aria-label={t('fileBrowser.selectItem', { name: file.name })}
+            aria-pressed={isSelected}
+            title={t('fileBrowser.selectItem', { name: file.name })}
             className={`w-4.5 h-4.5 rounded-md border transition-all flex items-center justify-center shrink-0 cursor-pointer ${
               isSelected 
                 ? 'bg-blue-600 border-blue-500 text-white opacity-100' 

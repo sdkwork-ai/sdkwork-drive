@@ -92,23 +92,50 @@ pub fn parse_nodes_list_order_clause(
     let sort_order = normalize_optional_text(sort_order).unwrap_or_else(|| "asc".to_string());
     let desc = sort_order.eq_ignore_ascii_case("desc");
     match (sort_by.as_str(), desc) {
-        ("name", false) => Ok("node_type ASC, node_name ASC"),
-        ("name", true) => Ok("node_type ASC, node_name DESC"),
-        ("owner", false) => Ok("node_type ASC, created_by ASC, node_name ASC"),
-        ("owner", true) => Ok("node_type ASC, created_by DESC, node_name ASC"),
-        ("lastModified", false) => Ok("node_type ASC, updated_at ASC, node_name ASC"),
-        ("lastModified", true) => Ok("node_type ASC, updated_at DESC, node_name ASC"),
+        // Folders lead every ordering. `node_type ASC` is lexical, which sorts
+        // `file` before `folder` and puts loose files above the folders a user
+        // browses first.
+        ("name", false) => Ok(
+            "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, node_name ASC",
+        ),
+        ("name", true) => Ok(
+            "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, node_name DESC",
+        ),
+        ("owner", false) => Ok(
+            "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, created_by ASC, node_name ASC",
+        ),
+        ("owner", true) => Ok(
+            "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, created_by DESC, node_name ASC",
+        ),
+        ("lastModified", false) => Ok(
+            "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, updated_at ASC, node_name ASC",
+        ),
+        ("lastModified", true) => Ok(
+            "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, updated_at DESC, node_name ASC",
+        ),
         ("contentLength", false) => {
-            Ok("node_type ASC, COALESCE(head_content_length, 0) ASC, node_name ASC")
+            Ok(concat!(
+                "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, ",
+                "COALESCE(head_content_length, 0) ASC, node_name ASC"
+            ))
         }
         ("contentLength", true) => {
-            Ok("node_type ASC, COALESCE(head_content_length, 0) DESC, node_name ASC")
+            Ok(concat!(
+                "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, ",
+                "COALESCE(head_content_length, 0) DESC, node_name ASC"
+            ))
         }
         ("type", false) => {
-            Ok("node_type ASC, COALESCE(head_content_type_group, '') ASC, node_name ASC")
+            Ok(concat!(
+                "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, ",
+                "COALESCE(head_content_type_group, '') ASC, node_name ASC"
+            ))
         }
         ("type", true) => {
-            Ok("node_type ASC, COALESCE(head_content_type_group, '') DESC, node_name ASC")
+            Ok(concat!(
+                "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, ",
+                "COALESCE(head_content_type_group, '') DESC, node_name ASC"
+            ))
         }
         _ => Err(problem(
             StatusCode::BAD_REQUEST,
@@ -621,7 +648,10 @@ mod nodes_list_order_tests {
     #[test]
     fn defaults_to_folder_first_name_asc() {
         let clause = parse_nodes_list_order_clause(None, None).expect("default sort");
-        assert_eq!(clause, "node_type ASC, node_name ASC");
+        assert_eq!(
+            clause,
+            "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, node_name ASC"
+        );
     }
 
     #[test]

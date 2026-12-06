@@ -458,6 +458,63 @@ pub(crate) struct ProviderBucketMutationResponse {
     pub(crate) changed: bool,
 }
 
+/// Bucket-scoped query shared by the CORS routes.
+///
+/// The bucket the operator is configuring is the row they clicked, not
+/// necessarily the provider's configured bucket; `region` follows the same rule
+/// as object browsing, because the bucket inventory spans regions and only the
+/// bucket's own endpoint can answer for it.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ProviderBucketCorsQuery {
+    pub(crate) bucket: Option<String>,
+    pub(crate) region: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct BucketCorsRuleRequest {
+    pub(crate) id: Option<String>,
+    pub(crate) allowed_origins: Vec<String>,
+    pub(crate) allowed_methods: Vec<String>,
+    #[serde(default)]
+    pub(crate) allowed_headers: Vec<String>,
+    #[serde(default)]
+    pub(crate) expose_headers: Vec<String>,
+    pub(crate) max_age_seconds: Option<u32>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct PutBucketCorsRequest {
+    pub(crate) rules: Vec<BucketCorsRuleRequest>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct BucketCorsRuleResponse {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) id: Option<String>,
+    pub(crate) allowed_origins: Vec<String>,
+    pub(crate) allowed_methods: Vec<String>,
+    pub(crate) allowed_headers: Vec<String>,
+    pub(crate) expose_headers: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) max_age_seconds: Option<u32>,
+}
+
+/// Current (or just saved) CORS configuration of one bucket.
+///
+/// The mutation answers with the same shape as the read so the console can
+/// render exactly what the vendor now stores instead of echoing local state.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct BucketCorsConfigurationResponse {
+    pub(crate) provider_id: String,
+    pub(crate) bucket: String,
+    pub(crate) rules: Vec<BucketCorsRuleResponse>,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ProviderObjectResponse {

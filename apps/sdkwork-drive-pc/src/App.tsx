@@ -33,6 +33,10 @@ import {
   type DriveAdminSectionAccess,
   type DriveRuntime,
 } from 'sdkwork-drive-pc-admin-core';
+import type {
+  SpaceBrowserActions,
+  SpaceBrowserUploader,
+} from 'sdkwork-drive-pc-admin-operations';
 import {
   createDriveAccountViewModel,
   signOutDriveAccount,
@@ -155,6 +159,88 @@ export default function App({ runtime }: { runtime: DriveRuntime }) {
    * once and later operator edits are not overwritten by a stale prop.
    */
   const [filesSpaceFilter, setFilesSpaceFilter] = useState<string | undefined>();
+
+  /**
+   * Upload transport for the admin space browser.
+   *
+   * The admin page lists a chosen space; the signed-in account still has to be
+   * an actual writer on it, so the drive file service is the right authority —
+   * the backend admin plane deliberately exposes no content write endpoint.
+   */
+  const adminSpaceUploader = useMemo<SpaceBrowserUploader>(
+    () => ({
+      async uploadFile({ spaceId, parentNodeId, file, signal, onProgress }) {
+        const uploaded = await runtime.services.fileService.uploadFile(
+          file,
+          spaceId,
+          parentNodeId ?? null,
+          {
+            signal,
+            onProgress: (uploadedBytes, totalBytes) => {
+              onProgress?.({
+                uploadedBytes,
+                totalBytes,
+                percent: totalBytes > 0
+                  ? Math.min(100, Math.max(0, Math.round((uploadedBytes / totalBytes) * 100)))
+                  : 0,
+              });
+            },
+          },
+        );
+        return { nodeId: uploaded.id };
+      },
+    }),
+    [runtime],
+  );
+
+  /**
+   * CRUD transport for the admin space browser.
+   *
+   * Every write goes through the drive file service, so the signed-in account's
+   * real permissions apply. The admin surface never gets a privilege bypass.
+   */
+  const adminSpaceActions = useMemo<SpaceBrowserActions>(
+    () => ({
+      async createFolder({ spaceId, parentNodeId, name }) {
+        const folder = await runtime.services.fileService.createFolder(
+          name,
+          spaceId,
+          parentNodeId ?? null,
+        );
+        return { id: folder.id };
+      },
+      async renameNode({ nodeId, name }) {
+        await runtime.services.fileService.renameFile(nodeId, name);
+      },
+      async moveNode({ nodeId, targetParentNodeId }) {
+        await runtime.services.fileService.moveFile(nodeId, targetParentNodeId ?? null);
+      },
+      async trashNode({ node }) {
+        await runtime.services.fileService.deleteFile(node.id);
+      },
+      async restoreNode({ node }) {
+        await runtime.services.fileService.restoreFile(node.id);
+      },
+      async deleteNodePermanently({ node }) {
+        await runtime.services.fileService.permanentlyDeleteFile(node.id);
+      },
+      async downloadNode({ node }) {
+        const download = await runtime.services.fileService.createDownloadUrl({
+          id: node.id,
+          name: node.nodeName,
+          type: node.nodeType === 'folder' ? 'folder' : 'file',
+          spaceId: node.spaceId,
+          parentId: node.parentNodeId ?? undefined,
+          updatedAt: node.updatedAt,
+          ownerId: node.ownerSubjectId,
+          size: Number(node.contentLength) || 0,
+          mimeType: node.contentType ?? undefined,
+        });
+        await runtime.host.openExternal(download.downloadUrl);
+      },
+    }),
+    [runtime],
+  );
 
   useEffect(() => runtime.session.subscribe(setSessionSnapshot), [runtime.session]);
 
@@ -393,6 +479,8 @@ export default function App({ runtime }: { runtime: DriveRuntime }) {
                     backendSdkClient={runtime.admin.backend}
                     getSession={runtime.session.getSnapshot}
                     initialSpaceId={filesSpaceFilter}
+                    uploader={adminSpaceUploader}
+                    actions={adminSpaceActions}
                   />
                 ) : adminSectionAccess.downloadPackages && activeSection === 'admin-download-packages' ? (
                   <DownloadPackagesAdminPage

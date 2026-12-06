@@ -115,6 +115,13 @@ pub(crate) fn storage_drive_routes(prefix: &str) -> Router<AdminStorageState> {
                 .put(create_storage_provider_bucket)
                 .delete(delete_storage_provider_bucket),
         )
+        // Bucket CORS: the vendor-side policy a browser-direct upload is
+        // checked against before the object request is even sent. Replace-all
+        // on PUT (an empty rule list removes the configuration).
+        .route(
+            &format!("{prefix}/drive/storage/providers/{{provider_id}}/bucket/cors"),
+            get(get_storage_provider_bucket_cors).put(put_storage_provider_bucket_cors),
+        )
         .route(
             &format!("{prefix}/drive/storage/providers/{{provider_id}}/buckets"),
             get(list_storage_provider_buckets),

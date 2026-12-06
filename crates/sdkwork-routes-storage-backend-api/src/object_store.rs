@@ -132,6 +132,20 @@ pub(crate) async fn build_full_s3_object_store_for_provider(
     state: &AdminStorageState,
     provider: &DriveStorageProvider,
 ) -> Result<S3DriveObjectStore, (StatusCode, Json<ProblemDetail>)> {
+    build_full_s3_object_store_for_provider_in_region(state, provider, None).await
+}
+
+/// Same as [`build_full_s3_object_store_for_provider`], addressed to the region
+/// the target bucket reports.
+///
+/// Bucket-scoped administration (object browsing, CORS) can address a bucket the
+/// account inventory surfaced from another region; only that bucket's own
+/// regional endpoint can answer for it.
+pub(crate) async fn build_full_s3_object_store_for_provider_in_region(
+    state: &AdminStorageState,
+    provider: &DriveStorageProvider,
+    bucket_region: Option<&str>,
+) -> Result<S3DriveObjectStore, (StatusCode, Json<ProblemDetail>)> {
     if !provider_supports_s3_object_store(&provider.provider_kind) {
         return Err(map_service_error(DriveServiceError::Conflict(
             "storage provider does not support s3-compatible object store operations".to_string(),
@@ -142,7 +156,7 @@ pub(crate) async fn build_full_s3_object_store_for_provider(
     build_aws_sdk_object_store(
         provider,
         credentials.as_ref(),
-        None,
+        bucket_region,
         service_instance_id.as_deref(),
     )
     .await
@@ -164,6 +178,19 @@ pub(crate) async fn build_bucket_store_for_provider(
     state: &AdminStorageState,
     provider: &DriveStorageProvider,
 ) -> Result<Box<dyn DriveObjectStore>, (StatusCode, Json<ProblemDetail>)> {
+    build_bucket_store_for_provider_in_region(state, provider, None).await
+}
+
+/// Bucket plane store addressed to a specific bucket's region.
+///
+/// The CORS routes configure the row the operator clicked, which the account
+/// inventory may have surfaced from a region other than the provider
+/// configuration's; the endpoint must follow the bucket.
+pub(crate) async fn build_bucket_store_for_provider_in_region(
+    state: &AdminStorageState,
+    provider: &DriveStorageProvider,
+    bucket_region: Option<&str>,
+) -> Result<Box<dyn DriveObjectStore>, (StatusCode, Json<ProblemDetail>)> {
     if matches!(
         provider.provider_kind,
         DriveStorageProviderKind::LocalFilesystem
@@ -172,8 +199,9 @@ pub(crate) async fn build_bucket_store_for_provider(
             build_local_store_for_provider(provider).map_err(map_object_store_route_error)?;
         return Ok(Box::new(store));
     }
-    let boxed: Box<dyn DriveObjectStore> =
-        Box::new(build_full_s3_object_store_for_provider(state, provider).await?);
+    let boxed: Box<dyn DriveObjectStore> = Box::new(
+        build_full_s3_object_store_for_provider_in_region(state, provider, bucket_region).await?,
+    );
     Ok(boxed)
 }
 

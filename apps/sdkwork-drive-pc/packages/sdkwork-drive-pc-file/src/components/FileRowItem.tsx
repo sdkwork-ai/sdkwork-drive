@@ -25,6 +25,8 @@ import { formatDriveFileTypeLabel } from "../utils/fileTypeLabel";
 
 interface FileRowItemProps {
   file: DriveFile;
+  /** Signed-in user id; the owner column shows "Me" for their own files. */
+  currentUserId?: string;
   activeSection: DriveSection;
   activeMenuId: string | null;
   setActiveMenuId: (id: string | null) => void;
@@ -51,6 +53,7 @@ interface FileRowItemProps {
 
 export function FileRowItem({
   file,
+  currentUserId,
   activeSection,
   activeMenuId,
   setActiveMenuId,
@@ -132,6 +135,9 @@ export function FileRowItem({
             e.stopPropagation();
             onToggleSelect?.(e, file.id);
           }}
+          aria-label={t("fileBrowser.selectItem", { name: file.name })}
+          aria-pressed={isSelected}
+          title={t("fileBrowser.selectItem", { name: file.name })}
           className={`w-4 h-4 rounded border transition-all flex items-center justify-center cursor-pointer ${
             isSelected
               ? "bg-blue-600 border-blue-500 text-white opacity-100"
@@ -224,7 +230,9 @@ export function FileRowItem({
 
       {/* Owner Column */}
       <div className="sdkwork-drive-file-list-col-meta hidden lg:block">
-        {file.ownerId}
+        {currentUserId && file.ownerId === currentUserId
+          ? t("fileBrowser.me")
+          : file.ownerId}
       </div>
 
       {/* Size Column */}

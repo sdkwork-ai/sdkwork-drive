@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add optional `parent_node_id` and `at_root` hierarchy filters to `files.admin.list`
+  (`GET /backend/v3/api/drive/files`). `parent_node_id` returns only the direct
+  children of one node; `at_root=true` returns only root nodes (`parent_node_id IS
+  NULL`), while `false` or omitted means "not applied". Both filters combine with
+  `space_id` and keep the `active` lifecycle default and cursor pagination;
+  omitting both preserves the existing cross-level listing. `at_root=true` with a
+  non-empty `parent_node_id` is a `400` validation error.
 - Add `files.admin.list` (`GET /backend/v3/api/drive/files`): a tenant-scoped,
   metadata-only admin file listing with `space_id`, `space_type`, `node_type`,
   `lifecycle_status`, `content_type_group`, `keyword`, and `owner_subject_id`
