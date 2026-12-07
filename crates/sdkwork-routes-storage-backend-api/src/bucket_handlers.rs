@@ -5,7 +5,9 @@ use crate::dto::{
     ListProviderBucketsQuery, ProviderBucketCorsQuery, ProviderBucketListItemResponse,
     ProviderBucketMutationResponse, ProviderBucketResponse, PutBucketCorsRequest,
 };
-use crate::error::{map_object_store_route_error, validation_problem, ProblemDetail};
+use crate::error::{
+    map_object_store_route_error, problem, validation_problem, ProblemDetail, SdkWorkResultCode,
+};
 use crate::object_store::{
     build_bucket_store_for_provider, build_bucket_store_for_provider_in_region,
 };
@@ -26,9 +28,11 @@ use axum::http::StatusCode;
 use axum::{Extension, Json};
 use sdkwork_drive_contract::drive::domain_events::admin_audit;
 use sdkwork_drive_storage_contract::{
-    BucketCorsRule, CreateBucketRequest, DeleteBucketRequest, GetBucketCorsRequest,
-    HeadBucketRequest, ListBucketsRequest, PutBucketCorsRequest as PutBucketCorsCommand,
+    BucketCorsApiSupport, BucketCorsRule, CreateBucketRequest, DeleteBucketRequest,
+    GetBucketCorsRequest, HeadBucketRequest, ListBucketsRequest,
+    PutBucketCorsRequest as PutBucketCorsCommand,
 };
+use sdkwork_drive_workspace_service::domain::storage_provider::DriveStorageProvider;
 
 /// S3 ListBuckets returns the full account inventory in one call.
 /// Bounded L3 admin exception (PAGINATION_SPEC §2.3): inventory capped at
@@ -202,18 +206,39 @@ pub(crate) async fn delete_storage_provider_bucket(
     Ok(no_content())
 }
 
-/// Upper bound on one bucket's CORS rule count.
-///
-/// S3, Tencent COS and Aliyun OSS all cap a configuration at 100 rules; sending
-/// more is rejected by the vendor with an opaque malformed-XML error, so it is
-/// refused here with a field-level message instead.
-const MAX_BUCKET_CORS_RULES: usize = 100;
-
 /// Upper bound on one rule's value lists (origins / methods / headers).
 const MAX_BUCKET_CORS_VALUES_PER_RULE: usize = 100;
 
 /// HTTP methods a browser preflight can name.
 const ALLOWED_BUCKET_CORS_METHODS: [&str; 5] = ["GET", "PUT", "POST", "DELETE", "HEAD"];
+
+/// Refuse bucket CORS for a vendor whose S3 API does not implement it.
+///
+/// The capability table lives on the provider kind, so the console and the API
+/// fail the same way instead of the operator discovering it through a vendor
+/// `NotImplemented` after filling a form.
+fn ensure_bucket_cors_supported(
+    provider: &DriveStorageProvider,
+) -> Result<BucketCorsApiSupport, (StatusCode, Json<ProblemDetail>)> {
+    let support = provider.provider_kind.bucket_cors_api_support();
+    if support.supported {
+        return Ok(support);
+    }
+    Err(problem(
+        StatusCode::CONFLICT,
+        "bucket CORS is not available for this storage provider",
+        format!(
+            "{}; {}",
+            support
+                .unsupported_reason
+                .unwrap_or("the vendor does not implement the S3 bucket CORS API"),
+            support
+                .unsupported_hint
+                .unwrap_or("configure bucket CORS in the vendor console")
+        ),
+        SdkWorkResultCode::Conflict,
+    ))
+}
 
 /// Read the CORS policy of one bucket on the vendor.
 pub(crate) async fn get_storage_provider_bucket_cors(
@@ -227,6 +252,7 @@ pub(crate) async fn get_storage_provider_bucket_cors(
 > {
     let tenant_id = ctx.resolve_tenant_id()?;
     let provider = get_active_provider(&state, &tenant_id, &provider_id).await?;
+    ensure_bucket_cors_supported(&provider)?;
     let bucket = resolve_object_bucket(&provider.bucket, query.bucket, "bucket")?;
     let region = resolve_object_region(query.region, "region")?;
     let object_store =
@@ -261,8 +287,9 @@ pub(crate) async fn put_storage_provider_bucket_cors(
 > {
     let operator_id = ctx.resolve_operator_id()?;
     let tenant_id = ctx.resolve_tenant_id()?;
-    let rules = normalize_cors_rules(payload.rules)?;
     let provider = get_active_provider(&state, &tenant_id, &provider_id).await?;
+    let support = ensure_bucket_cors_supported(&provider)?;
+    let rules = normalize_cors_rules(payload.rules, support.max_rules)?;
     let bucket = resolve_object_bucket(&provider.bucket, query.bucket, "bucket")?;
     let region = resolve_object_region(query.region, "region")?;
     let object_store =
@@ -307,10 +334,12 @@ fn cors_rule_response(rule: BucketCorsRule) -> BucketCorsRuleResponse {
 /// S3-compatible vendor enforces, reported per field.
 fn normalize_cors_rules(
     rules: Vec<BucketCorsRuleRequest>,
+    vendor_max_rules: u16,
 ) -> Result<Vec<BucketCorsRule>, (StatusCode, Json<ProblemDetail>)> {
-    if rules.len() > MAX_BUCKET_CORS_RULES {
+    let max_rules = usize::from(vendor_max_rules);
+    if rules.len() > max_rules {
         return Err(validation_problem(format!(
-            "at most {MAX_BUCKET_CORS_RULES} CORS rules are supported per bucket"
+            "at most {max_rules} CORS rules are supported by this storage vendor"
         )));
     }
     let mut normalized = Vec::with_capacity(rules.len());
@@ -388,6 +417,14 @@ fn normalize_cors_values(
                 "{field_name} values must be at most 1024 characters"
             )));
         }
+        // Every S3-compatible vendor allows at most one `*` per origin/header
+        // line (Aliyun, Tencent, Volcengine and Baidu all document it); a value
+        // with two would be accepted here and rejected by the vendor's matcher.
+        if value.matches('*').count() > 1 {
+            return Err(validation_problem(format!(
+                "{field_name} values may contain at most one '*' wildcard"
+            )));
+        }
         if !normalized.iter().any(|existing| existing == value) {
             normalized.push(value.to_string());
         }
@@ -444,18 +481,21 @@ mod tests {
 
     #[test]
     fn cors_rules_are_trimmed_deduplicated_and_methods_uppercased() {
-        let normalized = normalize_cors_rules(vec![BucketCorsRuleRequest {
-            id: Some("  desktop-upload  ".to_string()),
-            allowed_origins: vec![
-                " dsh-app://app ".to_string(),
-                "dsh-app://app".to_string(),
-                "   ".to_string(),
-            ],
-            allowed_methods: vec!["put".to_string(), "PUT".to_string(), "get".to_string()],
-            allowed_headers: vec!["*".to_string()],
-            expose_headers: vec!["ETag".to_string()],
-            max_age_seconds: Some(3600),
-        }])
+        let normalized = normalize_cors_rules(
+            vec![BucketCorsRuleRequest {
+                id: Some("  desktop-upload  ".to_string()),
+                allowed_origins: vec![
+                    " dsh-app://app ".to_string(),
+                    "dsh-app://app".to_string(),
+                    "   ".to_string(),
+                ],
+                allowed_methods: vec!["put".to_string(), "PUT".to_string(), "get".to_string()],
+                allowed_headers: vec!["*".to_string()],
+                expose_headers: vec!["ETag".to_string()],
+                max_age_seconds: Some(3600),
+            }],
+            100,
+        )
         .expect("a well-formed rule set must be accepted");
         assert_eq!(normalized.len(), 1);
         assert_eq!(normalized[0].id.as_deref(), Some("desktop-upload"));
@@ -466,32 +506,54 @@ mod tests {
 
     #[test]
     fn cors_rule_without_an_origin_is_rejected_before_the_vendor_call() {
-        let error = normalize_cors_rules(vec![rule(&["  "], &["PUT"])])
+        let error = normalize_cors_rules(vec![rule(&["  "], &["PUT"])], 100)
             .expect_err("an origin-less rule would be rejected by the vendor anyway");
         assert_eq!(error.0, StatusCode::BAD_REQUEST);
     }
 
     #[test]
     fn cors_rule_with_an_unsupported_method_is_rejected() {
-        let error = normalize_cors_rules(vec![rule(&["*"], &["PATCH"])])
+        let error = normalize_cors_rules(vec![rule(&["*"], &["PATCH"])], 100)
             .expect_err("a browser preflight cannot name PATCH");
         assert_eq!(error.0, StatusCode::BAD_REQUEST);
     }
 
     #[test]
     fn cors_rule_set_is_capped_at_the_vendor_limit() {
-        let rules = vec![rule(&["*"], &["PUT"]); MAX_BUCKET_CORS_RULES + 1];
+        let rules = vec![rule(&["*"], &["PUT"]); 101];
         let error =
-            normalize_cors_rules(rules).expect_err("vendors cap a configuration at 100 rules");
+            normalize_cors_rules(rules, 100).expect_err("S3-compatible vendors cap at 100 rules");
         assert_eq!(error.0, StatusCode::BAD_REQUEST);
+
+        // Aliyun documents 20 rules; the console must stop at the same number
+        // the vendor enforces instead of failing the save with `0034-00000006`.
+        let rules = vec![rule(&["*"], &["PUT"]); 21];
+        let error = normalize_cors_rules(rules, 20)
+            .expect_err("Aliyun OSS caps a configuration at 20 rules");
+        assert_eq!(error.0, StatusCode::BAD_REQUEST);
+        assert_eq!(
+            normalize_cors_rules(vec![rule(&["*"], &["PUT"]); 20], 20)
+                .expect("20 rules fit the Aliyun ceiling")
+                .len(),
+            20
+        );
     }
 
     #[test]
     fn cors_rule_id_is_bounded_before_the_vendor_call() {
         let mut overlong = rule(&["*"], &["PUT"]);
         overlong.id = Some("x".repeat(256));
-        let error = normalize_cors_rules(vec![overlong])
+        let error = normalize_cors_rules(vec![overlong], 100)
             .expect_err("the contract caps a rule id at 255 characters");
+        assert_eq!(error.0, StatusCode::BAD_REQUEST);
+    }
+
+    #[test]
+    fn cors_origin_with_more_than_one_wildcard_is_rejected() {
+        // Aliyun/Volcengine/Baidu match at most one `*` per line; accepting two
+        // here would hand the vendor a rule it silently never matches.
+        let error = normalize_cors_rules(vec![rule(&["https://*.*.example.com"], &["PUT"])], 100)
+            .expect_err("a two-wildcard origin is not supported by any vendor");
         assert_eq!(error.0, StatusCode::BAD_REQUEST);
     }
 }

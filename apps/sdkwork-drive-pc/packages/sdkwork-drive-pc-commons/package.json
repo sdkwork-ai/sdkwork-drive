@@ -17,6 +17,7 @@
     "@sdkwork/utils": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "lucide-react": "^0.546.0"
+    "lucide-react": "^0.546.0",
+    "sdkwork-drive-pc-file-preview": "workspace:*"
   }
 }

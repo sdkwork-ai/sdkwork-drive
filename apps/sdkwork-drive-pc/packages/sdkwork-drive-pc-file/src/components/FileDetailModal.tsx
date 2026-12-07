@@ -13,9 +13,21 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import { formatDriveBytes, hasSiblingNameConflict, isDriveConflictError, useTranslation } from 'sdkwork-drive-pc-commons';
+import {
+  buildFilePreviewLabels,
+  formatDriveBytes,
+  hasSiblingNameConflict,
+  isDriveConflictError,
+  useTranslation,
+} from 'sdkwork-drive-pc-commons';
 import type { DriveFile } from 'sdkwork-drive-pc-types';
 import { isDriveAbortError, type DriveFileService } from 'sdkwork-drive-pc-core';
+import {
+  FilePreviewSurface,
+  isDelimitedTextFile,
+  resolveFilePreviewKind,
+} from 'sdkwork-drive-pc-file-preview';
+import { createDriveFilePreviewResource } from './driveFilePreviewResource';
 
 const AudioModule = React.lazy(() => import('./preview-modules/AudioModule').then((module) => ({ default: module.AudioModule })));
 const ImageModule = React.lazy(() => import('./preview-modules/ImageModule').then((module) => ({ default: module.ImageModule })));
@@ -48,6 +60,15 @@ const CUSTOMIZE_COLORS = [
   { name: 'red', bg: 'bg-red-500', labelKey: 'colorGoogleRed' },
   { name: 'gray', bg: 'bg-gray-500', labelKey: 'colorSlateGray' },
 ] as const;
+
+/**
+ * 能交给开源文档渲染器的 Office 容器。
+ *
+ * 只有 OOXML(ZIP) 格式能内联渲染；`.doc`/`.xls`/`.ppt` 这些旧版二进制、以及
+ * `.odt`/Pages 之类的异种 ZIP 仍落在 OfficeModule 的下载卡片上——与其解析出乱码，
+ * 不如老老实实给一个"打开/下载"的出口。
+ */
+const OOXML_OFFICE_FILE = /\.(?:docx|docm|xlsx|xlsm|pptx|pptm)$/i;
 
 function PreviewModuleFallback() {
   const { t } = useTranslation();
@@ -85,6 +106,18 @@ export function FileDetailModal({
   const [isHeaderRenameEditing, setIsHeaderRenameEditing] = useState(false);
   const [headerRenameValue, setHeaderRenameValue] = useState(file.name);
   const headerRenameAbortControllerRef = React.useRef<AbortController | null>(null);
+
+  /**
+   * 统一预览引擎判定的文件种类。
+   *
+   * 控制台原来用四条各自的 MIME/扩展名正则做分发，漏掉了 `.py`/`.rs`/`.toml` 之类
+   * 的代码文件，也分不清 `.mdx` 与普通文本。种类判定收回 `sdkwork-drive-pc-file-preview`：
+   * 列表图标、预览分发与编辑器选型读同一份判定，新增格式只改一处。
+   */
+  const previewKind = useMemo(
+    () => resolveFilePreviewKind({ name: file.name, contentType: file.mimeType }),
+    [file.mimeType, file.name],
+  );
 
   useEffect(() => {
     headerRenameAbortControllerRef.current?.abort();
@@ -135,7 +168,14 @@ export function FileDetailModal({
   }, [file.id, file.type, fileService, t]);
 
   useEffect(() => {
-    if (file.type === 'folder') {
+    // 只有需要可寻址 URL 的媒体/PDF 才预先申请下载授权：Markdown、代码与 Office
+    // 文档由统一预览层按需读内容，再各申请一次授权等于每次打开都多打一个请求。
+    const needsDirectUrl =
+      previewKind === 'pdf'
+      || previewKind === 'image'
+      || previewKind === 'video'
+      || previewKind === 'audio';
+    if (file.type === 'folder' || !needsDirectUrl) {
       setPreviewSourceUrl(null);
       setPreviewGrantError(null);
       setPreviewGrantLoading(false);
@@ -178,7 +218,7 @@ export function FileDetailModal({
       active = false;
       previewAbortController.abort();
     };
-  }, [file.id, file.updatedAt, fileService]);
+  }, [file.id, file.updatedAt, fileService, previewKind]);
 
   const currentIndex = useMemo(() => {
     if (!files) return -1;
@@ -285,21 +325,45 @@ export function FileDetailModal({
   const fileExt = file.name.split('.').pop()?.toUpperCase() || 'DOCUMENT';
   const fileNameLower = file.name.toLowerCase();
   const mimeTypeLower = file.mimeType?.toLowerCase() || '';
-  const isTextPreview =
-    mimeTypeLower.startsWith('text/') ||
-    /\.(txt|md|markdown|json|xml|ya?ml|js|jsx|ts|tsx|css|html|htm|log)$/i.test(file.name);
-  const isDocumentPreview =
-    mimeTypeLower.includes('wordprocessingml') ||
-    /\.(doc|docx)$/i.test(file.name);
-  const isSpreadsheetPreview =
-    mimeTypeLower.includes('spreadsheetml') ||
-    /\.(xls|xlsx|csv)$/i.test(file.name);
-  const isPresentationPreview =
-    mimeTypeLower.includes('presentationml') ||
-    /\.(ppt|pptx)$/i.test(file.name);
   const isArchivePreview =
     mimeTypeLower.includes('zip') ||
     /\.zip$/i.test(file.name);
+
+  /**
+   * 交给统一预览 Surface 的格式。
+   *
+   * 仍留在控制台自己的模块里的，都是带服务端能力的：PDF 有签名确认、ZIP 有服务端
+   * 解压、图片/音视频有各自的宿主直链控制。其余（Markdown、HTML、代码、OOXML 文档、
+   * CSV、无预览格式）全部走 Surface——它自带 VS Code 编辑器栈与开源文档渲染器。
+   */
+  const usesSharedPreview = useMemo(() => {
+    if (previewKind === 'markdown' || previewKind === 'code') {
+      return true;
+    }
+    if (previewKind === 'archive') {
+      return !isArchivePreview;
+    }
+    if (
+      previewKind === 'word'
+      || previewKind === 'spreadsheet'
+      || previewKind === 'presentation'
+    ) {
+      return OOXML_OFFICE_FILE.test(file.name) || isDelimitedTextFile(file.name);
+    }
+    return previewKind === 'unsupported';
+  }, [file.name, isArchivePreview, previewKind]);
+
+  const previewLabels = useMemo(() => buildFilePreviewLabels(t), [t]);
+  const previewResource = useMemo(
+    () =>
+      createDriveFilePreviewResource({
+        file,
+        fileService,
+        readOnly: isTrashSection,
+        download: () => onDownload(file),
+      }),
+    [file, fileService, isTrashSection, onDownload],
+  );
 
   const renderPreview = () => {
     if (file.type === 'folder') {
@@ -347,7 +411,7 @@ export function FileDetailModal({
       );
     }
 
-    if (isTextPreview) {
+    if (previewKind === 'text') {
       return (
         <TextEditorModule
           file={file}
@@ -355,17 +419,6 @@ export function FileDetailModal({
           triggerFeedback={triggerFeedback}
           onSaved={onRefreshFolderContent}
           isReadOnly={isTrashSection}
-        />
-      );
-    }
-    if (isDocumentPreview || isSpreadsheetPreview || isPresentationPreview) {
-      return (
-        <OfficeModule
-          file={file}
-          previewUrl={previewSourceUrl}
-          previewError={previewGrantError}
-          loading={previewGrantLoading}
-          kind={isPresentationPreview ? 'presentation' : isSpreadsheetPreview ? 'spreadsheet' : 'document'}
         />
       );
     }
@@ -416,6 +469,16 @@ export function FileDetailModal({
           triggerFeedback={triggerFeedback}
           onExtracted={onRefreshFolderContent}
           isReadOnly={isTrashSection}
+        />
+      );
+    }
+    if (usesSharedPreview) {
+      // 统一预览：Markdown / HTML / 代码 / OOXML 文档 / 无预览格式。
+      return (
+        <FilePreviewSurface
+          labels={previewLabels}
+          onSaved={onRefreshFolderContent}
+          resource={previewResource}
         />
       );
     }
@@ -562,7 +625,18 @@ export function FileDetailModal({
             </button>
           )}
 
-          <div className="flex-1 overflow-y-auto p-6 flex flex-col justify-center items-center relative select-none">
+          {/*
+           * 统一预览铺满可用区域（它自己管滚动与内边距）；其它模块保持居中的卡片布局。
+           * `select-text` 必须显式写：对话框根节点是 `select-none`，不覆盖的话 Markdown
+           * 与源码预览里的文字都选不中。
+           */}
+          <div
+            className={
+              usesSharedPreview && file.type !== 'folder'
+                ? 'flex-1 min-h-0 flex flex-col overflow-hidden relative select-text'
+                : 'flex-1 overflow-y-auto p-6 flex flex-col justify-center items-center relative select-none'
+            }
+          >
             <React.Suspense fallback={<PreviewModuleFallback />}>
               {renderPreview()}
             </React.Suspense>

@@ -1,10 +1,15 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 @source "../../../../sdkwork-iam/apps/sdkwork-iam-pc/packages/sdkwork-auth-pc-react/src";
 @source "../packages/sdkwork-drive-pc-drive/src";
 @source "../packages/sdkwork-drive-pc-file/src";
+@source "../packages/sdkwork-drive-pc-file-preview/src";
 @source "../packages/sdkwork-drive-pc-transfer/src";
 @source "../packages/sdkwork-drive-pc-commons/src";
 @source "../packages/sdkwork-drive-pc-core/src";
+@source "../packages/sdkwork-drive-pc-admin-core/src";
+@source "../packages/sdkwork-drive-pc-admin-operations/src";
+@source "../packages/sdkwork-drive-pc-admin-storage-buckets/src";
+@source "../packages/sdkwork-drive-pc-admin-storage-providers/src";
 
 @variant dark (&:is(.dark *));
 

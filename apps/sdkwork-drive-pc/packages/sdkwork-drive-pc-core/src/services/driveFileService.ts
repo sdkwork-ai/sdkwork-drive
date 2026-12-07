@@ -79,6 +79,14 @@ export interface DriveFileTextContent {
   expiresAtEpochMs: number;
 }
 
+export interface DriveFileBytesContent {
+  bytes: Uint8Array;
+  contentType?: string;
+  downloadUrl: string;
+  signedSourceUrl?: string;
+  expiresAtEpochMs: number;
+}
+
 export interface DriveUploadFileOptions {
   signal?: AbortSignal;
   onProgress?: (uploadedBytes: number, totalBytes: number) => void;
@@ -240,6 +248,12 @@ export interface DriveFileService {
   ): Promise<DriveFile>;
   createDownloadUrl(file: DriveFile, options?: DriveDownloadGrantOptions): Promise<DriveDownloadUrl>;
   readFileText(file: DriveFile, options?: DriveDownloadGrantOptions): Promise<DriveFileTextContent>;
+  /**
+   * Read the raw bytes of a node through a download grant (Office / PDF / archive
+   * previews need the container, not decoded text). Bounded by an in-memory cap;
+   * an oversized node rejects with the same "inline limit" wording as text.
+   */
+  readFileBytes(file: DriveFile, options?: DriveDownloadGrantOptions): Promise<DriveFileBytesContent>;
   saveFileText(
     file: DriveFile,
     content: string,
@@ -294,6 +308,14 @@ const OWNED_SPACE_RESOLUTION_ATTEMPTS = 3;
 const OWNED_SPACE_RESOLUTION_DELAY_MS = 120;
 /** Text preview/editor in-memory limit (aligned with downloadTransfer guard order of magnitude). */
 const MAX_TEXT_PREVIEW_BYTES = 10 * 1024 * 1024;
+/**
+ * Binary preview in-memory limit.
+ *
+ * Office containers are parsed in the renderer (docx-preview / the OOXML readers),
+ * so the whole file has to fit in memory once. 32 MiB covers realistic decks and
+ * spreadsheets while still refusing a video-sized blob that would freeze the tab.
+ */
+const MAX_BINARY_PREVIEW_BYTES = 32 * 1024 * 1024;
 const DEFAULT_DOWNLOAD_TTL_SECONDS = 300;
 const FOLDER_COLOR_PROPERTY_KEY = 'ui.folderColor';
 const PDF_SIGNATURE_PROPERTY_KEY = 'workflow.pdfSignature';
@@ -522,6 +544,50 @@ async function readResponseTextWithLimit(response: Response, maxBytes: number): 
 
   text += decoder.decode();
   return text;
+}
+
+/** Byte-counterpart of `readResponseTextWithLimit`: same guard, no decoding. */
+async function readResponseBytesWithLimit(response: Response, maxBytes: number): Promise<Uint8Array> {
+  const limitError = () =>
+    new Error(
+      `Drive binary preview exceeds the in-memory limit (limit ${maxBytes} bytes).`,
+    );
+
+  if (!response.body) {
+    const buffer = new Uint8Array(await response.arrayBuffer());
+    if (buffer.byteLength > maxBytes) {
+      throw limitError();
+    }
+    return buffer;
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let receivedBytes = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    if (!value) {
+      continue;
+    }
+    receivedBytes += value.byteLength;
+    if (receivedBytes > maxBytes) {
+      await reader.cancel();
+      throw limitError();
+    }
+    chunks.push(value);
+  }
+
+  const bytes = new Uint8Array(receivedBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
 }
 
 function fileTypeFromNode(node: JsonRecord): DriveFile['type'] {
@@ -2308,6 +2374,40 @@ function createSdkBackedDriveFileService(
 
       return {
         content,
+        contentType: response.headers.get('Content-Type') || file.mimeType,
+        downloadUrl: grant.downloadUrl,
+        signedSourceUrl: grant.signedSourceUrl,
+        expiresAtEpochMs: grant.expiresAtEpochMs,
+      };
+    },
+    async readFileBytes(file, options) {
+      const grant = await service.createDownloadUrl(file, options);
+      if (!grant.downloadUrl) {
+        throw new Error('Drive preview download grant did not return a download URL.');
+      }
+
+      const response = await downloadFetch(grant.signedSourceUrl || grant.downloadUrl, {
+        method: grant.method || 'GET',
+        signal: options?.signal,
+      });
+      if (!response.ok) {
+        throw new Error(`Drive preview content fetch failed with HTTP ${response.status}`);
+      }
+
+      const contentLengthHeader = response.headers.get('Content-Length');
+      if (contentLengthHeader) {
+        const contentLength = Number.parseInt(contentLengthHeader, 10);
+        if (Number.isFinite(contentLength) && contentLength > MAX_BINARY_PREVIEW_BYTES) {
+          throw new Error(
+            `Drive binary preview exceeds the in-memory limit (${contentLength} bytes; limit ${MAX_BINARY_PREVIEW_BYTES}).`,
+          );
+        }
+      }
+
+      const bytes = await readResponseBytesWithLimit(response, MAX_BINARY_PREVIEW_BYTES);
+
+      return {
+        bytes,
         contentType: response.headers.get('Content-Type') || file.mimeType,
         downloadUrl: grant.downloadUrl,
         signedSourceUrl: grant.signedSourceUrl,

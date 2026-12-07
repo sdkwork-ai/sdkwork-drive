@@ -373,5 +373,6 @@ export default {
     renamePlaceholder: '输入新名称',
     filterOwnerAny: '不限',
     filterOwnerMine: '我上传的',
+    filesDialogTitle: '空间文件',
   },
 };

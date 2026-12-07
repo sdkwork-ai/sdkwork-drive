@@ -1,9 +1,11 @@
 use axum::body::{to_bytes, Body};
 use axum::extract::State;
-use axum::http::Uri;
+use axum::http::{HeaderMap, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::Router;
+use base64::Engine as _;
 use http::{Method, Request, StatusCode};
+use md5::{Digest as _, Md5};
 use sdkwork_drive_config::DatabaseConfig;
 use sdkwork_routes_storage_backend_api::{
     build_router_with_database_config_and_admin_storage_config,
@@ -19,6 +21,8 @@ struct CapturedS3Request {
     method: String,
     path: String,
     query: String,
+    headers: Vec<(String, String)>,
+    body: Vec<u8>,
 }
 
 type CapturedS3Requests = Arc<Mutex<Vec<CapturedS3Request>>>;
@@ -57,12 +61,22 @@ async fn mock_s3_endpoint(
     State(requests): State<CapturedS3Requests>,
     method: Method,
     uri: Uri,
+    headers: HeaderMap,
     body: Body,
 ) -> Response {
     let query = uri.query().unwrap_or_default().to_string();
-    let _ = to_bytes(body, usize::MAX)
+    let body = to_bytes(body, usize::MAX)
         .await
         .expect("mock s3 request body should be readable");
+    let captured_headers = headers
+        .iter()
+        .filter_map(|(name, value)| {
+            value
+                .to_str()
+                .ok()
+                .map(|value| (name.as_str().to_ascii_lowercase(), value.to_string()))
+        })
+        .collect();
     requests
         .lock()
         .expect("captured s3 requests mutex should not be poisoned")
@@ -70,6 +84,8 @@ async fn mock_s3_endpoint(
             method: method.as_str().to_string(),
             path: uri.path().to_string(),
             query: query.clone(),
+            headers: captured_headers,
+            body: body.to_vec(),
         });
 
     if method == Method::HEAD && uri.path() == "/bucket-admin/objects/missing.txt" {
@@ -173,11 +189,49 @@ async fn mock_s3_endpoint(
     }
     // Bucket CORS lives on the bucket root with the `cors` sub-resource, the way
     // `PUT/GET /{bucket}?cors` is defined by S3 and implemented by Tencent COS.
+    //
+    // Tencent COS rejects the PUT without `Content-MD5` and rejects a digest
+    // that does not describe the body, so the mock enforces both: a client that
+    // forgets the header (or hashes different bytes) fails here instead of on a
+    // real account.
     if query.contains("cors") {
-        if method == Method::PUT || method == Method::DELETE {
+        if uri.path().contains("denied-cors") {
+            return xml_error_response(StatusCode::FORBIDDEN, "AccessDenied", "Access Denied.");
+        }
+        if method == Method::PUT {
+            let Some(content_md5) = headers
+                .get("content-md5")
+                .and_then(|value| value.to_str().ok())
+            else {
+                return xml_error_response(
+                    StatusCode::BAD_REQUEST,
+                    "InvalidRequest",
+                    "Missing required header for this request: Content-MD5",
+                );
+            };
+            let expected = base64::engine::general_purpose::STANDARD.encode(Md5::digest(&body));
+            if content_md5 != expected {
+                return xml_error_response(
+                    StatusCode::BAD_REQUEST,
+                    "InvalidDigest",
+                    "The Content-MD5 you specified did not match what we received.",
+                );
+            }
             return StatusCode::OK.into_response();
         }
+        if method == Method::DELETE {
+            return StatusCode::NO_CONTENT.into_response();
+        }
         if method == Method::GET {
+            if uri.path().contains("empty-cors") {
+                // The vendor's "nothing configured yet" answer; the adapter must
+                // turn this into an empty rule list, not a read failure.
+                return xml_error_response(
+                    StatusCode::NOT_FOUND,
+                    "NoSuchCORSConfiguration",
+                    "The CORS configuration does not exist",
+                );
+            }
             return (
                 StatusCode::OK,
                 [("content-type", "application/xml")],
@@ -192,6 +246,7 @@ async fn mock_s3_endpoint(
     <ExposeHeader>ETag</ExposeHeader>
     <MaxAgeSeconds>3600</MaxAgeSeconds>
   </CORSRule>
+  <ResponseVary>false</ResponseVary>
 </CORSConfiguration>"#,
             )
                 .into_response();
@@ -260,6 +315,17 @@ async fn mock_s3_endpoint(
     StatusCode::OK.into_response()
 }
 
+fn xml_error_response(status: StatusCode, code: &str, message: &str) -> Response {
+    (
+        status,
+        [("content-type", "application/xml")],
+        format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>{code}</Code><Message>{message}</Message><RequestId>mock-request</RequestId></Error>"
+        ),
+    )
+        .into_response()
+}
+
 /// Mock stand-in for a Tencent COS account whose APPID is `1253947560`.
 ///
 /// It only answers for names in that account's namespace and refuses the seeded
@@ -291,12 +357,22 @@ async fn mock_tencent_appid_endpoint(
     State(requests): State<CapturedS3Requests>,
     method: Method,
     uri: Uri,
+    headers: HeaderMap,
     body: Body,
 ) -> Response {
     let query = uri.query().unwrap_or_default().to_string();
-    let _ = to_bytes(body, usize::MAX)
+    let body = to_bytes(body, usize::MAX)
         .await
         .expect("mock tencent cos request body should be readable");
+    let captured_headers = headers
+        .iter()
+        .filter_map(|(name, value)| {
+            value
+                .to_str()
+                .ok()
+                .map(|value| (name.as_str().to_ascii_lowercase(), value.to_string()))
+        })
+        .collect();
     requests
         .lock()
         .expect("captured s3 requests mutex should not be poisoned")
@@ -304,6 +380,8 @@ async fn mock_tencent_appid_endpoint(
             method: method.as_str().to_string(),
             path: uri.path().to_string(),
             query: query.clone(),
+            headers: captured_headers,
+            body: body.to_vec(),
         });
 
     let path = uri.path();
@@ -515,6 +593,11 @@ async fn admin_storage_provider_routes_mask_credentials_and_report_capabilities(
     assert_eq!(capabilities_item["supportsMultipartUpload"], true);
     assert_eq!(capabilities_item["supportsPresignedUploadPart"], true);
     assert_eq!(capabilities_item["supportsCredentialRotation"], true);
+    assert_eq!(
+        capabilities_item["supportsBucketCors"], true,
+        "Tencent COS implements the S3 bucket CORS API"
+    );
+    assert_eq!(capabilities_item["bucketCorsMaxRules"], 100);
 }
 
 #[tokio::test]
@@ -1663,11 +1746,213 @@ async fn admin_storage_bucket_cors_routes_read_and_replace_the_vendor_policy() {
         1,
         "an invalid rule set must be refused before the vendor write"
     );
+    // Tencent COS rejects PutBucketCors without `Content-MD5`. The digest must
+    // describe the exact XML body the SDK sends, so both are pinned here: a
+    // serializer drift fails this test instead of the operator's console.
+    let put_cors = requests
+        .iter()
+        .find(|request| request.method == "PUT" && request.query.contains("cors"))
+        .expect("the valid cors update should reach the vendor");
+    assert_eq!(
+        String::from_utf8_lossy(&put_cors.body),
+        "<CORSConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">\
+         <CORSRule><ID>desktop-upload</ID><AllowedHeader>*</AllowedHeader>\
+         <AllowedMethod>PUT</AllowedMethod><AllowedMethod>GET</AllowedMethod>\
+         <AllowedOrigin>dsh-app://app</AllowedOrigin><ExposeHeader>ETag</ExposeHeader>\
+         <MaxAgeSeconds>3600</MaxAgeSeconds></CORSRule></CORSConfiguration>"
+    );
+    assert_eq!(
+        put_cors
+            .headers
+            .iter()
+            .find(|(name, _)| name == "content-md5")
+            .map(|(_, value)| value.as_str()),
+        Some("EYYJjCwQVnrKy+Ryfi3nIg=="),
+        "the digest must be the MD5 of the exact serialized payload"
+    );
     assert!(
         requests
             .iter()
             .any(|request| request.method == "DELETE" && request.query.contains("cors")),
         "an empty rule set should call S3 DeleteBucketCors"
+    );
+}
+
+#[tokio::test]
+async fn admin_storage_bucket_cors_rejects_a_vendor_without_the_s3_subresource() {
+    let (s3_endpoint, captured_requests) = start_s3_mock_server().await;
+    let Some((pool, _database_guard)) = sdkwork_drive_test_support::postgres_test_database().await
+    else {
+        return;
+    };
+
+    sqlx::query(
+        "INSERT INTO dr_drive_storage_provider (
+            id, tenant_id, provider_kind, name, endpoint_url, region, bucket, path_style,
+            strict_tls, credential_ref, server_side_encryption_mode, default_storage_class,
+            status, version, created_by, updated_by
+        ) VALUES ('provider-minio', 'tenant-storage', 'minio', 'MinIO', $1, 'us-east-1', 'minio-bucket', true, false, 'plain:test-access-key:test-secret-key', 'AES256', 'STANDARD', 'active', 1, 'admin-storage', 'admin-storage')",
+    )
+    .bind(&s3_endpoint)
+    .execute(&pool)
+    .await
+    .expect("minio provider should be seeded");
+
+    let app = build_router_with_pool_without_iam(pool);
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/backend/v3/api/drive/storage/providers/provider-minio/bucket/cors")
+                .body(Body::empty())
+                .expect("cors request should be built"),
+        )
+        .await
+        .expect("cors request should be handled");
+
+    // MinIO does not implement the S3 bucket CORS API. The refusal is a
+    // capability answer, not a platform failure, and it never reaches the vendor.
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+    let payload: serde_json::Value = serde_json::from_slice(
+        &to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("cors refusal body should be read"),
+    )
+    .expect("cors refusal should be json");
+    assert!(
+        payload["detail"]
+            .as_str()
+            .is_some_and(|detail| detail.contains("MinIO")),
+        "the vendor must be named so the operator knows where to configure CORS, got: {}",
+        payload["detail"]
+    );
+    assert!(
+        captured_requests
+            .lock()
+            .expect("captured s3 requests mutex should not be poisoned")
+            .is_empty(),
+        "an unsupported vendor must be refused before any vendor call"
+    );
+}
+
+#[tokio::test]
+async fn admin_storage_bucket_cors_reads_a_missing_cos_configuration_as_empty() {
+    let (s3_endpoint, captured_requests) = start_s3_mock_server().await;
+    let Some((pool, _database_guard)) = sdkwork_drive_test_support::postgres_test_database().await
+    else {
+        return;
+    };
+
+    sqlx::query(
+        "INSERT INTO dr_drive_storage_provider (
+            id, tenant_id, provider_kind, name, endpoint_url, region, bucket, path_style,
+            strict_tls, credential_ref, server_side_encryption_mode, default_storage_class,
+            status, version, created_by, updated_by
+        ) VALUES ('provider-cos-empty', 'tenant-storage', 'tencent_cos', 'COS', $1, 'ap-beijing', 'empty-cors-bucket', false, false, 'plain:test-access-key:test-secret-key', 'AES256', 'STANDARD', 'active', 1, 'admin-storage', 'admin-storage')",
+    )
+    .bind(&s3_endpoint)
+    .execute(&pool)
+    .await
+    .expect("cos provider should be seeded");
+
+    let app = build_router_with_pool_without_iam(pool);
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/backend/v3/api/drive/storage/providers/provider-cos-empty/bucket/cors")
+                .body(Body::empty())
+                .expect("cors request should be built"),
+        )
+        .await
+        .expect("cors request should be handled");
+
+    // COS answers a bucket that was never configured with
+    // `404 NoSuchCORSConfiguration`. That is the state the console must render
+    // as "no rules yet" and offer to fix, not as a failed read.
+    assert_eq!(response.status(), StatusCode::OK);
+    let payload: serde_json::Value = serde_json::from_slice(
+        &to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("cors response body should be read"),
+    )
+    .expect("cors response should be json");
+    assert_eq!(payload["code"], 0);
+    assert_eq!(payload["data"]["item"]["bucket"], "empty-cors-bucket");
+    assert_eq!(
+        payload["data"]["item"]["rules"],
+        serde_json::json!([]),
+        "a missing CORS configuration must project to an empty rule list"
+    );
+    assert!(
+        captured_requests
+            .lock()
+            .expect("captured s3 requests mutex should not be poisoned")
+            .iter()
+            .any(|request| request.method == "GET" && request.query.contains("cors")),
+        "the read must go through the vendor CORS API"
+    );
+}
+
+#[tokio::test]
+async fn admin_storage_bucket_cors_surfaces_a_vendor_access_denial() {
+    let (s3_endpoint, _captured_requests) = start_s3_mock_server().await;
+    let Some((pool, _database_guard)) = sdkwork_drive_test_support::postgres_test_database().await
+    else {
+        return;
+    };
+
+    sqlx::query(
+        "INSERT INTO dr_drive_storage_provider (
+            id, tenant_id, provider_kind, name, endpoint_url, region, bucket, path_style,
+            strict_tls, credential_ref, server_side_encryption_mode, default_storage_class,
+            status, version, created_by, updated_by
+        ) VALUES ('provider-cos-denied', 'tenant-storage', 'tencent_cos', 'COS', $1, 'ap-beijing', 'denied-cors-bucket', false, false, 'plain:test-access-key:test-secret-key', 'AES256', 'STANDARD', 'active', 1, 'admin-storage', 'admin-storage')",
+    )
+    .bind(&s3_endpoint)
+    .execute(&pool)
+    .await
+    .expect("cos provider should be seeded");
+
+    let app = build_router_with_pool_without_iam(pool);
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method(Method::PUT)
+                .uri("/backend/v3/api/drive/storage/providers/provider-cos-denied/bucket/cors")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({
+                        "rules": [{
+                            "allowedOrigins": ["*"],
+                            "allowedMethods": ["PUT", "GET"],
+                            "allowedHeaders": ["*"],
+                            "exposeHeaders": ["ETag"]
+                        }]
+                    })
+                    .to_string(),
+                ))
+                .expect("cors request should be built"),
+        )
+        .await
+        .expect("cors request should be handled");
+
+    // A vendor AccessDenied is the storage account's problem, not the caller's
+    // permission: 422 keeps the console from telling the operator to audit their
+    // own roles, and the vendor's own words must survive in `detail`.
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let payload: serde_json::Value = serde_json::from_slice(
+        &to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("cors refusal body should be read"),
+    )
+    .expect("cors refusal should be json");
+    assert!(
+        payload["detail"]
+            .as_str()
+            .is_some_and(|detail| detail.contains("Access Denied.")),
+        "the vendor message must reach the operator, got: {}",
+        payload["detail"]
     );
 }
 

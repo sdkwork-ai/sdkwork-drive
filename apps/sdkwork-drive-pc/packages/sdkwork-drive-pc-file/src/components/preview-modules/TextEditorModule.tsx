@@ -4,6 +4,17 @@ import { useTranslation } from 'sdkwork-drive-pc-commons';
 import type { DriveFile } from 'sdkwork-drive-pc-types';
 import { isDriveAbortError, type DriveFileService } from 'sdkwork-drive-pc-core';
 import Editor from '@monaco-editor/react';
+import { ensureMonacoConfigured } from 'sdkwork-drive-pc-file-preview/monaco';
+
+/**
+ * 装配本地 Monaco。
+ *
+ * 不配置时 `@monaco-editor/react` 首次挂载会**立刻**改成从 jsdelivr 拉编辑器内核：
+ * 桌面端断网时文本预览就一直停在 Loading，浏览器端也把文件内容交给第三方 CDN。
+ * 共享预览包已经带了这份装配（语言 worker + 本地内核），这里复用同一个实例，避免
+ * 宿主自己再装配一套而导致两份引擎。
+ */
+ensureMonacoConfigured();
 
 interface TextEditorModuleProps {
   file: DriveFile;

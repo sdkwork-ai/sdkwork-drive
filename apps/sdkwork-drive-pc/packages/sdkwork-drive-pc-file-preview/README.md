@@ -51,6 +51,36 @@ dictionary.
 - **Monaco is loaded locally and lazily.** The editor engine sits behind
   `React.lazy`, is configured (`loader.config({ monaco })`) at module evaluation
   rather than in an effect, and therefore never falls back to the CDN loader.
+- **Markdown is rendered, not echoed.** `react-markdown` + `remark-gfm` +
+  `rehype-highlight` produce CommonMark/GFM output (tables, task lists,
+  strikethrough, autolinks) with highlighted code fences. Raw HTML inside the
+  document is escaped, and `href`/`src` go through a protocol allowlist, so a
+  README cannot execute script or navigate the host away.
+- **HTML renders in an opaque sandbox.** `.html`/`.htm`/`.xhtml` open in an
+  `<iframe sandbox="">` (`srcDoc`, no scripts, no same-origin, no popups). The
+  source view is one toggle away; page source is never treated as a document.
+- **Word uses a real layout engine.** `docx-preview` renders styles, tables,
+  images, headers/footers and page breaks; the paragraph-summary renderer stays
+  as the fallback for encrypted or unsupported containers.
+
+## Formats and engines
+
+| Kind | Engine | Notes |
+| --- | --- | --- |
+| code | Monaco (`monaco-editor`, the VS Code editor core) | language ids verified against the registry; `plaintext` when unregistered |
+| markdown | react-markdown + remark-gfm + rehype-highlight | rendered / source toggle |
+| text | shared line-number viewer, Monaco editor for edits | search, wrap, stats |
+| html | sandboxed `<iframe>` | rendered / source toggle |
+| word (`.docx`) | docx-preview | paragraph summary fallback |
+| spreadsheet (`.xlsx`, `.csv`, `.tsv`) | built-in OOXML/CSV readers | sheet tabs, row/column caps |
+| presentation (`.pptx`) | built-in OOXML reader | slide rail |
+| pdf | browser PDF viewer (`<object>`/`<iframe>`) | the engine ships and is hardened by the browser |
+| image / video / audio | native elements | zoom, rotate, playback rate, fullscreen |
+| archive (`.zip`) | built-in ZIP central-directory reader | entry listing, never executes content |
+
+The package only ships the engines it can load locally. `docx-preview` and Monaco
+are dynamic chunks: importing the package does not pull either into the host's
+initial bundle.
 
 ## Public API
 
@@ -101,6 +131,23 @@ kind needs before it mounts one:
 | `document.fullscreenElement` + fullscreen events | video fullscreen control | the button is hidden, playback is unaffected |
 | `navigator.clipboard` | the copy actions | the copy buttons degrade to a no-op rather than throwing |
 | `Intl.DateTimeFormat` | formatted sizes/timestamps | falls back to the runtime default locale |
+| Tailwind `@source` entry for this package | every component in this package | utility classes are not generated and the preview renders unstyled — see below |
+
+### Tailwind content sources (host requirement)
+
+This package ships Tailwind classes but no CSS file of its own (only the scoped
+Markdown stylesheet `markdownPreviewStyles.css`). A host must add this package's
+`src` directory to its Tailwind sources:
+
+```css
+@source "../packages/sdkwork-drive-pc-file-preview/src";
+```
+
+Auto content detection starts from the CSS file's directory, so packages outside
+it are invisible unless listed. When the entry is missing the build still
+succeeds — every class silently disappears and the preview renders as unstyled
+HTML. The Drive PC app lists this package (and the admin packages that mount it)
+in `apps/sdkwork-drive-pc/src/index.css`.
 
 Everything else (the kind registry, the OOXML model builders, the label merging) is pure
 and runs in Node as well; the test suite proves it under both `node` and `jsdom`.
@@ -120,17 +167,20 @@ and runs in Node as well; the test suite proves it under both `node` and `jsdom`
 
 ## Reusing it from the Drive console (recommended path)
 
-The Drive console (`sdkwork-drive-pc-file`) still ships its own `preview-modules/*`.
-Migrating it is not all-or-nothing:
+The Drive console (`sdkwork-drive-pc-file`) now mounts `FilePreviewSurface` for
+Markdown, HTML, code and OOXML documents through `createDriveFilePreviewResource`
+(`DriveFileService.readFileText` / `readFileBytes` / `saveFileText`). What still
+lives in the console is there for a reason:
 
-1. **Start with text/code.** It needs `readFileText`/`saveFileText` (already on
-   `DriveFileService`), gives the console the VS Code stack instead of a CDN Monaco, and
-   removes the largest duplication.
-2. **Then images/PDF/video/audio** via `resolveUrl` (presigned URLs already exist there).
-3. **Leave Office and archives for last**: the console's Office preview is a link card and
-   its archive preview lists/extracts *server-side* into Drive — a capability this package
-   deliberately does not have. Migrating those needs a new bytes API on `DriveFileService`,
-   and dropping the server-side extraction would be a feature regression.
+1. **PDF keeps its signing/resume actions** — the console's `PdfModule` posts a
+   metadata acknowledgement through `signPdfFile`, which is a Drive workflow, not
+   a rendering concern.
+2. **ZIP keeps server-side extraction** — `listArchiveEntries` / `extractArchiveEntries`
+   are App SDK operations; replacing them with an in-memory listing would drop a
+   capability.
+3. **Plain text keeps its editor module** (stats + find/replace). It now shares
+   the package's local Monaco bootstrap instead of letting `@monaco-editor/react`
+   fall back to the jsdelivr loader.
 
 ## Icon palette and contrast
 

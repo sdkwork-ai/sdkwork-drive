@@ -111,6 +111,10 @@ pub struct StorageProviderCapabilities {
     pub supports_server_side_encryption: bool,
     pub supports_storage_class: bool,
     pub supports_credential_rotation: bool,
+    /// Whether the vendor exposes bucket CORS through the S3 API.
+    pub supports_bucket_cors: bool,
+    /// Vendor's documented CORS rule ceiling (`0` when unsupported).
+    pub bucket_cors_max_rules: u16,
     pub supported_server_side_encryption_modes: Vec<String>,
     pub supported_storage_classes: Vec<String>,
 }
@@ -1349,6 +1353,7 @@ fn capabilities_for_provider(provider: &DriveStorageProvider) -> StorageProvider
             .iter()
             .map(|class| (*class).to_string())
             .collect::<Vec<_>>();
+        let bucket_cors = provider.provider_kind.bucket_cors_api_support();
         return StorageProviderCapabilities {
             provider_id: provider.id.clone(),
             provider_kind: provider.provider_kind.as_str().to_string(),
@@ -1358,6 +1363,8 @@ fn capabilities_for_provider(provider: &DriveStorageProvider) -> StorageProvider
             supports_server_side_encryption: !sse_modes.is_empty(),
             supports_storage_class: !storage_classes.is_empty(),
             supports_credential_rotation: true,
+            supports_bucket_cors: bucket_cors.supported,
+            bucket_cors_max_rules: bucket_cors.max_rules,
             supported_server_side_encryption_modes: sse_modes,
             supported_storage_classes: storage_classes,
         };
@@ -1371,6 +1378,8 @@ fn capabilities_for_provider(provider: &DriveStorageProvider) -> StorageProvider
         supports_server_side_encryption: false,
         supports_storage_class: false,
         supports_credential_rotation: false,
+        supports_bucket_cors: false,
+        bucket_cors_max_rules: 0,
         supported_server_side_encryption_modes: Vec::new(),
         supported_storage_classes: Vec::new(),
     }

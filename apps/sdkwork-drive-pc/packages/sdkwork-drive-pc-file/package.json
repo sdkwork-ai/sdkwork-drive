@@ -19,6 +19,7 @@
     "sdkwork-drive-pc-commons": "workspace:*",
     "sdkwork-drive-pc-transfer": "workspace:*",
     "sdkwork-drive-pc-core": "workspace:*",
+    "sdkwork-drive-pc-file-preview": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:",
     "lucide-react": "^0.546.0",

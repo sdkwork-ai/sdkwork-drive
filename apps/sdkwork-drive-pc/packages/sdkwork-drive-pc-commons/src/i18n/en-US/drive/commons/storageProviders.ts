@@ -645,6 +645,8 @@ export default {
   filePreviewActualSize: 'Actual size',
   filePreviewWrapLines: 'Wrap lines',
   filePreviewUnwrapLines: 'No wrap',
+  filePreviewRendered: 'Rendered',
+  filePreviewSource: 'Source',
   filePreviewCopy: 'Copy',
   filePreviewCopied: 'Copied',
   filePreviewSearch: 'Search',

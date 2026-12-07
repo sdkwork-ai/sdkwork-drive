@@ -2411,6 +2411,79 @@ describe('drive file service', () => {
     ).rejects.toThrow(/in-memory limit/);
   });
 
+  it('reads binary preview bytes through the same download grant and data-plane fetch', async () => {
+    const payload = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0xde, 0xad]);
+    const downloadFetch = vi.fn(async () =>
+      new Response(payload, {
+        status: 200,
+        headers: {
+          'Content-Type':
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        },
+      }),
+    ) as unknown as typeof fetch;
+    const { service } = createRemoteService(
+      {
+        'nodes.downloadUrls.retrieve': {
+          downloadUrl: 'https://drive.example.test/download/file-001',
+          signedSourceUrl: 'https://storage.example.test/file-001',
+          expiresAtEpochMs: 1_800_000_000_000,
+          method: 'GET',
+        },
+      },
+      undefined,
+      downloadFetch,
+    );
+
+    const content = await service.readFileBytes({
+      id: 'file-001',
+      name: 'report.docx',
+      type: 'file',
+      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      ownerId: 'Ada',
+    });
+
+    expect(Array.from(content.bytes)).toEqual([0x50, 0x4b, 0x03, 0x04, 0xde, 0xad]);
+    expect(content.contentType).toContain('wordprocessingml');
+    expect(content.downloadUrl).toBe('https://drive.example.test/download/file-001');
+  });
+
+  it('rejects binary preview when Content-Length exceeds the in-memory limit', async () => {
+    const downloadFetch = vi.fn(async () =>
+      new Response('x', {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'Content-Length': String(64 * 1024 * 1024),
+        },
+      }),
+    ) as unknown as typeof fetch;
+    const { service } = createRemoteService(
+      {
+        'nodes.downloadUrls.retrieve': {
+          downloadUrl: 'https://drive.example.test/download/file-001',
+          signedSourceUrl: 'https://storage.example.test/file-001',
+          expiresAtEpochMs: 1_800_000_000_000,
+          method: 'GET',
+        },
+      },
+      undefined,
+      downloadFetch,
+    );
+
+    await expect(
+      service.readFileBytes({
+        id: 'file-001',
+        name: 'huge.pptx',
+        type: 'file',
+        mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        ownerId: 'Ada',
+      }),
+    ).rejects.toThrow(/in-memory limit/);
+  });
+
   it('checks favorite status for the current page via favorites.check', async () => {
     const favoritesRequest = vi.fn(async (request: DriveAppSdkRequest) => {
       if (request.operationId === 'favorites.check') {

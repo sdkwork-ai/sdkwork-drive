@@ -20,7 +20,8 @@
     "lucide-react": "catalog:",
     "sdkwork-drive-pc-admin-core": "workspace:*",
     "sdkwork-drive-pc-commons": "workspace:*",
-    "sdkwork-drive-pc-core": "workspace:*"
+    "sdkwork-drive-pc-core": "workspace:*",
+    "sdkwork-drive-pc-file-preview": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.0.0",

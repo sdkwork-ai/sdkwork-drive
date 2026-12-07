@@ -627,6 +627,8 @@ export default {
   filePreviewActualSize: '原始尺寸',
   filePreviewWrapLines: '自动换行',
   filePreviewUnwrapLines: '不换行',
+  filePreviewRendered: '渲染效果',
+  filePreviewSource: '源码',
   filePreviewCopy: '复制',
   filePreviewCopied: '已复制',
   filePreviewSearch: '搜索',

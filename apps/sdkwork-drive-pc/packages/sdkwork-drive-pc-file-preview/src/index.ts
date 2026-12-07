@@ -47,8 +47,17 @@ export { CodeFilePreview } from './components/previews/CodeFilePreview';
 export type { CodeFilePreviewProps } from './components/previews/CodeFilePreview';
 export { ImageFilePreview } from './components/previews/ImageFilePreview';
 export type { ImageFilePreviewProps } from './components/previews/ImageFilePreview';
+export { HtmlFilePreview } from './components/previews/HtmlFilePreview';
+export type { HtmlFilePreviewProps } from './components/previews/HtmlFilePreview';
+export { MarkdownFilePreview } from './components/previews/MarkdownFilePreview';
+export type { MarkdownFilePreviewProps } from './components/previews/MarkdownFilePreview';
 export { PdfFilePreview } from './components/previews/PdfFilePreview';
 export type { PdfFilePreviewProps } from './components/previews/PdfFilePreview';
+export { PreviewViewModeSwitch } from './components/previews/PreviewViewModeSwitch';
+export type {
+  PreviewViewMode,
+  PreviewViewModeSwitchProps,
+} from './components/previews/PreviewViewModeSwitch';
 export { SlidesPreview } from './components/previews/SlidesPreview';
 export type { SlidesPreviewProps } from './components/previews/SlidesPreview';
 export { SpreadsheetPreview } from './components/previews/SpreadsheetPreview';
@@ -90,6 +99,8 @@ export {
   isBinaryKind,
   isDelimitedTextFile,
   isEditableKind,
+  isHtmlFile,
+  isMarkdownFile,
   isPreviewableKind,
   isTextLikeKind,
   monacoLanguageForFile,

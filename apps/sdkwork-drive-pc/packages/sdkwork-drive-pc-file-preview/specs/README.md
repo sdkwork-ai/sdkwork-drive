@@ -13,10 +13,17 @@ to two injected ports — `FilePreviewResource` for content and `FilePreviewLabe
 for copy — so a host mounts these components over its own service and its own
 dictionary without the package importing either.
 
+Rendering engines: Monaco (VS Code editor core) for code, `react-markdown` +
+`remark-gfm` + `rehype-highlight` for Markdown, a sandboxed iframe for HTML,
+`docx-preview` for Word, and built-in OOXML/CSV readers for spreadsheets and
+slides. Engines are lazy chunks; importing the package pulls none of them.
+
 ## Public API
 
 - `.`: preview kinds, the resource/label ports, the individual preview
   components, and `FilePreviewSurface`.
+- `./monaco`: `ensureMonacoConfigured()` for a host that mounts its own
+  `@monaco-editor/react` editor and must not fall back to the CDN loader.
 
 ## Verification
 

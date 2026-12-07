@@ -37,6 +37,9 @@ import type {
   SpaceBrowserActions,
   SpaceBrowserUploader,
 } from 'sdkwork-drive-pc-admin-operations';
+import type { DriveSpaceAdminView } from 'sdkwork-drive-pc-admin-operations';
+import { SpaceFilesDialog } from 'sdkwork-drive-pc-admin-operations';
+import { createSpaceBrowserDataSource } from 'sdkwork-drive-pc-admin-operations';
 import {
   createDriveAccountViewModel,
   signOutDriveAccount,
@@ -159,6 +162,14 @@ export default function App({ runtime }: { runtime: DriveRuntime }) {
    * once and later operator edits are not overwritten by a stale prop.
    */
   const [filesSpaceFilter, setFilesSpaceFilter] = useState<string | undefined>();
+  /**
+   * Space whose files are open in the full-screen inspector.
+   *
+   * "View files" used to navigate to the Files section, which dropped the
+   * operator out of the spaces list. The list now stays mounted behind a
+   * full-viewport dialog, matching the Cloud Router storage center.
+   */
+  const [filesDialogSpace, setFilesDialogSpace] = useState<DriveSpaceAdminView | null>(null);
 
   /**
    * Upload transport for the admin space browser.
@@ -468,10 +479,7 @@ export default function App({ runtime }: { runtime: DriveRuntime }) {
                   <SpacesAdminPage
                     backendSdkClient={runtime.admin.backend}
                     getSession={runtime.session.getSnapshot}
-                    onOpenFiles={(space) => {
-                      setFilesSpaceFilter(space.id);
-                      setActiveSection('admin-files');
-                    }}
+                    onOpenFiles={(space) => setFilesDialogSpace(space)}
                   />
                 ) : adminSectionAccess.files && activeSection === 'admin-files' ? (
                   <FilesAdminPage
@@ -479,6 +487,7 @@ export default function App({ runtime }: { runtime: DriveRuntime }) {
                     backendSdkClient={runtime.admin.backend}
                     getSession={runtime.session.getSnapshot}
                     initialSpaceId={filesSpaceFilter}
+                    previewFileService={runtime.services.fileService}
                     uploader={adminSpaceUploader}
                     actions={adminSpaceActions}
                   />
@@ -511,6 +520,27 @@ export default function App({ runtime }: { runtime: DriveRuntime }) {
                 runtimeMode={runtime.config.runtimeTarget}
                 appApiBaseUrl={runtime.config.appApiBaseUrl}
               />
+              {filesDialogSpace ? (
+                <SpaceFilesDialog
+                  actions={adminSpaceActions}
+                  currentUserId={sessionSnapshot.context?.actorId}
+                  dataSource={createSpaceBrowserDataSource({
+                    backendSdkClient: runtime.admin.backend,
+                  })}
+                  key={filesDialogSpace.id}
+                  onClose={() => setFilesDialogSpace(null)}
+                  previewFileService={runtime.services.fileService}
+                  space={{
+                    id: filesDialogSpace.id,
+                    displayName: filesDialogSpace.displayName,
+                    spaceType: filesDialogSpace.spaceType,
+                    ownerSubjectType: filesDialogSpace.ownerSubjectType,
+                    ownerSubjectId: filesDialogSpace.ownerSubjectId,
+                    lifecycleStatus: filesDialogSpace.lifecycleStatus,
+                  }}
+                  uploader={adminSpaceUploader}
+                />
+              ) : null}
             </div>
           </DriveAuthGate>
     </DriveRuntimeProvider>

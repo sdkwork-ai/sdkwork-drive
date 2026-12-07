@@ -350,6 +350,10 @@ pub(crate) struct StorageProviderCapabilitiesResponse {
     pub(crate) supports_server_side_encryption: bool,
     pub(crate) supports_storage_class: bool,
     pub(crate) supports_credential_rotation: bool,
+    /// Whether the vendor implements the S3 bucket CORS API.
+    pub(crate) supports_bucket_cors: bool,
+    /// Vendor's documented CORS rule ceiling (`0` when unsupported).
+    pub(crate) bucket_cors_max_rules: u16,
     pub(crate) supported_server_side_encryption_modes: Vec<String>,
     pub(crate) supported_storage_classes: Vec<String>,
 }

@@ -1,0 +1,305 @@
+/*
+ * Markdown 排版样式。
+ *
+ * 预览包不依赖宿主的 UI 基础库，也不用 `@tailwindcss/typography`（宿主未必装载它，
+ * 而且 `prose` 的整套规则会把「文件里写了什么」渲染成宿主的产品排版）。这里只定义
+ * 一份最小、自洽的文档排版：标题层级、段落、列表、引用、表格、代码与链接，深浅色
+ * 各一套。所有规则都收在 `.fpp-markdown` 作用域内，挂到任何宿主里都不会外溢。
+ */
+
+.fpp-markdown {
+  --fpp-md-text: #1f2937;
+  --fpp-md-muted: #6b7280;
+  --fpp-md-border: #e5e7eb;
+  --fpp-md-soft: #f3f4f6;
+  --fpp-md-link: #2563eb;
+  --fpp-md-code-bg: #f3f4f6;
+  color: var(--fpp-md-text);
+  font-size: 14px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.dark .fpp-markdown {
+  --fpp-md-text: #e5e7eb;
+  --fpp-md-muted: #9ca3af;
+  --fpp-md-border: #374151;
+  --fpp-md-soft: #1f2937;
+  --fpp-md-link: #93c5fd;
+  --fpp-md-code-bg: #1f2937;
+}
+
+.fpp-markdown > :first-child {
+  margin-top: 0;
+}
+
+.fpp-markdown h1,
+.fpp-markdown h2,
+.fpp-markdown h3,
+.fpp-markdown h4,
+.fpp-markdown h5,
+.fpp-markdown h6 {
+  color: var(--fpp-md-text);
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 1.6em 0 0.6em;
+}
+
+.fpp-markdown h1 {
+  border-bottom: 1px solid var(--fpp-md-border);
+  font-size: 1.6em;
+  padding-bottom: 0.3em;
+}
+
+.fpp-markdown h2 {
+  border-bottom: 1px solid var(--fpp-md-border);
+  font-size: 1.35em;
+  padding-bottom: 0.25em;
+}
+
+.fpp-markdown h3 {
+  font-size: 1.15em;
+}
+
+.fpp-markdown h4,
+.fpp-markdown h5,
+.fpp-markdown h6 {
+  font-size: 1em;
+}
+
+.fpp-markdown p,
+.fpp-markdown ul,
+.fpp-markdown ol,
+.fpp-markdown blockquote,
+.fpp-markdown table,
+.fpp-markdown pre {
+  margin: 0 0 1em;
+}
+
+.fpp-markdown ul,
+.fpp-markdown ol {
+  padding-left: 1.6em;
+}
+
+.fpp-markdown ul {
+  list-style: disc;
+}
+
+.fpp-markdown ol {
+  list-style: decimal;
+}
+
+.fpp-markdown li + li {
+  margin-top: 0.25em;
+}
+
+.fpp-markdown li > ul,
+.fpp-markdown li > ol {
+  margin-bottom: 0;
+  margin-top: 0.25em;
+}
+
+/* GFM task list：react-markdown 输出的是原生 checkbox。 */
+.fpp-markdown li.task-list-item {
+  list-style: none;
+  margin-left: -1.35em;
+}
+
+.fpp-markdown li.task-list-item input {
+  margin-right: 0.45em;
+  vertical-align: middle;
+}
+
+.fpp-markdown blockquote {
+  border-left: 3px solid var(--fpp-md-border);
+  color: var(--fpp-md-muted);
+  padding-left: 1em;
+}
+
+.fpp-markdown a {
+  color: var(--fpp-md-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.fpp-markdown strong {
+  font-weight: 600;
+}
+
+.fpp-markdown hr {
+  border: 0;
+  border-top: 1px solid var(--fpp-md-border);
+  margin: 1.6em 0;
+}
+
+.fpp-markdown img {
+  border-radius: 6px;
+  display: block;
+  height: auto;
+  max-width: 100%;
+}
+
+.fpp-markdown code {
+  background: var(--fpp-md-code-bg);
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.88em;
+  padding: 0.12em 0.35em;
+}
+
+.fpp-markdown pre {
+  background: var(--fpp-md-soft);
+  border: 1px solid var(--fpp-md-border);
+  border-radius: 8px;
+  line-height: 1.6;
+  overflow: auto;
+  padding: 12px 14px;
+}
+
+.fpp-markdown pre code {
+  background: transparent;
+  border-radius: 0;
+  font-size: 12.5px;
+  padding: 0;
+}
+
+.fpp-markdown table {
+  border-collapse: collapse;
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  width: max-content;
+}
+
+.fpp-markdown th,
+.fpp-markdown td {
+  border: 1px solid var(--fpp-md-border);
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.fpp-markdown th {
+  background: var(--fpp-md-soft);
+  font-weight: 600;
+}
+
+.fpp-markdown del {
+  color: var(--fpp-md-muted);
+}
+
+/* highlight.js 的 token 类名（rehype-highlight 输出）。 */
+.fpp-markdown .hljs-comment,
+.fpp-markdown .hljs-quote {
+  color: #6a737d;
+  font-style: italic;
+}
+
+.dark .fpp-markdown .hljs-comment,
+.dark .fpp-markdown .hljs-quote {
+  color: #8b949e;
+}
+
+.fpp-markdown .hljs-keyword,
+.fpp-markdown .hljs-selector-tag,
+.fpp-markdown .hljs-literal,
+.fpp-markdown .hljs-doctag,
+.fpp-markdown .hljs-formula {
+  color: #d73a49;
+}
+
+.dark .fpp-markdown .hljs-keyword,
+.dark .fpp-markdown .hljs-selector-tag,
+.dark .fpp-markdown .hljs-literal,
+.dark .fpp-markdown .hljs-doctag,
+.dark .fpp-markdown .hljs-formula {
+  color: #ff7b72;
+}
+
+.fpp-markdown .hljs-string,
+.fpp-markdown .hljs-regexp,
+.fpp-markdown .hljs-addition,
+.fpp-markdown .hljs-attribute,
+.fpp-markdown .hljs-meta-string {
+  color: #032f62;
+}
+
+.dark .fpp-markdown .hljs-string,
+.dark .fpp-markdown .hljs-regexp,
+.dark .fpp-markdown .hljs-addition,
+.dark .fpp-markdown .hljs-attribute,
+.dark .fpp-markdown .hljs-meta-string {
+  color: #a5d6ff;
+}
+
+.fpp-markdown .hljs-number,
+.fpp-markdown .hljs-variable,
+.fpp-markdown .hljs-template-variable,
+.fpp-markdown .hljs-type,
+.fpp-markdown .hljs-selector-attr,
+.fpp-markdown .hljs-selector-pseudo {
+  color: #005cc5;
+}
+
+.dark .fpp-markdown .hljs-number,
+.dark .fpp-markdown .hljs-variable,
+.dark .fpp-markdown .hljs-template-variable,
+.dark .fpp-markdown .hljs-type,
+.dark .fpp-markdown .hljs-selector-attr,
+.dark .fpp-markdown .hljs-selector-pseudo {
+  color: #79c0ff;
+}
+
+.fpp-markdown .hljs-title,
+.fpp-markdown .hljs-section,
+.fpp-markdown .hljs-selector-id {
+  color: #6f42c1;
+  font-weight: 600;
+}
+
+.dark .fpp-markdown .hljs-title,
+.dark .fpp-markdown .hljs-section,
+.dark .fpp-markdown .hljs-selector-id {
+  color: #d2a8ff;
+}
+
+.fpp-markdown .hljs-built_in,
+.fpp-markdown .hljs-symbol,
+.fpp-markdown .hljs-bullet,
+.fpp-markdown .hljs-link {
+  color: #e36209;
+}
+
+.dark .fpp-markdown .hljs-built_in,
+.dark .fpp-markdown .hljs-symbol,
+.dark .fpp-markdown .hljs-bullet,
+.dark .fpp-markdown .hljs-link {
+  color: #ffa657;
+}
+
+.fpp-markdown .hljs-name,
+.fpp-markdown .hljs-tag {
+  color: #22863a;
+}
+
+.dark .fpp-markdown .hljs-name,
+.dark .fpp-markdown .hljs-tag {
+  color: #7ee787;
+}
+
+.fpp-markdown .hljs-deletion {
+  background: #ffeef0;
+  color: #b31d28;
+}
+
+.dark .fpp-markdown .hljs-deletion {
+  background: #3c1618;
+  color: #ffa198;
+}
+
+.fpp-markdown .hljs-emphasis {
+  font-style: italic;
+}
+
+.fpp-markdown .hljs-strong {
+  font-weight: 600;
+}

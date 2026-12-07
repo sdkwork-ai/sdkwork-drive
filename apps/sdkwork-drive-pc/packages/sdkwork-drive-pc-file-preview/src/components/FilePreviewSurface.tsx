@@ -18,11 +18,14 @@ import { WordDocumentPreview } from './previews/WordDocumentPreview';
 import { SpreadsheetPreview } from './previews/SpreadsheetPreview';
 import { SlidesPreview } from './previews/SlidesPreview';
 import { ArchivePreview } from './previews/ArchivePreview';
+import { HtmlFilePreview } from './previews/HtmlFilePreview';
+import { MarkdownFilePreview } from './previews/MarkdownFilePreview';
 import { useFilePreviewContent } from '../hooks/useFilePreviewContent';
 import { useHostColorMode, type HostColorMode } from '../hooks/useHostColorMode';
 import {
   isDelimitedTextFile,
   isEditableKind,
+  isHtmlFile,
   resolveFilePreviewKind,
   type FilePreviewKind,
 } from '../kinds/filePreviewKind';
@@ -578,8 +581,49 @@ function PreviewBody({
         )
       ) : unsupportedPanel;
     case 'markdown':
-    case 'code':
       return content.status === 'text' ? (
+        <PreviewErrorBoundary
+          fallback={(retry) => (
+            <PreviewErrorPanel labels={labels} message={labels.parserUnavailableHint} onRetry={retry} />
+          )}
+        >
+          {viewMode === 'edit' && canEdit ? (
+            <React.Suspense fallback={<PreviewLoadingPanel labels={labels} />}>
+              <CodeFileEditor
+                colorMode={hostColorMode}
+                labels={labels}
+                name={name}
+                onChange={onDraftChange}
+                onSave={onSave}
+                saveError={saveError}
+                saveState={saveState}
+                value={draft ?? content.text}
+              />
+            </React.Suspense>
+          ) : (
+            <MarkdownFilePreview labels={labels} name={name} text={draft ?? content.text} />
+          )}
+        </PreviewErrorBoundary>
+      ) : (
+        unsupportedPanel
+      );
+    case 'code':
+      if (content.status !== 'text') {
+        return unsupportedPanel;
+      }
+      // HTML 先过网页渲染：用户点开 .html 想看的是页面，而不是一堆标签。
+      if (viewMode !== 'edit' && isHtmlFile(name)) {
+        return (
+          <PreviewErrorBoundary
+            fallback={(retry) => (
+              <PreviewErrorPanel labels={labels} message={labels.parserUnavailableHint} onRetry={retry} />
+            )}
+          >
+            <HtmlFilePreview labels={labels} name={name} text={draft ?? content.text} />
+          </PreviewErrorBoundary>
+        );
+      }
+      return (
         <PreviewErrorBoundary
           fallback={(retry) => (
             <PreviewErrorPanel labels={labels} message={labels.parserUnavailableHint} onRetry={retry} />
@@ -607,8 +651,6 @@ function PreviewBody({
             )}
           </React.Suspense>
         </PreviewErrorBoundary>
-      ) : (
-        unsupportedPanel
       );
     default:
       return unsupportedPanel;

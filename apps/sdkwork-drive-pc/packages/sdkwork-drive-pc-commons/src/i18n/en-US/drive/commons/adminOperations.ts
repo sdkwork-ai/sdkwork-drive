@@ -373,5 +373,6 @@ export default {
     renamePlaceholder: 'New name',
     filterOwnerAny: 'Any',
     filterOwnerMine: 'Uploaded by me',
+    filesDialogTitle: 'Space files',
   },
 };

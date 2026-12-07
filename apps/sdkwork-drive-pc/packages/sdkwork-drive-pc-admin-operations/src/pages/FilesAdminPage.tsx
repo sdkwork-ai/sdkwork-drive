@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { HardDrive, LoaderCircle, RefreshCw } from 'lucide-react';
 import type { DriveBackendSdkClient } from 'sdkwork-drive-pc-admin-core';
-import { isDriveRequestCancellationError, type SessionSnapshot } from 'sdkwork-drive-pc-core';
+import {
+  isDriveRequestCancellationError,
+  type DriveFileService,
+  type SessionSnapshot,
+} from 'sdkwork-drive-pc-core';
 import { createDriveOperationsAdminService } from '../services/driveOperationsAdminService';
 import type { DriveSpaceAdminView } from '../types/driveOperationsAdminTypes';
 import { createSpaceBrowserDataSource } from '../space-browser/spaceBrowserDataSource';
+import { createSpaceNodePreviewPort } from '../space-browser/spaceNodePreviewResource';
 import { SpaceFileBrowser } from '../space-browser/SpaceFileBrowser';
 import type {
   SpaceBrowserActions,
@@ -32,6 +37,13 @@ interface FilesAdminPageProps {
   uploader?: SpaceBrowserUploader;
   /** Optional CRUD transport; unsupported operations stay hidden. */
   actions?: SpaceBrowserActions;
+  /**
+   * 用户态文件服务：提供空间文件的内容读取通道。
+   *
+   * 管理平面只下放节点元数据，内容必须由宿主用自己的凭据去读。控制台传入
+   * `runtime.services.fileService`；省略时文件节点只打开元数据弹窗。
+   */
+  previewFileService?: DriveFileService;
 }
 
 /** One admin space page; the selector stays usable for tenants with many spaces. */
@@ -53,6 +65,7 @@ export function FilesAdminPage({
   initialSpaceId,
   uploader,
   actions,
+  previewFileService,
 }: FilesAdminPageProps) {
   const { t } = useTranslation();
   const service = useMemo(
@@ -62,6 +75,10 @@ export function FilesAdminPage({
   const dataSource = useMemo(
     () => createSpaceBrowserDataSource({ backendSdkClient }),
     [backendSdkClient],
+  );
+  const preview = useMemo(
+    () => (previewFileService ? createSpaceNodePreviewPort({ fileService: previewFileService }) : undefined),
+    [previewFileService],
   );
   const currentUserId = useMemo(() => {
     const session = getSession();
@@ -247,6 +264,7 @@ export function FilesAdminPage({
             actions={actions}
             currentUserId={currentUserId}
             key={browserSpace.id}
+            preview={preview}
             space={browserSpace}
             uploader={uploader}
           />

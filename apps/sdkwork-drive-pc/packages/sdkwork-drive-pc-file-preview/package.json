@@ -8,6 +8,10 @@
     ".": {
       "import": "./src/index.ts",
       "types": "./src/index.ts"
+    },
+    "./monaco": {
+      "import": "./src/monaco/setupMonaco.ts",
+      "types": "./src/monaco/setupMonaco.ts"
     }
   },
   "scripts": {
@@ -15,8 +19,12 @@
   },
   "dependencies": {
     "@monaco-editor/react": "^4.6.0",
+    "docx-preview": "0.4.1",
     "lucide-react": "catalog:",
-    "monaco-editor": "^0.55.1"
+    "monaco-editor": "^0.55.1",
+    "react-markdown": "catalog:",
+    "rehype-highlight": "7.0.2",
+    "remark-gfm": "4.0.1"
   },
   "peerDependencies": {
     "react": "^19.0.0",

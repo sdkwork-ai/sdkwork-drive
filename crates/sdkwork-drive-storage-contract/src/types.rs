@@ -47,6 +47,46 @@ pub enum DriveStorageProviderKind {
     Custom(String),
 }
 
+/// How one provider kind exposes bucket CORS over the S3 API.
+///
+/// Vendors are not interchangeable here: MinIO's S3 API does not implement the
+/// bucket CORS sub-resource at all (it serves every origin by default), and
+/// Google Cloud Storage only accepts CORS through its JSON API, refusing the S3
+/// `PutBucketCors` call. Offering the console action for those kinds produced a
+/// dead end no retry could fix, so support is a property of the vendor, exactly
+/// like its endpoint convention.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BucketCorsApiSupport {
+    /// Whether `GetBucketCors` / `PutBucketCors` / `DeleteBucketCors` work.
+    pub supported: bool,
+    /// Vendor's documented maximum rule count; `0` when unsupported.
+    pub max_rules: u16,
+    /// Why the vendor cannot be configured through this API, when known.
+    pub unsupported_reason: Option<&'static str>,
+    /// Where the operator must configure CORS instead, when known.
+    pub unsupported_hint: Option<&'static str>,
+}
+
+impl BucketCorsApiSupport {
+    const fn supported(max_rules: u16) -> Self {
+        Self {
+            supported: true,
+            max_rules,
+            unsupported_reason: None,
+            unsupported_hint: None,
+        }
+    }
+
+    const fn unsupported(reason: &'static str, hint: &'static str) -> Self {
+        Self {
+            supported: false,
+            max_rules: 0,
+            unsupported_reason: Some(reason),
+            unsupported_hint: Some(hint),
+        }
+    }
+}
+
 impl DriveStorageProviderKind {
     pub const CUSTOM_PREFIX: &'static str = "custom:";
 
@@ -116,6 +156,39 @@ impl DriveStorageProviderKind {
     /// `LocalFilesystem` is the only kind that does not.
     pub fn is_s3_compatible(&self) -> bool {
         !matches!(self, Self::LocalFilesystem)
+    }
+
+    /// Whether this vendor exposes bucket CORS over the S3 API, and its rule cap.
+    ///
+    /// Only vendors whose public compatibility matrix clearly says "not
+    /// supported" are refused here. A vendor whose support is merely
+    /// undocumented is attempted: it either succeeds, or its
+    /// `NotImplemented` answer is mapped to a conflict that names the vendor
+    /// console instead of pretending the platform broke.
+    pub fn bucket_cors_api_support(&self) -> BucketCorsApiSupport {
+        match self {
+            Self::LocalFilesystem => BucketCorsApiSupport::unsupported(
+                "local filesystem has no vendor bucket policy",
+                "local storage is served on the same origin and needs no CORS rule",
+            ),
+            Self::Minio => BucketCorsApiSupport::unsupported(
+                "MinIO does not implement the S3 bucket CORS API",
+                "MinIO serves every origin by default; to restrict origins, set MINIO_API_CORS_ALLOW_ORIGIN on the server",
+            ),
+            Self::GoogleCloudStorage => BucketCorsApiSupport::unsupported(
+                "Google Cloud Storage refuses the S3 bucket CORS API",
+                "configure bucket CORS with `gcloud storage buckets update --cors-file` or the Cloud Storage JSON API",
+            ),
+            // Aliyun documents a 20-rule ceiling; sending more returns
+            // `0034-00000006` with no rule index, which reads as a platform error.
+            Self::AliyunOss | Self::AlibabaCloudInternational => {
+                BucketCorsApiSupport::supported(20)
+            }
+            // S3, Tencent COS, Huawei OBS, Volcengine TOS and Baidu BOS all
+            // document 100 rules; the remaining compatible vendors share the S3
+            // shape. The cap is advisory: the vendor still validates the rest.
+            _ => BucketCorsApiSupport::supported(100),
+        }
     }
 
     pub fn try_from_str(raw: &str) -> Option<Self> {
@@ -1357,5 +1430,64 @@ mod vendor_capability_defaults_tests {
             "the operator must be told the supported alternative, got: {}",
             error.message
         );
+    }
+}
+
+#[cfg(test)]
+mod bucket_cors_support_tests {
+    use super::DriveStorageProviderKind;
+
+    #[test]
+    fn vendors_without_an_s3_cors_api_are_refused_with_guidance() {
+        for kind in [
+            DriveStorageProviderKind::LocalFilesystem,
+            DriveStorageProviderKind::Minio,
+            DriveStorageProviderKind::GoogleCloudStorage,
+        ] {
+            let label = format!("{kind:?}");
+            let support = kind.bucket_cors_api_support();
+            assert!(!support.supported, "{label} must not offer bucket CORS");
+            assert_eq!(support.max_rules, 0);
+            assert!(
+                support.unsupported_hint.is_some(),
+                "{label} must tell the operator where CORS is configured"
+            );
+        }
+    }
+
+    #[test]
+    fn rule_caps_follow_the_vendor_documentation() {
+        assert_eq!(
+            DriveStorageProviderKind::AliyunOss
+                .bucket_cors_api_support()
+                .max_rules,
+            20
+        );
+        assert_eq!(
+            DriveStorageProviderKind::AlibabaCloudInternational
+                .bucket_cors_api_support()
+                .max_rules,
+            20
+        );
+        for kind in [
+            DriveStorageProviderKind::S3Compatible,
+            DriveStorageProviderKind::TencentCos,
+            DriveStorageProviderKind::HuaweiObs,
+            DriveStorageProviderKind::VolcengineTos,
+            DriveStorageProviderKind::BaiduBos,
+            DriveStorageProviderKind::CloudflareR2,
+        ] {
+            let support = kind.bucket_cors_api_support();
+            assert_eq!(support.max_rules, 100);
+            assert!(support.supported);
+        }
+    }
+
+    #[test]
+    fn an_unknown_custom_vendor_is_attempted_rather_than_blocked() {
+        let support =
+            DriveStorageProviderKind::Custom("vendor".to_string()).bucket_cors_api_support();
+        assert!(support.supported);
+        assert_eq!(support.max_rules, 100);
     }
 }

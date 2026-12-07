@@ -1,3 +1,8 @@
+import type {
+  FilePreviewLabelsInput,
+  FilePreviewResource,
+} from 'sdkwork-drive-pc-file-preview';
+
 /**
  * Public contract of the space-scoped file browser.
  *
@@ -105,6 +110,20 @@ export interface SpaceBrowserDataSource {
   listNodes(query: SpaceBrowserListQuery): Promise<SpaceBrowserPage>;
 }
 
+/**
+ * 空间文件的预览通道。
+ *
+ * 管理平面只读节点元数据（对象 key 与厂商坐标不会下放），所以内容必须由宿主注入：
+ * drive 控制台用用户态 App SDK（`DriveFileService`）实现它，Cloud Router 可以用自己的
+ * 内容接口。缺省时点击文件仍然只打开元数据弹窗。
+ */
+export interface SpaceBrowserPreviewPort {
+  /** 为一个节点构造内容通道；返回 `null` 表示这个节点不预览（例如目录）。 */
+  createResource(node: SpaceBrowserNode): FilePreviewResource | null;
+  /** 预览文案覆盖；缺省用预览包的英文兜底。 */
+  labels?: FilePreviewLabelsInput;
+}
+
 export interface SpaceBrowserUploadProgress {
   uploadedBytes: number;
   totalBytes: number;
@@ -198,6 +217,8 @@ export interface SpaceFileBrowserProps {
   initialTrail?: SpaceBrowserCrumb[];
   /** Overrides the built-in metadata dialog for a file node. */
   onOpenFile?: (node: SpaceBrowserNode) => void;
+  /** 内置预览通道；省略时文件节点仍然只打开元数据弹窗。 */
+  preview?: SpaceBrowserPreviewPort;
   /**
    * Enables the upload affordance (button + drag-and-drop) when provided.
    * Omit it to render the browser as a pure read model.

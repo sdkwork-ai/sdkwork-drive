@@ -26,6 +26,8 @@ import {
   type SpaceBrowserFolderOption,
 } from './SpaceBrowserDialogs';
 import { SpaceNodeDetailDialog } from './SpaceNodeDetailDialog';
+import { SpaceFilePreviewDialog } from './SpaceFilePreviewDialog';
+import type { FilePreviewResource } from 'sdkwork-drive-pc-file-preview';
 import { formatSpaceBrowserBytes } from './spaceBrowserFormat';
 import type { SpaceFileFilter, SpaceFileTypeKind } from './spaceBrowserFilter';
 import {
@@ -145,6 +147,7 @@ export function SpaceFileBrowser({
   dataSource,
   initialTrail,
   onOpenFile,
+  preview,
   uploader,
   actions,
   currentUserId,
@@ -167,6 +170,10 @@ export function SpaceFileBrowser({
   const [error, setError] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [selectedNode, setSelectedNode] = useState<SpaceBrowserNode | null>(null);
+  const [previewState, setPreviewState] = useState<{
+    node: SpaceBrowserNode;
+    resource: FilePreviewResource;
+  } | null>(null);
   const [uploadTasks, setUploadTasks] = useState<UploadTask[]>([]);
   const [dragActive, setDragActive] = useState(false);
   const [toast, setToast] = useState<{
@@ -349,9 +356,17 @@ export function SpaceFileBrowser({
         onOpenFile(node);
         return;
       }
+      // 内置预览优先于元数据弹窗：点一个文件，首先想看的是内容。没有注入内容通道时
+      // 仍然退回元数据，管理端因此不会因为缺少预览通道而失去文件详情。
+      const resource = preview?.createResource(node) ?? null;
+      if (resource) {
+        setSelectedNode(null);
+        setPreviewState({ node, resource });
+        return;
+      }
       setSelectedNode(node);
     },
-    [onOpenFile, openFolder],
+    [onOpenFile, openFolder, preview],
   );
 
   const navigateRoot = useCallback(() => {
@@ -1406,6 +1421,15 @@ export function SpaceFileBrowser({
           node={selectedNode}
           onClose={() => setSelectedNode(null)}
           space={space}
+        />
+      ) : null}
+
+      {previewState ? (
+        <SpaceFilePreviewDialog
+          labels={preview?.labels}
+          node={previewState.node}
+          onClose={() => setPreviewState(null)}
+          resource={previewState.resource}
         />
       ) : null}
     </div>

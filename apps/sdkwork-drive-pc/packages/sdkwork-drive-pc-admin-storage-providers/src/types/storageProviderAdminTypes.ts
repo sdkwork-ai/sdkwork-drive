@@ -82,6 +82,10 @@ export interface StorageProviderCapabilitiesView {
   supportsServerSideEncryption: boolean;
   supportsStorageClass: boolean;
   supportsCredentialRotation: boolean;
+  /** Whether the vendor implements the S3 bucket CORS API. */
+  supportsBucketCors: boolean;
+  /** Vendor-documented CORS rule ceiling; `0` when unsupported. */
+  bucketCorsMaxRules: number;
   supportedServerSideEncryptionModes: string[];
   supportedStorageClasses: string[];
 }

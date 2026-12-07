@@ -198,6 +198,23 @@ export function isDelimitedTextFile(name: string): boolean {
   return extension === 'csv' || extension === 'tsv';
 }
 
+/**
+ * 可以按网页渲染的 HTML 文件。
+ *
+ * 只有真正的 HTML 扩展名才算：`.vue` / `.svelte` / `.jsx` 在 Monaco 里也许用 html
+ * 语言高亮，但它们不是完整文档，塞进 iframe 只会渲染出一段被当成标签的源码。
+ */
+export function isHtmlFile(name: string): boolean {
+  const extension = fileExtension(name);
+  return extension === 'html' || extension === 'htm' || extension === 'xhtml';
+}
+
+/** Markdown 文档（`.md` / `.markdown` / `.mdx`）。 */
+export function isMarkdownFile(name: string): boolean {
+  const extension = fileExtension(name);
+  return extension === 'md' || extension === 'markdown' || extension === 'mdx';
+}
+
 /** 媒体与 PDF 优先走宿主直链（避免整文件 base64 往返）。 */
 export function prefersDirectUrl(kind: FilePreviewKind): boolean {
   return kind === 'image' || kind === 'video' || kind === 'audio' || kind === 'pdf';

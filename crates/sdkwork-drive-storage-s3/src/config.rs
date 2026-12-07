@@ -123,6 +123,20 @@ impl S3ProviderProfile {
         )
     }
 
+    /// Maximum size of the `PutBucketCors` XML document this vendor accepts.
+    ///
+    /// Tencent COS and Huawei OBS cap the document at 64 KiB; Volcengine TOS and
+    /// Baidu BOS cap it at 20 KiB. Sending more returns a vendor-specific
+    /// "entity too large" error with no rule index, so the adapter refuses the
+    /// payload with a size message the operator can act on.
+    pub fn bucket_cors_max_payload_bytes(self) -> Option<usize> {
+        match self {
+            Self::TencentCos | Self::TencentCosInternational | Self::HuaweiObs => Some(64 * 1024),
+            Self::VolcengineTos | Self::BaiduBos => Some(20 * 1024),
+            _ => None,
+        }
+    }
+
     /// Account-level ("service") host the vendor answers its bucket inventory
     /// on, when that is not the regional endpoint a provider configuration
     /// stores.
@@ -710,6 +724,100 @@ impl Default for S3StoreConfig {
             server_side_encryption_mode: None,
             default_storage_class: None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cos_config() -> S3StoreConfig {
+        S3StoreConfig::from_provider_parts(
+            "tencent_cos",
+            "https://cos.ap-guangzhou.myqcloud.com",
+            Some("ap-guangzhou"),
+            "sdkwork-drive-cos-1253947560",
+            false,
+            Some("plain:test-key:test-secret"),
+            Some(true),
+        )
+        .expect("a COS configuration should build")
+    }
+
+    #[test]
+    fn a_cos_bucket_in_another_region_is_addressed_at_its_own_host() {
+        let config = cos_config();
+
+        // The console's bucket rows carry their own region; CORS for a bucket in
+        // ap-beijing must ask that region's host, not the configured one.
+        assert_eq!(
+            config.endpoint_for_region("ap-beijing"),
+            Some("https://cos.ap-beijing.myqcloud.com".to_string())
+        );
+        assert_eq!(config.endpoint_for_region("ap-guangzhou"), None);
+    }
+
+    #[test]
+    fn a_cos_account_inventory_uses_the_service_host() {
+        let config = cos_config();
+
+        assert_eq!(
+            config.provider_profile.service_endpoint(),
+            Some("https://service.cos.myqcloud.com")
+        );
+    }
+
+    #[test]
+    fn a_proxy_endpoint_is_never_rewritten_to_a_vendor_domain() {
+        let config = S3StoreConfig::from_provider_parts(
+            "tencent_cos",
+            "https://cos-proxy.internal",
+            Some("ap-guangzhou"),
+            "bucket-1253947560",
+            false,
+            Some("plain:test-key:test-secret"),
+            Some(true),
+        )
+        .expect("a proxy configuration should build");
+
+        assert_eq!(config.endpoint_for_region("ap-beijing"), None);
+    }
+
+    #[test]
+    fn cors_payload_limits_follow_the_vendor_documentation() {
+        assert_eq!(
+            cos_config()
+                .provider_profile
+                .bucket_cors_max_payload_bytes(),
+            Some(64 * 1024)
+        );
+
+        let tos = S3StoreConfig::from_provider_parts(
+            "volcengine_tos",
+            "https://tos-cn-beijing.volces.com",
+            Some("cn-beijing"),
+            "bucket",
+            false,
+            Some("plain:test-key:test-secret"),
+            Some(true),
+        )
+        .expect("a TOS configuration should build");
+        assert_eq!(
+            tos.provider_profile.bucket_cors_max_payload_bytes(),
+            Some(20 * 1024)
+        );
+
+        let aws = S3StoreConfig::from_provider_parts(
+            "s3_compatible",
+            "https://s3.us-east-1.amazonaws.com",
+            Some("us-east-1"),
+            "bucket",
+            false,
+            Some("plain:test-key:test-secret"),
+            Some(true),
+        )
+        .expect("an S3 configuration should build");
+        assert_eq!(aws.provider_profile.bucket_cors_max_payload_bytes(), None);
     }
 }
 

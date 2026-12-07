@@ -44,6 +44,10 @@ export interface FilePreviewLabels {
   actualSize: string;
   wrapLines: string;
   unwrapLines: string;
+  /** Markdown / HTML 的渲染视图（相对"源码视图"）。 */
+  rendered: string;
+  /** Markdown / HTML 的源码视图。 */
+  source: string;
   copy: string;
   copied: string;
   search: string;
@@ -120,6 +124,8 @@ export const DEFAULT_FILE_PREVIEW_LABELS: FilePreviewLabels = {
   actualSize: 'Actual size',
   wrapLines: 'Wrap lines',
   unwrapLines: 'No wrap',
+  rendered: 'Rendered',
+  source: 'Source',
   copy: 'Copy',
   copied: 'Copied',
   search: 'Search',

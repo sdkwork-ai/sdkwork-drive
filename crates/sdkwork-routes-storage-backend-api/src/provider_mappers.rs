@@ -72,6 +72,8 @@ pub(crate) fn map_storage_provider_capabilities(
         supports_server_side_encryption: capabilities.supports_server_side_encryption,
         supports_storage_class: capabilities.supports_storage_class,
         supports_credential_rotation: capabilities.supports_credential_rotation,
+        supports_bucket_cors: capabilities.supports_bucket_cors,
+        bucket_cors_max_rules: capabilities.bucket_cors_max_rules,
         supported_server_side_encryption_modes: capabilities.supported_server_side_encryption_modes,
         supported_storage_classes: capabilities.supported_storage_classes,
     }

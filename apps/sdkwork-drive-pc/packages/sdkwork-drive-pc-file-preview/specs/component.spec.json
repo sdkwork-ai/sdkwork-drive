@@ -53,7 +53,8 @@
   ],
   "contracts": {
     "publicExports": [
-      "."
+      ".",
+      "./monaco"
     ],
     "runtimeEntrypoints": [],
     "routeManifest": null,

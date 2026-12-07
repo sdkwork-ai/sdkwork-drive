@@ -18,6 +18,10 @@ aws-smithy-types.workspace = true
 aws-smithy-xml.workspace = true
 aws-types.workspace = true
 futures-util.workspace = true
+# Tencent COS (and other S3-compatible vendors) require `Content-MD5` on
+# `PutBucketCors`; the AWS SDK emits a CRC32 checksum instead, so the digest of
+# the exact payload is computed here and sent explicitly.
+md-5 = "0.11"
 sdkwork-drive-storage-contract.workspace = true
 # `time` bounds the best-effort per-bucket region lookup; without it a vendor
 # that stalls on `GetBucketLocation` would hold the whole account inventory.

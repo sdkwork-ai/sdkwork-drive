@@ -8,6 +8,8 @@ export { SpacesAdminPage } from './pages/SpacesAdminPage';
 export { FilesAdminPage } from './pages/FilesAdminPage';
 export { DownloadPackagesAdminPage } from './pages/DownloadPackagesAdminPage';
 export { SpaceFileBrowser } from './space-browser/SpaceFileBrowser';
+export { SpaceFilesDialog } from './space-browser/SpaceFilesDialog';
+export type { SpaceFilesDialogProps } from './space-browser/SpaceFilesDialog';
 export { createSpaceBrowserDataSource } from './space-browser/spaceBrowserDataSource';
 export type {
   SpaceBrowserCategory,
@@ -32,3 +34,4 @@ export type {
   SpaceBrowserViewMode,
   SpaceFileBrowserProps,
 } from './space-browser/types';
+export type { DriveSpaceAdminView } from './types/driveOperationsAdminTypes';

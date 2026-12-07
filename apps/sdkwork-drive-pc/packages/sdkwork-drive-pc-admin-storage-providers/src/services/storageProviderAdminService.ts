@@ -1464,6 +1464,10 @@ function responseToCapabilities(response: unknown): StorageProviderCapabilitiesV
     supportsServerSideEncryption: booleanField(record, 'supportsServerSideEncryption') ?? false,
     supportsStorageClass: booleanField(record, 'supportsStorageClass') ?? false,
     supportsCredentialRotation: booleanField(record, 'supportsCredentialRotation') ?? false,
+    // Absent on an older backend: fall back to the historical "attempt it"
+    // behaviour so the console does not hide a feature during a rolling upgrade.
+    supportsBucketCors: booleanField(record, 'supportsBucketCors') ?? true,
+    bucketCorsMaxRules: numberField(record, 'bucketCorsMaxRules') ?? 100,
     supportedServerSideEncryptionModes: stringArrayField(record, 'supportedServerSideEncryptionModes'),
     supportedStorageClasses: stringArrayField(record, 'supportedStorageClasses'),
   };

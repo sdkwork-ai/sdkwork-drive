@@ -3836,6 +3836,7 @@ dependencies = [
  "aws-smithy-xml",
  "aws-types",
  "futures-util",
+ "md-5",
  "sdkwork-drive-storage-contract",
  "tokio",
 ]
@@ -4252,7 +4253,9 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
+ "base64 0.22.1",
  "http",
+ "md-5",
  "sdkwork-drive-config",
  "sdkwork-drive-contract",
  "sdkwork-drive-http",

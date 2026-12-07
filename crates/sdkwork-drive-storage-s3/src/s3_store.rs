@@ -14,7 +14,9 @@ use aws_sdk_s3::{Client, Config};
 use aws_smithy_runtime_api::box_error::BoxError;
 use aws_smithy_runtime_api::client::interceptors::context::BeforeTransmitInterceptorContextMut;
 use aws_smithy_runtime_api::client::runtime_components::RuntimeComponents;
+use aws_smithy_types::base64;
 use aws_smithy_types::config_bag::ConfigBag;
+use aws_smithy_xml::encode::XmlWriter;
 use aws_types::region::Region;
 use futures_util::stream::{self, StreamExt};
 use sdkwork_drive_storage_contract::{
@@ -498,6 +500,76 @@ impl S3DriveObjectStore {
         }
     }
 
+    /// Serialize a CORS configuration exactly as the SDK's `PutBucketCors`
+    /// payload serializer does.
+    ///
+    /// `Content-MD5` must describe the bytes actually put on the wire, and the
+    /// SDK does not expose its serializer. This mirrors the generated
+    /// serializer element-for-element (same namespace, same field order), so the
+    /// digest computed from this value matches the body the SDK sends. The
+    /// integration test pins the resulting XML and header.
+    fn serialize_cors_configuration(configuration: &CorsConfiguration) -> Vec<u8> {
+        let mut out = String::new();
+        {
+            let mut writer = XmlWriter::new(&mut out);
+            let root = writer
+                .start_el("CORSConfiguration")
+                .write_ns("http://s3.amazonaws.com/doc/2006-03-01/", None);
+            let mut scope = root.finish();
+            for rule in &configuration.cors_rules {
+                let mut rule_scope = scope.start_el("CORSRule").finish();
+                if let Some(id) = rule.id.as_deref() {
+                    rule_scope.start_el("ID").finish().data(id);
+                }
+                if let Some(headers) = rule.allowed_headers.as_ref() {
+                    for header in headers {
+                        rule_scope
+                            .start_el("AllowedHeader")
+                            .finish()
+                            .data(header.as_str());
+                    }
+                }
+                for method in &rule.allowed_methods {
+                    rule_scope
+                        .start_el("AllowedMethod")
+                        .finish()
+                        .data(method.as_str());
+                }
+                for origin in &rule.allowed_origins {
+                    rule_scope
+                        .start_el("AllowedOrigin")
+                        .finish()
+                        .data(origin.as_str());
+                }
+                if let Some(headers) = rule.expose_headers.as_ref() {
+                    for header in headers {
+                        rule_scope
+                            .start_el("ExposeHeader")
+                            .finish()
+                            .data(header.as_str());
+                    }
+                }
+                if let Some(max_age) = rule.max_age_seconds {
+                    let mut encoder = aws_smithy_types::primitive::Encoder::from(max_age);
+                    rule_scope
+                        .start_el("MaxAgeSeconds")
+                        .finish()
+                        .data(encoder.encode());
+                }
+                rule_scope.finish();
+            }
+            scope.finish();
+        }
+        out.into_bytes()
+    }
+
+    /// `Content-MD5` value for a `PutBucketCors` payload.
+    fn cors_content_md5(payload: &[u8]) -> String {
+        use md5::{Digest, Md5};
+
+        base64::encode(Md5::digest(payload).as_slice())
+    }
+
     /// Whether a failed `GetBucketCors` means "this bucket has no CORS policy".
     ///
     /// The typed service code is authoritative. A code-less `404` is accepted as
@@ -551,6 +623,11 @@ impl S3DriveObjectStore {
             DriveObjectStoreErrorKind::RateLimited
         } else if code.contains("accessdenied") || code.contains("forbidden") {
             DriveObjectStoreErrorKind::PermissionDenied
+        } else if code.contains("notimplemented") || code.contains("notsupported") {
+            // A vendor that does not implement the sub-resource (for example a
+            // bucket CORS call on a service that only supports its own admin
+            // API) is a capability gap, not a platform failure.
+            DriveObjectStoreErrorKind::NotSupported
         } else if code.contains("timeout") || code.contains("requesttimeout") {
             DriveObjectStoreErrorKind::Timeout
         } else if code.contains("unavailable")
@@ -1017,10 +1094,28 @@ impl DriveObjectStore for S3DriveObjectStore {
                 format!("invalid CORS configuration: {error}"),
             )
         })?;
+        // Tencent COS rejects PutBucketCors without `Content-MD5` ("Missing
+        // required header for this request: Content-MD5"). The AWS SDK's
+        // flexible-checksum layer sends CRC32 instead, so the MD5 of the exact
+        // serialized body is attached here.
+        let payload = Self::serialize_cors_configuration(&configuration);
+        if let Some(limit) = self.config.provider_profile.bucket_cors_max_payload_bytes() {
+            if payload.len() > limit {
+                return Err(DriveObjectStoreError::new(
+                    DriveObjectStoreErrorKind::InvalidRequest,
+                    format!(
+                        "CORS configuration is {} bytes; this storage vendor accepts at most {limit} bytes",
+                        payload.len()
+                    ),
+                ));
+            }
+        }
+        let content_md5 = Self::cors_content_md5(&payload);
         self.client
             .put_bucket_cors()
             .bucket(bucket)
             .cors_configuration(configuration)
+            .content_md5(content_md5)
             .send()
             .await
             .map_err(|error| Self::map_sdk_error(error, "put bucket CORS failed"))?;
@@ -1369,6 +1464,45 @@ mod tests {
     use super::normalize_bucket_location;
     use super::*;
     use aws_smithy_runtime_api::client::result::ConnectorError;
+
+    #[test]
+    fn cors_payload_serializer_matches_the_sdk_shape() {
+        // The digest is computed from this exact string, so a serialization
+        // drift would make every COS PutBucketCors fail with a bad digest.
+        let rule = CorsRule::builder()
+            .id("desktop-upload")
+            .allowed_headers("*")
+            .allowed_methods("PUT")
+            .allowed_methods("GET")
+            .allowed_origins("dsh-app://app")
+            .expose_headers("ETag")
+            .max_age_seconds(3600)
+            .build()
+            .expect("cors rule should build");
+        let configuration = CorsConfiguration::builder()
+            .cors_rules(rule)
+            .build()
+            .expect("cors configuration should build");
+
+        let payload = S3DriveObjectStore::serialize_cors_configuration(&configuration);
+
+        assert_eq!(
+            String::from_utf8(payload).expect("payload is utf-8"),
+            "<CORSConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">\
+             <CORSRule><ID>desktop-upload</ID><AllowedHeader>*</AllowedHeader>\
+             <AllowedMethod>PUT</AllowedMethod><AllowedMethod>GET</AllowedMethod>\
+             <AllowedOrigin>dsh-app://app</AllowedOrigin><ExposeHeader>ETag</ExposeHeader>\
+             <MaxAgeSeconds>3600</MaxAgeSeconds></CORSRule></CORSConfiguration>"
+        );
+    }
+
+    #[test]
+    fn cors_content_md5_matches_the_standard_empty_vector() {
+        assert_eq!(
+            S3DriveObjectStore::cors_content_md5(b""),
+            "1B2M2Y8AsgTpgAmY7PhCfg=="
+        );
+    }
 
     #[test]
     fn keeps_the_region_a_vendor_reports() {
