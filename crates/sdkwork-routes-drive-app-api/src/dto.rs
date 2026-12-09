@@ -1,4 +1,5 @@
 use sdkwork_drive_workspace_service::domain::upload::DriveUploadSession;
+use sdkwork_drive_workspace_service::domain::upload_usage::DriveUploadRecord;
 use sdkwork_drive_workspace_service::domain::uploader::{DriveUploadItem, DriveUploadPart};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -1213,6 +1214,89 @@ pub struct QuotaSummaryResponse {
     pub object_count: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quota_bytes: Option<i64>,
+}
+
+/// Deployment-owned scan-to-upload entry published to clients.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanUploadConfigResponse {
+    /// `h5` or `miniprogram`; tells the client which template the QR code uses.
+    pub entry_mode: String,
+    /// Landing URL template for the H5 page; `{token}`, `{spaceId}`, `{nodeId}`
+    /// and `{purpose}` are substituted by the client.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub landing_url_template: Option<String>,
+    /// Landing URL template that opens the WeChat mini program.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mini_program_landing_url_template: Option<String>,
+    /// int64 wire field (API_SPEC §13.6): serialized as a decimal string.
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub ttl_seconds: i64,
+    /// int64 wire field (API_SPEC §13.6): serialized as a decimal string.
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub max_image_bytes: i64,
+}
+
+impl From<crate::scan_upload_config::ScanUploadConfig> for ScanUploadConfigResponse {
+    fn from(config: crate::scan_upload_config::ScanUploadConfig) -> Self {
+        Self {
+            entry_mode: config.entry_mode.as_str().to_string(),
+            landing_url_template: config.landing_url_template,
+            mini_program_landing_url_template: config.mini_program_landing_url_template,
+            ttl_seconds: config.ttl_seconds,
+            max_image_bytes: config.max_image_bytes,
+        }
+    }
+}
+
+/// Bytes and upload count currently attributed to the caller.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadUsageSummaryResponse {
+    /// int64 wire field (API_SPEC §13.6): serialized as a decimal string.
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub used_bytes: i64,
+    /// int64 wire field (API_SPEC §13.6): serialized as a decimal string.
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub upload_count: i64,
+}
+
+/// One upload history row for the caller.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadRecordResponse {
+    pub id: String,
+    pub file_name: String,
+    pub content_type: String,
+    /// int64 wire field (API_SPEC §13.6): serialized as a decimal string.
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub content_length: i64,
+    pub status: String,
+    pub space_id: String,
+    pub node_id: String,
+    pub app_resource_type: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scene: Option<String>,
+    /// int64 wire field (API_SPEC §13.6): serialized as a decimal string.
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub created_at_epoch_ms: i64,
+}
+
+impl From<DriveUploadRecord> for UploadRecordResponse {
+    fn from(record: DriveUploadRecord) -> Self {
+        Self {
+            id: record.id,
+            file_name: record.file_name,
+            content_type: record.content_type,
+            content_length: record.content_length,
+            status: record.status,
+            space_id: record.space_id,
+            node_id: record.node_id,
+            app_resource_type: record.app_resource_type,
+            scene: record.scene,
+            created_at_epoch_ms: record.created_at_epoch_ms,
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]

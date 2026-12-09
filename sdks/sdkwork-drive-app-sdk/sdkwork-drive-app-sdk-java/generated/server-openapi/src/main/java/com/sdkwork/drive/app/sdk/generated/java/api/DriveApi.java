@@ -706,6 +706,25 @@ public class DriveApi {
         return client.convertValue(raw, new TypeReference<WebsiteSyncActivationHttpResponse>() {});
     }
 
+    public ScanUploadConfigHttpResponse scanUploadConfigRetrieve() throws Exception {
+        Object raw = client.get(ApiPaths.appPath("/drive/scan_upload/config"));
+        return client.convertValue(raw, new TypeReference<ScanUploadConfigHttpResponse>() {});
+    }
+
+    public UploadRecordListHttpResponse uploadsList(String pageSize, String pageToken) throws Exception {
+        String query = buildQueryString(List.of(
+            new QueryParameterSpec("page_size", pageSize, "form", true, false, null),
+            new QueryParameterSpec("page_token", pageToken, "form", true, false, null)
+        ));
+        Object raw = client.get(ApiPaths.appendQueryString(ApiPaths.appPath("/drive/uploads"), query));
+        return client.convertValue(raw, new TypeReference<UploadRecordListHttpResponse>() {});
+    }
+
+    public UploadUsageSummaryHttpResponse uploadsUsageRetrieve() throws Exception {
+        Object raw = client.get(ApiPaths.appPath("/drive/uploads/usage"));
+        return client.convertValue(raw, new TypeReference<UploadUsageSummaryHttpResponse>() {});
+    }
+
     private record PathParameterSpec(String name, String style, boolean explode) {}
 
     private static String serializePathParameter(Object value, PathParameterSpec spec) {

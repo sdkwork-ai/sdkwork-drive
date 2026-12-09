@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "appId": "sdkwork-drive-pc",
+  "declarations": [
+    {
+      "appResourceType": "drive.scan_upload",
+      "appResourceIdKind": "application",
+      "scene": "drive-scan-upload",
+      "source": "sdkwork-drive-mini-program",
+      "uploadProfileCode": "image",
+      "retention": "long_term",
+      "purpose": "Image uploaded from WeChat mini program after scanning a Drive scan-upload QR code."
+    }
+  ]
+}

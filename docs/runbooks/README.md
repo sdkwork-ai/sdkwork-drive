@@ -6,6 +6,7 @@ Operational runbooks for SDKWork Drive production and disaster recovery.
 | --- | --- |
 | [drive-production-operations.md](drive-production-operations.md) | Health probes, rate limits, tracing, upload policy |
 | [drive-backup-disaster-recovery.md](drive-backup-disaster-recovery.md) | PostgreSQL backup, object storage, release rollback |
+| [scan-upload-acceptance.md](scan-upload-acceptance.md) / [scan-upload-acceptance.en.md](scan-upload-acceptance.en.md) | 扫码上传验收：二维码、H5/微信小程序、取回、用量与清理 |
 
 See `../../sdkwork-specs/DOCUMENTATION_SPEC.md` section 2.
 

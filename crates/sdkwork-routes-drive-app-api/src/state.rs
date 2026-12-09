@@ -1,5 +1,6 @@
 use crate::constants::DEFAULT_DOWNLOAD_PUBLIC_BASE_URL;
 use crate::runtime_sandbox_roots::{discover_runtime_sandbox_roots, RuntimeSandboxRoot};
+use crate::scan_upload_config::ScanUploadConfig;
 use sdkwork_drive_object_runtime::DriveObjectStoreRuntime;
 use sqlx::PgPool;
 use std::sync::Arc;
@@ -9,6 +10,8 @@ pub struct AppState {
     pub pool: PgPool,
     pub download_public_base_url: String,
     pub runtime_sandbox_roots: Arc<[RuntimeSandboxRoot]>,
+    /// Deployment-owned scan-to-upload entry (landing URL template, limits).
+    pub scan_upload_config: ScanUploadConfig,
     /// Shared provider -> object store pipeline.
     ///
     /// The app surface holds it so upload signing, download signing, content
@@ -25,6 +28,7 @@ impl AppState {
             pool,
             download_public_base_url: DEFAULT_DOWNLOAD_PUBLIC_BASE_URL.to_string(),
             runtime_sandbox_roots: Arc::from([]),
+            scan_upload_config: ScanUploadConfig::from_env(),
         }
     }
 
@@ -42,6 +46,7 @@ impl AppState {
             pool,
             download_public_base_url: download_public_base_url.into(),
             runtime_sandbox_roots,
+            scan_upload_config: ScanUploadConfig::from_env(),
         }
     }
 }

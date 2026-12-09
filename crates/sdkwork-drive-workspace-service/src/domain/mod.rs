@@ -17,6 +17,7 @@ pub mod storage_migration;
 pub mod storage_provider;
 pub mod storage_provider_kind;
 pub mod upload;
+pub mod upload_usage;
 pub mod uploader;
 pub mod website_root;
 pub mod website_sync;

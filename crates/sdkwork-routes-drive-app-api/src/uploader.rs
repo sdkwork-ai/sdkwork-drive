@@ -1,6 +1,7 @@
 use crate::app_context::DriveRequestContext;
 use crate::dto::{FlexibleI64, PrepareUploaderUploadRequest};
 use crate::error::{problem, validation_problem, ProblemDetail, SdkWorkResultCode};
+use crate::scan_upload_config::ScanUploadConfig;
 use crate::time::current_epoch_ms;
 use axum::http::StatusCode;
 use axum::Json;
@@ -78,6 +79,38 @@ pub(crate) fn prepare_uploader_command(
             .map(FlexibleI64::into_i64)
             .unwrap_or_else(current_epoch_ms),
     })
+}
+
+/// The declared app resource type of the phone scan-upload pages.
+const SCAN_UPLOAD_APP_RESOURCE_TYPE: &str = "drive.scan_upload";
+
+/**
+ * Enforce the deployment's scan-upload limits on the uploader prepare.
+ *
+ * The app API publishes `maxImageBytes` to clients, but a client must not be
+ * able to ignore it: a scan upload is always an image bounded by the deployment
+ * configuration, whatever the caller declares.
+ */
+pub(crate) fn enforce_scan_upload_limits(
+    config: &ScanUploadConfig,
+    command: &PrepareUploaderUploadCommand,
+) -> Result<(), (StatusCode, Json<ProblemDetail>)> {
+    if command.app_resource_type.trim() != SCAN_UPLOAD_APP_RESOURCE_TYPE {
+        return Ok(());
+    }
+    let content_type = command.content_type.trim().to_ascii_lowercase();
+    if !content_type.starts_with("image/") {
+        return Err(validation_problem(
+            "scan uploads must be image content types",
+        ));
+    }
+    if command.content_length <= 0 || command.content_length > config.max_image_bytes {
+        return Err(validation_problem(&format!(
+            "scan upload size must be in range [1, {}] bytes",
+            config.max_image_bytes
+        )));
+    }
+    Ok(())
 }
 
 fn resolve_uploader_actor(

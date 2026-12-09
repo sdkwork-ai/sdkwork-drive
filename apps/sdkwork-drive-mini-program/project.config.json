@@ -1,0 +1,26 @@
+{
+  "miniprogramRoot": "dist/",
+  "compileType": "miniprogram",
+  "appid": "touristappid",
+  "projectname": "sdkwork-drive-mini-program",
+  "setting": {
+    "es6": true,
+    "minified": true,
+    "urlCheck": false,
+    "postcss": false,
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "useCompilerPlugins": [],
+    "packNpmManually": false,
+    "packNpmRelationList": []
+  },
+  "simulatorPluginLibVersion": {},
+  "packOptions": {
+    "ignore": [
+      { "type": "folder", "value": "src" },
+      { "type": "folder", "value": "scripts" },
+      { "type": "folder", "value": "specs" },
+      { "type": "folder", "value": "node_modules" }
+    ]
+  }
+}

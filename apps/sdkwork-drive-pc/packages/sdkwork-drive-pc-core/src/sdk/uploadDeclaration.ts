@@ -53,7 +53,24 @@ export const DRIVE_PC_EDITOR_DOCUMENT_UPLOAD = {
 } as const satisfies DrivePcUploadDeclarationEntry;
 
 /** Every declared upload purpose for this application. */
+export const DRIVE_PC_IMAGE_SCAN_UPLOAD_APP_RESOURCE_TYPE = "drive.scan_upload" as const;
+export const DRIVE_PC_IMAGE_SCAN_UPLOAD_SCENE = "drive-scan-upload" as const;
+export const DRIVE_PC_IMAGE_SCAN_UPLOAD_SOURCE = "sdkwork-drive-pc" as const;
+
+/** Image uploaded from a phone by scanning a Drive scan-upload QR code. */
+export const DRIVE_PC_IMAGE_SCAN_UPLOAD = {
+  appResourceIdKind: DRIVE_PC_APP_RESOURCE_ID_KIND,
+  appResourceType: "drive.scan_upload",
+  purpose: "Image uploaded from a phone by scanning a Drive scan-upload QR code.",
+  retention: DRIVE_PC_RETENTION,
+  scene: "drive-scan-upload",
+  source: "sdkwork-drive-pc",
+  uploadProfileCode: "image",
+} as const satisfies DrivePcUploadDeclarationEntry;
+
+/** Every declared upload purpose for this application. */
 export const DRIVE_PC_UPLOAD_DECLARATIONS: readonly DrivePcUploadDeclarationEntry[] = [
   DRIVE_PC_FILE_BROWSER_ENTRY_UPLOAD,
   DRIVE_PC_EDITOR_DOCUMENT_UPLOAD,
+  DRIVE_PC_IMAGE_SCAN_UPLOAD,
 ];

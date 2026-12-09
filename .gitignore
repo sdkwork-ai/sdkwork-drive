@@ -91,6 +91,9 @@ _tmp_*
 **/.turbo/
 **/.cache/
 
+# WeChat DevTools per-developer project settings (never committed)
+**/project.private.config.json
+
 
 # SDKWork local-only and generated artifacts
 .env

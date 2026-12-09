@@ -247,6 +247,15 @@ fn build_business_router_layers_with_asset_surface(
         )
         .route("/app/v3/api/drive/quotas/summary", get(get_quota_summary))
         .route(
+            "/app/v3/api/drive/scan_upload/config",
+            get(get_scan_upload_config),
+        )
+        .route("/app/v3/api/drive/uploads", get(list_user_uploads))
+        .route(
+            "/app/v3/api/drive/uploads/usage",
+            get(get_user_upload_usage),
+        )
+        .route(
             "/app/v3/api/drive/nodes/{node_id}/favorite",
             put(set_favorite).delete(unset_favorite),
         )

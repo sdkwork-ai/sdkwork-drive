@@ -163,3 +163,10 @@ export type { DriveWatchChannelListData } from './drive-watch-channel-list-data'
 export type { DriveNodeContentHttpResponse } from './drive-node-content-http-response';
 export type { DriveNodeContentData } from './drive-node-content-data';
 export type { DriveNodeContent } from './drive-node-content';
+export type { ScanUploadConfig } from './scan-upload-config';
+export type { ScanUploadConfigHttpResponse } from './scan-upload-config-http-response';
+export type { UploadUsageSummary } from './upload-usage-summary';
+export type { UploadUsageSummaryHttpResponse } from './upload-usage-summary-http-response';
+export type { UploadRecord } from './upload-record';
+export type { UploadRecordListData } from './upload-record-list-data';
+export type { UploadRecordListHttpResponse } from './upload-record-list-http-response';

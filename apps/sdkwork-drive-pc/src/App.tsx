@@ -3,6 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import {
   SettingsModal,
   SystemSidebar,
+  formatDriveBytes,
+  type DriveUploadUsageView,
   type SettingsTab,
 } from 'sdkwork-drive-pc-commons';
 import {
@@ -136,6 +138,9 @@ const DownloadPackagesAdminPage = React.lazy(() =>
 const SdkworkIamAuthRoutes = React.lazy(() =>
   import('@sdkwork/auth-pc-react').then((module) => ({ default: module.SdkworkIamAuthRoutes })),
 );
+const ScanUploadPage = React.lazy(() =>
+  import('./pages/ScanUploadPage').then((module) => ({ default: module.ScanUploadPage })),
+);
 
 export default function App({ runtime }: { runtime: DriveRuntime }) {
   const location = useLocation();
@@ -148,10 +153,17 @@ export default function App({ runtime }: { runtime: DriveRuntime }) {
     () => parseShareLinkClaimToken(location.pathname),
     [location.pathname],
   );
+  // The mobile scan-to-upload page is a standalone surface: it keeps the same
+  // runtime and auth gate but replaces the desktop shell with a phone layout.
+  const isScanUploadPath = useMemo(
+    () => location.pathname === '/scan-upload' || location.pathname.startsWith('/scan-upload/'),
+    [location.pathname],
+  );
   const setActiveSection = useCallback((section: DriveSection) => {
     navigate(driveSectionToPath(section));
   }, [navigate]);
   const [sessionSnapshot, setSessionSnapshot] = useState(() => runtime.session.getSnapshot());
+  const [myUploads, setMyUploads] = useState<DriveUploadUsageView | undefined>(undefined);
   const [storageSummary, setStorageSummary] = useState<DriveStorageSummary | undefined>();
   const [storageSummaryUnavailable, setStorageSummaryUnavailable] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -254,6 +266,56 @@ export default function App({ runtime }: { runtime: DriveRuntime }) {
   );
 
   useEffect(() => runtime.session.subscribe(setSessionSnapshot), [runtime.session]);
+
+  // Load the signed-in user's upload usage and recent history when the
+  // settings dialog opens, so the storage tab can show what their uploads
+  // occupy. The projection is user-scoped on the server.
+  useEffect(() => {
+    if (!isSettingsOpen) {
+      return undefined;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [usage, page] = await Promise.all([
+          runtime.sdk.app.request<{ usedBytes?: string; uploadCount?: string }>({
+            operationId: 'uploads.usage.retrieve',
+          }),
+          runtime.sdk.app.request<{
+            items?: Array<{
+              id?: string;
+              fileName?: string;
+              contentLength?: string;
+              createdAtEpochMs?: string;
+              status?: string;
+            }>;
+          }>({ operationId: 'uploads.list', query: { page_size: '5' } }),
+        ]);
+        if (cancelled) {
+          return;
+        }
+        setMyUploads({
+          usedBytesLabel: formatDriveBytes(Number(usage?.usedBytes ?? '0')),
+          uploadCount: Number(usage?.uploadCount ?? '0'),
+          recent: (page?.items ?? []).map((item) => ({
+            id: item.id ?? '',
+            fileName: item.fileName ?? '',
+            sizeLabel: formatDriveBytes(Number(item.contentLength ?? '0')),
+            createdAtLabel: new Date(Number(item.createdAtEpochMs ?? '0')).toLocaleString(),
+            status: item.status ?? '',
+          })),
+        });
+      } catch (error) {
+        console.error(error);
+        if (!cancelled) {
+          setMyUploads({ usedBytesLabel: '--', uploadCount: 0, recent: [], unavailable: true });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isSettingsOpen, runtime]);
 
   useEffect(() => {
     if (isDriveAuthRoute(location.pathname)) {
@@ -416,6 +478,11 @@ export default function App({ runtime }: { runtime: DriveRuntime }) {
             authRoutes={authRoutes}
             session={runtime.session}
           >
+            {isScanUploadPath ? (
+              <React.Suspense fallback={<DriveWorkspaceFallback />}>
+                <ScanUploadPage />
+              </React.Suspense>
+            ) : (
             <div className="flex h-dvh min-h-0 w-full min-w-0 overflow-hidden text-[#333] dark:text-[#eee] select-none font-sans bg-[#f5f5f5] dark:bg-[#111]">
               <SystemSidebar
                 activeSection={activeSection}
@@ -519,6 +586,7 @@ export default function App({ runtime }: { runtime: DriveRuntime }) {
                 onSignOut={handleSignOut}
                 runtimeMode={runtime.config.runtimeTarget}
                 appApiBaseUrl={runtime.config.appApiBaseUrl}
+                myUploads={myUploads}
               />
               {filesDialogSpace ? (
                 <SpaceFilesDialog
@@ -542,6 +610,7 @@ export default function App({ runtime }: { runtime: DriveRuntime }) {
                 />
               ) : null}
             </div>
+            )}
           </DriveAuthGate>
     </DriveRuntimeProvider>
   );

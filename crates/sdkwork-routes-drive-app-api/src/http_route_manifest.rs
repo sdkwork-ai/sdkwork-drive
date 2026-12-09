@@ -353,6 +353,24 @@ const HTTP_ROUTES: &[HttpRoute] = &[
     ),
     HttpRoute::dual_token(
         HttpMethod::Get,
+        "/app/v3/api/drive/scan_upload/config",
+        "drive-app-api",
+        "scanUpload.config.retrieve",
+    ),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/app/v3/api/drive/uploads",
+        "drive-app-api",
+        "uploads.list",
+    ),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/app/v3/api/drive/uploads/usage",
+        "drive-app-api",
+        "uploads.usage.retrieve",
+    ),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
         "/app/v3/api/drive/recent",
         "drive-app-api",
         "recent.list",

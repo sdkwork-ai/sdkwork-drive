@@ -30,6 +30,9 @@ entries:
   - id: drive-backup-disaster-recovery
     path: docs/runbooks/drive-backup-disaster-recovery.md
     kind: runbook
+  - id: scan-upload-acceptance
+    path: docs/runbooks/scan-upload-acceptance.md
+    kind: runbook
   - id: releases
     path: docs/releases/README.md
     kind: release

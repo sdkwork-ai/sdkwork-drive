@@ -15,6 +15,8 @@ The repository root `agent.app.config.json` governs the primary application mani
 | Directory | Surface role | Runnable | Purpose | Entry |
 | --- | --- | --- | --- | --- |
 | sdkwork-drive-pc | pc | yes | SDKWork Drive pc application root. | [README](sdkwork-drive-pc/README.md) |
+| sdkwork-drive-mini-program | mini-program | yes | WeChat mini-program scan-to-upload page for the Drive scan session. | [README](sdkwork-drive-mini-program/README.md) |
+| sdkwork-drive-common | shared | no | Shared mobile/desktop packages and upload declarations (not a runnable app). | [packages](sdkwork-drive-common/packages) |
 
 ## Allowed Content
 

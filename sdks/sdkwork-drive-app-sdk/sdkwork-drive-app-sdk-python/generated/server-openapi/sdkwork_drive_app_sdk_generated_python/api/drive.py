@@ -1,6 +1,6 @@
 from typing import Any, Dict, List, Optional
 from ..http_client import HttpClient
-from ..models import ActivateWebsiteGenerationRequest, ApplyNodeLabelRequest, ArchiveEntryListHttpResponse, ChangeListHttpResponse, CheckFavoriteNodesRequest, ClaimShareLinkHttpResponse, CompleteUploadSessionRequest, CopyNodeRequest, CreateCommentReplyRequest, CreateCommentRequest, CreateDownloadGrantRequest, CreateDownloadPackageRequest, CreateDownloadUrlHttpResponse, CreateDownloadUrlRequest, CreateDriveSandboxDirectoryRequest, CreateDriveSandboxFileRequest, CreateFileHttpResponse, CreateFileRequest, CreateFolderRequest, CreatePermissionRequest, CreateShareLinkHttpResponse, CreateShareLinkRequest, CreateShortcutRequest, CreateSpaceRequest, CreateUploadSessionRequest, CreateWatchChannelRequest, CreateWebsiteRootRequest, CreateWebsiteSyncRequest, DownloadPackageHttpResponse, DriveCommentHttpResponse, DriveCommentListHttpResponse, DriveCommentReplyHttpResponse, DriveCommentReplyListHttpResponse, DriveNodeContentHttpResponse, DriveNodeHttpResponse, DriveNodeListHttpResponse, DriveNodePropertyHttpResponse, DriveNodePropertyListHttpResponse, DrivePermissionHttpResponse, DrivePermissionListHttpResponse, DriveSandboxEntryHttpResponse, DriveSandboxEntryListHttpResponse, DriveSandboxFileContentHttpResponse, DriveSandboxMutationCommandHttpResponse, DriveSandboxVolumeListHttpResponse, DriveSpaceHttpResponse, DriveSpaceListHttpResponse, DriveUploadSessionHttpResponse, DriveWatchChannelHttpResponse, DriveWatchChannelListHttpResponse, EffectivePermissionListHttpResponse, EmptyTrashHttpResponse, EmptyTrashRequest, ExtractArchiveEntriesHttpResponse, ExtractArchiveEntriesRequest, FavoriteNodeHttpResponse, FavoriteNodeRequest, FileVersionHttpResponse, FileVersionListHttpResponse, MarkUploaderPartUploadedRequest, MoveNodeRequest, NodeCapabilitiesHttpResponse, NodeCommandRequest, NodeLabelHttpResponse, NodeLabelListHttpResponse, NodePathHttpResponse, PrepareUploaderUploadHttpResponse, PrepareUploaderUploadRequest, PresignedUploadPartHttpResponse, PresignUploadPartRequest, PurgeDriveSandboxEntryRequest, QuotaSummaryHttpResponse, SdkWorkApiResponse, SetNodePropertyRequest, ShareLinkHttpResponse, ShareLinkListHttpResponse, StartPageTokenHttpResponse, StopWatchChannelHttpResponse, StopWatchChannelRequest, UpdateCommentReplyRequest, UpdateCommentRequest, UpdateDriveSandboxEntryRequest, UpdateDriveSandboxFileContentRequest, UpdateNodeRequest, UpdatePermissionRequest, UpdateShareLinkRequest, UpdateSpaceRequest, UploaderUploadPartHttpResponse, WebsiteGenerationActivationHttpResponse, WebsiteRootHttpResponse, WebsiteRootListHttpResponse, WebsiteSyncActivationHttpResponse, WebsiteSyncHttpResponse, WebsiteSyncVersionRequest
+from ..models import ActivateWebsiteGenerationRequest, ApplyNodeLabelRequest, ArchiveEntryListHttpResponse, ChangeListHttpResponse, CheckFavoriteNodesRequest, ClaimShareLinkHttpResponse, CompleteUploadSessionRequest, CopyNodeRequest, CreateCommentReplyRequest, CreateCommentRequest, CreateDownloadGrantRequest, CreateDownloadPackageRequest, CreateDownloadUrlHttpResponse, CreateDownloadUrlRequest, CreateDriveSandboxDirectoryRequest, CreateDriveSandboxFileRequest, CreateFileHttpResponse, CreateFileRequest, CreateFolderRequest, CreatePermissionRequest, CreateShareLinkHttpResponse, CreateShareLinkRequest, CreateShortcutRequest, CreateSpaceRequest, CreateUploadSessionRequest, CreateWatchChannelRequest, CreateWebsiteRootRequest, CreateWebsiteSyncRequest, DownloadPackageHttpResponse, DriveCommentHttpResponse, DriveCommentListHttpResponse, DriveCommentReplyHttpResponse, DriveCommentReplyListHttpResponse, DriveNodeContentHttpResponse, DriveNodeHttpResponse, DriveNodeListHttpResponse, DriveNodePropertyHttpResponse, DriveNodePropertyListHttpResponse, DrivePermissionHttpResponse, DrivePermissionListHttpResponse, DriveSandboxEntryHttpResponse, DriveSandboxEntryListHttpResponse, DriveSandboxFileContentHttpResponse, DriveSandboxMutationCommandHttpResponse, DriveSandboxVolumeListHttpResponse, DriveSpaceHttpResponse, DriveSpaceListHttpResponse, DriveUploadSessionHttpResponse, DriveWatchChannelHttpResponse, DriveWatchChannelListHttpResponse, EffectivePermissionListHttpResponse, EmptyTrashHttpResponse, EmptyTrashRequest, ExtractArchiveEntriesHttpResponse, ExtractArchiveEntriesRequest, FavoriteNodeHttpResponse, FavoriteNodeRequest, FileVersionHttpResponse, FileVersionListHttpResponse, MarkUploaderPartUploadedRequest, MoveNodeRequest, NodeCapabilitiesHttpResponse, NodeCommandRequest, NodeLabelHttpResponse, NodeLabelListHttpResponse, NodePathHttpResponse, PrepareUploaderUploadHttpResponse, PrepareUploaderUploadRequest, PresignedUploadPartHttpResponse, PresignUploadPartRequest, PurgeDriveSandboxEntryRequest, QuotaSummaryHttpResponse, ScanUploadConfigHttpResponse, SdkWorkApiResponse, SetNodePropertyRequest, ShareLinkHttpResponse, ShareLinkListHttpResponse, StartPageTokenHttpResponse, StopWatchChannelHttpResponse, StopWatchChannelRequest, UpdateCommentReplyRequest, UpdateCommentRequest, UpdateDriveSandboxEntryRequest, UpdateDriveSandboxFileContentRequest, UpdateNodeRequest, UpdatePermissionRequest, UpdateShareLinkRequest, UpdateSpaceRequest, UploaderUploadPartHttpResponse, UploadRecordListHttpResponse, UploadUsageSummaryHttpResponse, WebsiteGenerationActivationHttpResponse, WebsiteRootHttpResponse, WebsiteRootListHttpResponse, WebsiteSyncActivationHttpResponse, WebsiteSyncHttpResponse, WebsiteSyncVersionRequest
 
 def _append_query_string(path: str, raw_query_string: str) -> str:
     query = raw_query_string.lstrip('?')
@@ -274,6 +274,8 @@ class DriveApi:
         self.upload_sessions = DriveUploadSessionsApi(client)
         self.uploader = DriveUploaderApi(client)
         self.watch_channels = DriveWatchChannelsApi(client)
+        self.scan_upload = DriveScanUploadApi(client)
+        self.uploads = DriveUploadsApi(client)
 
 
 class DriveChangesApi:
@@ -1131,3 +1133,46 @@ class DriveWatchChannelsApi:
     def stop(self, channel_id: str, body: StopWatchChannelRequest) -> StopWatchChannelHttpResponse:
         """Stop a Drive watch channel"""
         return self._client.post(f"/app/v3/api/drive/watch_channels/{serialize_path_parameter(channel_id, {'name': 'channelId', 'style': 'simple', 'explode': False})}/stop", json=body)
+
+class DriveScanUploadApi:
+    """drive drive.scan_upload API client."""
+
+    def __init__(self, client: HttpClient):
+        self._client = client
+        self.config = DriveScanUploadConfigApi(client)
+
+
+class DriveScanUploadConfigApi:
+    """drive drive.scan_upload.config API client."""
+
+    def __init__(self, client: HttpClient):
+        self._client = client
+
+
+    def retrieve(self) -> ScanUploadConfigHttpResponse:
+        return self._client.get(f"/app/v3/api/drive/scan_upload/config")
+
+class DriveUploadsApi:
+    """drive drive.uploads API client."""
+
+    def __init__(self, client: HttpClient):
+        self._client = client
+        self.usage = DriveUploadsUsageApi(client)
+
+
+    def list(self, page_size: Optional[str] = None, page_token: Optional[str] = None) -> UploadRecordListHttpResponse:
+        query = build_query_string([
+            {'name': 'page_size', 'value': page_size, 'style': 'form', 'explode': True, 'allow_reserved': False},
+            {'name': 'page_token', 'value': page_token, 'style': 'form', 'explode': True, 'allow_reserved': False},
+        ])
+        return self._client.get(_append_query_string(f"/app/v3/api/drive/uploads", query))
+
+class DriveUploadsUsageApi:
+    """drive drive.uploads.usage API client."""
+
+    def __init__(self, client: HttpClient):
+        self._client = client
+
+
+    def retrieve(self) -> UploadUsageSummaryHttpResponse:
+        return self._client.get(f"/app/v3/api/drive/uploads/usage")

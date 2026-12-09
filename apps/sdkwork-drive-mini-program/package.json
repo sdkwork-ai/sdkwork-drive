@@ -1,0 +1,22 @@
+{
+  "name": "sdkwork-drive-mini-program",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "SDKWork Drive WeChat mini-program scan-to-upload page.",
+  "scripts": {
+    "build": "node scripts/build-mini-program.mjs",
+    "dev": "node scripts/build-mini-program.mjs --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --import tsx scripts/self-test.mjs"
+  },
+  "dependencies": {
+    "@sdkwork/drive-app-sdk": "workspace:*",
+    "@sdkwork/iam-app-sdk": "workspace:*",
+    "@sdkwork/sdk-common": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.1",
+    "typescript": "catalog:"
+  }
+}

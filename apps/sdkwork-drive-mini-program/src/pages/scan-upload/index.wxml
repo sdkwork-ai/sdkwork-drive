@@ -1,0 +1,38 @@
+<view class="page">
+  <view class="card">
+    <view class="title">扫码上传</view>
+    <view class="hint">{{message}}</view>
+
+    <view wx:if="{{previewPath}}" class="preview">
+      <image src="{{previewPath}}" mode="aspectFit" class="preview-image" />
+    </view>
+
+    <view wx:if="{{phase === 'uploading'}}" class="progress">
+      <view class="progress-track">
+        <view class="progress-bar" style="width: {{progress}}%"></view>
+      </view>
+    </view>
+
+    <view wx:if="{{phase === 'done'}}" class="success">上传成功，请回到电脑端继续。</view>
+
+    <view class="actions">
+      <button
+        wx:if="{{configured && (phase === 'ready' || phase === 'uploading' || phase === 'done')}}"
+        class="button secondary"
+        bindtap="chooseImage"
+      >
+        选择图片
+      </button>
+      <button
+        wx:if="{{configured && phase === 'ready' && previewPath}}"
+        class="button primary"
+        bindtap="upload"
+      >
+        上传
+      </button>
+      <button wx:if="{{phase === 'done'}}" class="button secondary" bindtap="close">
+        完成
+      </button>
+    </view>
+  </view>
+</view>

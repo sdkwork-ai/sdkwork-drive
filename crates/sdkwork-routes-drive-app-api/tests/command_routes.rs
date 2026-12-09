@@ -3218,6 +3218,570 @@ async fn uploader_prepare_anonymous_target_space_requires_public_writer_share_to
 }
 
 #[tokio::test]
+async fn scan_upload_session_end_to_end_records_user_usage() {
+    let (s3_endpoint, _captured_requests) = start_s3_mock_server().await;
+    let Some((pool, _database_guard)) = sdkwork_drive_test_support::postgres_test_database().await
+    else {
+        return;
+    };
+
+    let tenant = "tenant-scan-e2e";
+    let app_id = "drive-scan-e2e";
+    sqlx::query(
+        "INSERT INTO dr_drive_storage_provider (
+            id, provider_kind, name, endpoint_url, region, bucket, path_style,
+            strict_tls, credential_ref, server_side_encryption_mode, default_storage_class,
+            status, version, created_by, updated_by
+        ) VALUES (
+            'provider-scan-e2e', 's3_compatible', 'Scan E2E S3',
+            $1, 'us-east-1', 'bucket-s3', TRUE, FALSE,
+            'plain:test-access-key:test-secret-key', 'AES256', 'STANDARD',
+            'active', 1, 'admin-scan-e2e', 'admin-scan-e2e'
+        )",
+    )
+    .bind(&s3_endpoint)
+    .execute(&pool)
+    .await
+    .expect("storage provider should be seeded");
+    sqlx::query(
+        "INSERT INTO dr_drive_space (
+            id, tenant_id, owner_subject_type, owner_subject_id, space_type,
+            display_name, lifecycle_status, version, created_by, updated_by
+        ) VALUES (
+            'space-scan-e2e', $1, 'user', 'user-scan-pc', 'app_upload',
+            'Scan E2E Space', 'active', 1, 'user-scan-pc', 'user-scan-pc'
+        )",
+    )
+    .bind(tenant)
+    .execute(&pool)
+    .await
+    .expect("space should be seeded");
+    sqlx::query(
+        "INSERT INTO dr_drive_node (
+            id, tenant_id, space_id, parent_node_id, node_type, node_name,
+            content_state, lifecycle_status, version, created_by, updated_by
+        ) VALUES (
+            'folder-scan-e2e', $1, 'space-scan-e2e', NULL, 'folder', 'Scan Inbox',
+            'empty', 'active', 1, 'user-scan-pc', 'user-scan-pc'
+        )",
+    )
+    .bind(tenant)
+    .execute(&pool)
+    .await
+    .expect("folder should be seeded");
+    sqlx::query(
+        "INSERT INTO dr_drive_storage_provider_binding (
+            id, tenant_id, space_id, provider_id, binding_scope, purpose,
+            storage_root_prefix, lifecycle_status, version, created_by, updated_by
+        ) VALUES (
+            'binding-scan-e2e', $1, 'space-scan-e2e', 'provider-scan-e2e',
+            'space', 'primary', 'scan-e2e', 'active', 1, 'admin-scan-e2e', 'admin-scan-e2e'
+        )",
+    )
+    .bind(tenant)
+    .execute(&pool)
+    .await
+    .expect("space storage binding should be seeded");
+    sqlx::query(
+        "INSERT INTO dr_drive_node_share_link (
+            id, tenant_id, node_id, token_hash, role, expires_at_epoch_ms,
+            download_limit, download_count, lifecycle_status, version,
+            created_by, updated_by
+        ) VALUES (
+            'share-scan-e2e', $1, 'folder-scan-e2e', $2, 'writer', 1800000000000,
+            NULL, 0, 'active', 1, 'user-scan-pc', 'user-scan-pc'
+        )",
+    )
+    .bind(tenant)
+    .bind(drive_share_token_hash("scan-e2e-share-token"))
+    .execute(&pool)
+    .await
+    .expect("writer share link should be seeded");
+    // Expired writer link and a reader link: both must refuse the upload.
+    sqlx::query(
+        "INSERT INTO dr_drive_node_share_link (
+            id, tenant_id, node_id, token_hash, role, expires_at_epoch_ms,
+            download_limit, download_count, lifecycle_status, version,
+            created_by, updated_by
+        ) VALUES
+        ('share-scan-expired', $1, 'folder-scan-e2e', $2, 'writer', 1600000000000,
+         NULL, 0, 'active', 1, 'user-scan-pc', 'user-scan-pc'),
+        ('share-scan-reader', $1, 'folder-scan-e2e', $3, 'reader', 1800000000000,
+         NULL, 0, 'active', 1, 'user-scan-pc', 'user-scan-pc')",
+    )
+    .bind(tenant)
+    .bind(drive_share_token_hash("scan-e2e-expired-token"))
+    .bind(drive_share_token_hash("scan-e2e-reader-token"))
+    .execute(&pool)
+    .await
+    .expect("expired and reader share links should be seeded");
+
+    let app = common::test_router_with_pool(pool.clone());
+
+    // The deployment publishes its scan-upload entry to clients.
+    let config_response = app
+        .clone()
+        .oneshot(common::authed_get(
+            "/app/v3/api/drive/scan_upload/config",
+            tenant,
+            "user-scan-pc",
+            app_id,
+        ))
+        .await
+        .expect("scan upload config request should be handled");
+    assert_eq!(config_response.status(), StatusCode::OK);
+    let config_payload: serde_json::Value = serde_json::from_slice(
+        &to_bytes(config_response.into_body(), usize::MAX)
+            .await
+            .expect("config body should be read"),
+    )
+    .expect("config body should be json");
+    let config_item = &common::envelope_data(&config_payload)["item"];
+    assert_eq!(config_item["entryMode"], "h5");
+    assert_eq!(config_item["ttlSeconds"], "600");
+    assert_eq!(config_item["maxImageBytes"], "20971520");
+
+    // The phone claims the writer share link first, which is what the H5 /
+    // mini-program page does after sign-in: the claim grants the signed-in
+    // scanner write access to the folder, so both prepare and complete pass
+    // the node ACL even when the scanner is not the space owner.
+    let claim_response = app
+        .clone()
+        .oneshot(common::authed_post_json(
+            "/app/v3/api/drive/share_links/scan-e2e-share-token/claim",
+            tenant,
+            "user-scan-phone",
+            app_id,
+            Body::from("{}"),
+        ))
+        .await
+        .expect("share link claim should be handled");
+    assert!(
+        claim_response.status().is_success(),
+        "claim body: {}",
+        String::from_utf8_lossy(
+            &to_bytes(claim_response.into_body(), usize::MAX)
+                .await
+                .expect("claim body should be read"),
+        ),
+    );
+
+    // The phone uploads into the desktop-created folder through the writer
+    // share token while signed in, exactly like the H5 / mini-program page.
+    let now_epoch_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("clock should be after the epoch")
+        .as_millis()
+        .to_string();
+    let prepare_response = app
+        .clone()
+        .oneshot(common::authed_post_json(
+            "/app/v3/api/drive/uploader/uploads",
+            tenant,
+            "user-scan-phone",
+            app_id,
+            Body::from(format!(
+                r#"{{
+                    "id":"upload-item-scan-e2e",
+                    "taskId":"task-scan-e2e",
+                    "appResourceType":"drive.scan_upload",
+                    "appResourceId":"folder-scan-e2e",
+                    "scene":"drive-scan-upload",
+                    "source":"scan-e2e",
+                    "uploadProfileCode":"image",
+                    "fileFingerprint":"fp-scan-e2e",
+                    "originalFileName":"scan.png",
+                    "contentType":"image/png",
+                    "contentLength":"12",
+                    "chunkSizeBytes":"12",
+                    "spaceId":"space-scan-e2e",
+                    "parentNodeId":"folder-scan-e2e",
+                    "shareToken":"scan-e2e-share-token",
+                    "nowEpochMs":"{now_epoch_ms}"
+                }}"#,
+            )),
+        ))
+        .await
+        .expect("uploader prepare should be handled");
+    let prepare_status = prepare_response.status();
+    let prepare_body_bytes = to_bytes(prepare_response.into_body(), usize::MAX)
+        .await
+        .expect("prepare body should be read");
+    assert_eq!(
+        prepare_status,
+        StatusCode::CREATED,
+        "prepare must accept the signed-in uploader with the writer share token; body: {}",
+        String::from_utf8_lossy(&prepare_body_bytes),
+    );
+    let prepare_payload: serde_json::Value = serde_json::from_slice(&prepare_body_bytes)
+        .expect("prepare body should be json");
+    let session_id = common::envelope_data(&prepare_payload)["uploadSession"]["id"]
+        .as_str()
+        .expect("prepare should return the upload session id")
+        .to_string();
+
+    let complete_response = app
+        .clone()
+        .oneshot(common::authed_post_json(
+            &format!("/app/v3/api/drive/upload_sessions/{session_id}/complete"),
+            tenant,
+            "user-scan-phone",
+            app_id,
+            Body::from(
+                r#"{
+                    "uploadId":"mock-s3-upload-id",
+                    "contentType":"image/png",
+                    "contentLength":"12",
+                    "checksumSha256Hex":"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                    "parts":[{"partNo":1,"etag":"etag-scan-e2e-1"}]
+                }"#,
+            ),
+        ))
+        .await
+        .expect("uploader complete should be handled");
+    assert_eq!(
+        complete_response.status(),
+        StatusCode::OK,
+        "complete body: {}",
+        String::from_utf8_lossy(
+            &to_bytes(complete_response.into_body(), usize::MAX)
+                .await
+                .expect("complete body should be read"),
+        ),
+    );
+
+    // The uploader's own usage and history see the completed upload.
+    let usage_response = app
+        .clone()
+        .oneshot(common::authed_get(
+            "/app/v3/api/drive/uploads/usage",
+            tenant,
+            "user-scan-phone",
+            app_id,
+        ))
+        .await
+        .expect("usage request should be handled");
+    assert_eq!(usage_response.status(), StatusCode::OK);
+    let usage_payload: serde_json::Value = serde_json::from_slice(
+        &to_bytes(usage_response.into_body(), usize::MAX)
+            .await
+            .expect("usage body should be read"),
+    )
+    .expect("usage body should be json");
+    let usage_item = &common::envelope_data(&usage_payload)["item"];
+    assert_eq!(usage_item["usedBytes"], "12");
+    assert_eq!(usage_item["uploadCount"], "1");
+
+    let history_response = app
+        .clone()
+        .oneshot(common::authed_get(
+            "/app/v3/api/drive/uploads",
+            tenant,
+            "user-scan-phone",
+            app_id,
+        ))
+        .await
+        .expect("history request should be handled");
+    assert_eq!(history_response.status(), StatusCode::OK);
+    let history_payload: serde_json::Value = serde_json::from_slice(
+        &to_bytes(history_response.into_body(), usize::MAX)
+            .await
+            .expect("history body should be read"),
+    )
+    .expect("history body should be json");
+    let history_items = common::envelope_data(&history_payload)["items"]
+        .as_array()
+        .expect("history should expose items");
+    assert_eq!(history_items.len(), 1);
+    assert_eq!(history_items[0]["fileName"], "scan.png");
+    assert_eq!(history_items[0]["appResourceType"], "drive.scan_upload");
+
+    // Another user's usage is unaffected.
+    let other_usage_response = app
+        .clone()
+        .oneshot(common::authed_get(
+            "/app/v3/api/drive/uploads/usage",
+            tenant,
+            "user-scan-other",
+            app_id,
+        ))
+        .await
+        .expect("other usage request should be handled");
+    let other_usage_payload: serde_json::Value = serde_json::from_slice(
+        &to_bytes(other_usage_response.into_body(), usize::MAX)
+            .await
+            .expect("other usage body should be read"),
+    )
+    .expect("other usage body should be json");
+    assert_eq!(
+        common::envelope_data(&other_usage_payload)["item"]["usedBytes"],
+        "0",
+    );
+
+    // Another tenant's caller sees neither the uploader's bytes nor the record:
+    // usage and history are both tenant-scoped.
+    let cross_tenant_usage = app
+        .clone()
+        .oneshot(common::authed_get(
+            "/app/v3/api/drive/uploads/usage",
+            "tenant-scan-other",
+            "user-scan-phone",
+            app_id,
+        ))
+        .await
+        .expect("cross-tenant usage request should be handled");
+    let cross_tenant_usage_payload: serde_json::Value = serde_json::from_slice(
+        &to_bytes(cross_tenant_usage.into_body(), usize::MAX)
+            .await
+            .expect("cross-tenant usage body should be read"),
+    )
+    .expect("cross-tenant usage body should be json");
+    assert_eq!(
+        common::envelope_data(&cross_tenant_usage_payload)["item"]["usedBytes"],
+        "0",
+        "usage must not cross tenant boundaries",
+    );
+
+    let cross_tenant_history = app
+        .clone()
+        .oneshot(common::authed_get(
+            "/app/v3/api/drive/uploads",
+            "tenant-scan-other",
+            "user-scan-phone",
+            app_id,
+        ))
+        .await
+        .expect("cross-tenant history request should be handled");
+    let cross_tenant_history_payload: serde_json::Value = serde_json::from_slice(
+        &to_bytes(cross_tenant_history.into_body(), usize::MAX)
+            .await
+            .expect("cross-tenant history body should be read"),
+    )
+    .expect("cross-tenant history body should be json");
+    assert_eq!(
+        common::envelope_data(&cross_tenant_history_payload)["items"]
+            .as_array()
+            .map(Vec::len),
+        Some(0),
+        "history must not cross tenant boundaries",
+    );
+
+    // The deployment configuration is not a public endpoint.
+    let unauthenticated_config = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/app/v3/api/drive/scan_upload/config")
+                .body(Body::empty())
+                .expect("unauthenticated config request should be built"),
+        )
+        .await
+        .expect("unauthenticated config request should be handled");
+    assert_eq!(
+        unauthenticated_config.status(),
+        StatusCode::UNAUTHORIZED,
+        "scan upload configuration must require an authenticated app session",
+    );
+
+    // Deleting the uploaded node removes it from the uploader's usage.
+    let node_id = prepare_payload
+        .get("data")
+        .and_then(|data| data.get("uploadItem"))
+        .and_then(|item| item.get("nodeId"))
+        .and_then(|value| value.as_str())
+        .unwrap_or("node-upload-item-scan-e2e")
+        .to_string();
+    let delete_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .header(
+                    "authorization",
+                    format!("Bearer {}", common::auth_token(tenant, "user-scan-pc", app_id)),
+                )
+                .header("access-token", common::access_token(tenant, "user-scan-pc", app_id))
+                .method(Method::DELETE)
+                .uri(format!("/app/v3/api/drive/nodes/{node_id}"))
+                .body(Body::empty())
+                .expect("delete request should be built"),
+        )
+        .await
+        .expect("delete request should be handled");
+    assert!(
+        delete_response.status().is_success(),
+        "node delete should succeed, got {}",
+        delete_response.status(),
+    );
+
+    let usage_after_delete = app
+        .clone()
+        .oneshot(common::authed_get(
+            "/app/v3/api/drive/uploads/usage",
+            tenant,
+            "user-scan-pc",
+            app_id,
+        ))
+        .await
+        .expect("post-delete usage request should be handled");
+    let usage_after_delete_payload: serde_json::Value = serde_json::from_slice(
+        &to_bytes(usage_after_delete.into_body(), usize::MAX)
+            .await
+            .expect("post-delete usage body should be read"),
+    )
+    .expect("post-delete usage body should be json");
+    assert_eq!(
+        common::envelope_data(&usage_after_delete_payload)["item"]["usedBytes"],
+        "0",
+        "deleted files must stop counting toward usage",
+    );
+
+    // Deployment limits are enforced server-side, not only in the clients.
+    let oversize_response = app
+        .clone()
+        .oneshot(common::authed_post_json(
+            "/app/v3/api/drive/uploader/uploads",
+            tenant,
+            "user-scan-phone",
+            app_id,
+            Body::from(format!(
+                r#"{{
+                    "id":"upload-item-scan-oversize",
+                    "taskId":"task-scan-oversize",
+                    "appResourceType":"drive.scan_upload",
+                    "appResourceId":"folder-scan-e2e",
+                    "scene":"drive-scan-upload",
+                    "source":"scan-e2e",
+                    "uploadProfileCode":"image",
+                    "fileFingerprint":"fp-scan-oversize",
+                    "originalFileName":"big.png",
+                    "contentType":"image/png",
+                    "contentLength":"20971521",
+                    "chunkSizeBytes":"20971521",
+                    "spaceId":"space-scan-e2e",
+                    "parentNodeId":"folder-scan-e2e",
+                    "shareToken":"scan-e2e-share-token",
+                    "nowEpochMs":"{now_epoch_ms}"
+                }}"#,
+            )),
+        ))
+        .await
+        .expect("oversize prepare should be handled");
+    assert_eq!(
+        oversize_response.status(),
+        StatusCode::BAD_REQUEST,
+        "scan uploads above maxImageBytes must be rejected",
+    );
+
+    let non_image_response = app
+        .clone()
+        .oneshot(common::authed_post_json(
+            "/app/v3/api/drive/uploader/uploads",
+            tenant,
+            "user-scan-phone",
+            app_id,
+            Body::from(format!(
+                r#"{{
+                    "id":"upload-item-scan-non-image",
+                    "taskId":"task-scan-non-image",
+                    "appResourceType":"drive.scan_upload",
+                    "appResourceId":"folder-scan-e2e",
+                    "scene":"drive-scan-upload",
+                    "source":"scan-e2e",
+                    "uploadProfileCode":"image",
+                    "fileFingerprint":"fp-scan-non-image",
+                    "originalFileName":"contract.pdf",
+                    "contentType":"application/pdf",
+                    "contentLength":"12",
+                    "chunkSizeBytes":"12",
+                    "spaceId":"space-scan-e2e",
+                    "parentNodeId":"folder-scan-e2e",
+                    "shareToken":"scan-e2e-share-token",
+                    "nowEpochMs":"{now_epoch_ms}"
+                }}"#,
+            )),
+        ))
+        .await
+        .expect("non-image prepare should be handled");
+    assert_eq!(
+        non_image_response.status(),
+        StatusCode::BAD_REQUEST,
+        "scan uploads must be images",
+    );
+
+    let expired_response = app
+        .clone()
+        .oneshot(common::authed_post_json(
+            "/app/v3/api/drive/uploader/uploads",
+            tenant,
+            "user-scan-expired",
+            app_id,
+            Body::from(format!(
+                r#"{{
+                    "id":"upload-item-scan-expired",
+                    "taskId":"task-scan-expired",
+                    "appResourceType":"drive.scan_upload",
+                    "appResourceId":"folder-scan-e2e",
+                    "scene":"drive-scan-upload",
+                    "source":"scan-e2e",
+                    "uploadProfileCode":"image",
+                    "fileFingerprint":"fp-scan-expired",
+                    "originalFileName":"scan.png",
+                    "contentType":"image/png",
+                    "contentLength":"12",
+                    "chunkSizeBytes":"12",
+                    "spaceId":"space-scan-e2e",
+                    "parentNodeId":"folder-scan-e2e",
+                    "shareToken":"scan-e2e-expired-token",
+                    "nowEpochMs":"{now_epoch_ms}"
+                }}"#,
+            )),
+        ))
+        .await
+        .expect("expired share prepare should be handled");
+    assert_eq!(
+        expired_response.status(),
+        StatusCode::FORBIDDEN,
+        "an expired share link must not authorize an upload",
+    );
+
+    let reader_response = app
+        .oneshot(common::authed_post_json(
+            "/app/v3/api/drive/uploader/uploads",
+            tenant,
+            "user-scan-reader",
+            app_id,
+            Body::from(format!(
+                r#"{{
+                    "id":"upload-item-scan-reader",
+                    "taskId":"task-scan-reader",
+                    "appResourceType":"drive.scan_upload",
+                    "appResourceId":"folder-scan-e2e",
+                    "scene":"drive-scan-upload",
+                    "source":"scan-e2e",
+                    "uploadProfileCode":"image",
+                    "fileFingerprint":"fp-scan-reader",
+                    "originalFileName":"scan.png",
+                    "contentType":"image/png",
+                    "contentLength":"12",
+                    "chunkSizeBytes":"12",
+                    "spaceId":"space-scan-e2e",
+                    "parentNodeId":"folder-scan-e2e",
+                    "shareToken":"scan-e2e-reader-token",
+                    "nowEpochMs":"{now_epoch_ms}"
+                }}"#,
+            )),
+        ))
+        .await
+        .expect("reader share prepare should be handled");
+    assert_eq!(
+        reader_response.status(),
+        StatusCode::FORBIDDEN,
+        "a reader share link must not authorize an upload",
+    );
+}
+
+#[tokio::test]
 async fn uploader_mark_part_uploaded_records_resumable_part_progress() {
     let Some((pool, _database_guard)) = sdkwork_drive_test_support::postgres_test_database().await
     else {

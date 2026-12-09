@@ -25,6 +25,7 @@ pub mod upload_content_policy;
 pub mod upload_service;
 pub mod upload_session_rules;
 pub mod upload_session_service;
+pub mod upload_usage_service;
 pub mod uploader_service;
 pub mod website_root_event_delivery_service;
 pub mod website_root_service;

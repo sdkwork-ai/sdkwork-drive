@@ -339,6 +339,7 @@ pub(crate) async fn prepare_uploader_upload(
     let operator_id = ctx.resolve_operator_id()?;
 
     let command = prepare_uploader_command(payload, &ctx, tenant_id, operator_id.clone())?;
+    crate::uploader::enforce_scan_upload_limits(&state.scan_upload_config, &command)?;
     if let UploaderTarget::Space {
         space_id,
         parent_node_id,

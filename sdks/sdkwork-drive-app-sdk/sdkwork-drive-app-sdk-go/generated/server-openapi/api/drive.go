@@ -1123,6 +1123,37 @@ func (a *DriveApi) WebsiteRootsSyncsFinalize(rootUuid string, syncId string, bod
     return decodeResult[sdktypes.WebsiteSyncActivationHttpResponse](raw)
 }
 
+func (a *DriveApi) ScanUploadConfigRetrieve() (sdktypes.ScanUploadConfigHttpResponse, error) {
+    raw, err := a.client.Get(AppApiPath("/drive/scan_upload/config"), nil, nil)
+    if err != nil {
+        var zero sdktypes.ScanUploadConfigHttpResponse
+        return zero, err
+    }
+    return decodeResult[sdktypes.ScanUploadConfigHttpResponse](raw)
+}
+
+func (a *DriveApi) UploadsList(pageSize *string, pageToken *string) (sdktypes.UploadRecordListHttpResponse, error) {
+    query := BuildQueryString([]QueryParameterSpec{
+        {Name: "page_size", Value: func() interface{} { if pageSize == nil { return nil }; return *pageSize }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "page_token", Value: func() interface{} { if pageToken == nil { return nil }; return *pageToken }(), Style: "form", Explode: true, AllowReserved: false},
+    })
+    raw, err := a.client.Get(AppendQueryString(AppApiPath("/drive/uploads"), query), nil, nil)
+    if err != nil {
+        var zero sdktypes.UploadRecordListHttpResponse
+        return zero, err
+    }
+    return decodeResult[sdktypes.UploadRecordListHttpResponse](raw)
+}
+
+func (a *DriveApi) UploadsUsageRetrieve() (sdktypes.UploadUsageSummaryHttpResponse, error) {
+    raw, err := a.client.Get(AppApiPath("/drive/uploads/usage"), nil, nil)
+    if err != nil {
+        var zero sdktypes.UploadUsageSummaryHttpResponse
+        return zero, err
+    }
+    return decodeResult[sdktypes.UploadUsageSummaryHttpResponse](raw)
+}
+
 type PathParameterSpec struct {
     Name    string
     Style   string

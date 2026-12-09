@@ -223,3 +223,65 @@ node tools/drive_sdk_generate.mjs --check --language typescript
 pnpm --dir apps/sdkwork-drive-pc test
 pnpm --dir apps/sdkwork-drive-pc typecheck
 ```
+
+## Scan Upload (phone QR)
+
+A desktop editor that needs a phone-provided image (for example a WeChat article
+cover) does not upload the bytes itself. It opens a short-lived scan session and
+lets the phone upload into it:
+
+1. the desktop creates a per-session folder in the target space and a `writer`
+   share link on that folder with a short TTL;
+2. the deployment publishes the landing URL template through
+   `GET /app/v3/api/drive/scan_upload/config`, so the desktop never has to know
+   the Drive web origin;
+3. the QR code opens the Drive web page `/scan-upload` or the WeChat
+   mini-program page, both of which claim the share link
+   (`POST /share_links/{token}/claim`), sign the scanner in, and upload the image
+   through the standard uploader with `shareToken`;
+4. the desktop polls the session folder, reads the image, and retires the folder
+   and share link. A bounded sweep removes folders left behind by a crashed
+   editor.
+
+The session folder carries a `微信扫码上传-<purpose>-<epochMs>` name so the
+desktop can recognize and sweep its own leftovers without touching other nodes.
+
+### Deployment configuration
+
+```text
+SDKWORK_DRIVE_SCAN_UPLOAD_ENTRY_MODE=h5|miniprogram
+SDKWORK_DRIVE_SCAN_UPLOAD_LANDING_URL_TEMPLATE=https://<drive-web>/scan-upload#s={spaceId}&f={nodeId}&t={token}&p={purpose}
+SDKWORK_DRIVE_SCAN_UPLOAD_MINI_PROGRAM_URL_TEMPLATE=https://wxaurl.cn/<id>
+SDKWORK_DRIVE_SCAN_UPLOAD_TTL_SECONDS=600
+SDKWORK_DRIVE_SCAN_UPLOAD_MAX_IMAGE_BYTES=20971520
+```
+
+When the landing template is omitted and
+`SDKWORK_DRIVE_APPLICATION_PUBLIC_HTTP_URL` is set, the server derives the H5
+template from that origin. The WeChat mini-program build injects
+`SDKWORK_DRIVE_MP_API_BASE_URL` and `SDKWORK_DRIVE_MP_IAM_API_BASE_URL`.
+
+### Limits and usage
+
+`uploader.uploads.create` enforces scan limits server-side for
+`appResourceType=drive.scan_upload`: image content types only and
+`contentLength` within `maxImageBytes`. A caller cannot bypass the published
+values.
+
+Uploads are attributed to the signed-in scanner in `dr_drive_upload_item.user_id`.
+`GET /app/v3/api/drive/uploads/usage` returns the caller's active uploaded bytes
+and upload count; `GET /app/v3/api/drive/uploads` returns the caller's recent
+upload records. Deleted or trashed nodes stop counting.
+
+### Verification
+
+```powershell
+# Requires SDKWORK_DATABASE_URL pointing at a disposable PostgreSQL database.
+cargo test -p sdkwork-routes-drive-app-api --test command_routes scan_upload_session_end_to_end_records_user_usage
+pnpm --dir apps/sdkwork-drive-mini-program typecheck
+pnpm --dir apps/sdkwork-drive-mini-program build
+```
+
+The end-to-end test covers the claim -> prepare -> complete flow, usage and
+history projection, usage dropping to zero after node deletion, and the
+rejection of oversized, non-image, expired-token, and reader-token uploads.

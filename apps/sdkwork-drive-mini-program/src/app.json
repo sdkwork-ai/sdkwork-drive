@@ -1,0 +1,13 @@
+{
+  "pages": [
+    "pages/scan-upload/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "扫码上传",
+    "navigationBarBackgroundColor": "#111111",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#111111"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

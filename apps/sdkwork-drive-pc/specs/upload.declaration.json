@@ -19,6 +19,15 @@
       "uploadProfileCode": "text",
       "retention": "long_term",
       "purpose": "Text document saved from the desktop Drive editor back into the Drive space."
+    },
+    {
+      "appResourceType": "drive.scan_upload",
+      "appResourceIdKind": "application",
+      "scene": "drive-scan-upload",
+      "source": "sdkwork-drive-pc",
+      "uploadProfileCode": "image",
+      "retention": "long_term",
+      "purpose": "Image uploaded from a phone by scanning a Drive scan-upload QR code."
     }
   ]
 }

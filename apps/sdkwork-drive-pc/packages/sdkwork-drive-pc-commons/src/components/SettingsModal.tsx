@@ -33,6 +33,24 @@ export type SettingsTab =
   | 'storage'
   | 'about';
 
+/** One upload history row, pre-formatted by the host application. */
+export interface DriveUploadUsageItemView {
+  id: string;
+  fileName: string;
+  sizeLabel: string;
+  createdAtLabel: string;
+  status: string;
+}
+
+/** Per-user upload usage shown on the storage tab. */
+export interface DriveUploadUsageView {
+  usedBytesLabel: string;
+  uploadCount: number;
+  recent: DriveUploadUsageItemView[];
+  /** True when the host could not read the usage projection. */
+  unavailable?: boolean;
+}
+
 interface SettingsModalProps {
   isOpen: boolean;
   initialTab?: SettingsTab;
@@ -41,6 +59,8 @@ interface SettingsModalProps {
   onSignOut?: () => void | Promise<void>;
   runtimeMode?: string;
   appApiBaseUrl?: string;
+  /** Per-user upload usage and history; omitted while it is loading. */
+  myUploads?: DriveUploadUsageView;
 }
 
 export function SettingsModal({
@@ -51,6 +71,7 @@ export function SettingsModal({
   onSignOut,
   runtimeMode,
   appApiBaseUrl,
+  myUploads,
 }: SettingsModalProps) {
   const { theme, setTheme } = useTheme();
   const { language, setLanguage, t } = useTranslation();
@@ -201,7 +222,7 @@ export function SettingsModal({
                   t={t}
                 />
               )}
-              {activeTab === 'storage' && <StorageSettings account={account} t={t} />}
+              {activeTab === 'storage' && <StorageSettings account={account} myUploads={myUploads} t={t} />}
               {activeTab === 'about' && (
                 <AboutSettings runtimeMode={runtimeMode} appApiBaseUrl={appApiBaseUrl} t={t} />
               )}
@@ -491,9 +512,11 @@ function SecuritySettings({
 
 function StorageSettings({
   account,
+  myUploads,
   t,
 }: {
   account?: DriveSidebarAccount;
+  myUploads?: DriveUploadUsageView;
   t: (key: string, params?: Record<string, string | number>) => string;
 }) {
   const storageUsedLabel = account?.storageUsedLabel ?? '--';
@@ -501,6 +524,7 @@ function StorageSettings({
   const storageUsagePercent = Math.min(100, Math.max(0, account?.storageUsagePercent ?? 0));
 
   return (
+    <>
     <SettingsSection title={t('commons.drivePartitionDetails')} description={t('settings.storageSectionDesc')}>
       <div className="rounded-xl border border-white/5 bg-[#202020] p-5">
         <div className="mb-3 flex items-end justify-between gap-4">
@@ -525,6 +549,38 @@ function StorageSettings({
       <KeyValueRow label={t('commons.activeCompressedDir')} value={t('settings.cacheUnavailable')} />
       <KeyValueRow label={t('commons.quotaLimits')} value={storageTotalLabel} />
     </SettingsSection>
+    <SettingsSection title={t('settings.myUploadsTitle')} description={t('settings.myUploadsDesc')}>
+      {myUploads === undefined ? null : myUploads.unavailable ? (
+        <div className="text-xs text-gray-500">{t('settings.myUploadsUnavailable')}</div>
+      ) : (
+        <>
+          <KeyValueRow label={t('settings.myUploadsUsed')} value={myUploads.usedBytesLabel} />
+          <KeyValueRow
+            label={t('settings.myUploadsCount')}
+            value={String(myUploads.uploadCount)}
+          />
+          {myUploads.recent.length === 0 ? (
+            <div className="text-xs text-gray-500">{t('settings.myUploadsEmpty')}</div>
+          ) : (
+            <div className="space-y-2">
+              <div className="text-xs text-gray-500">{t('settings.myUploadsRecent')}</div>
+              {myUploads.recent.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-white/5 bg-[#202020] px-3 py-2"
+                >
+                  <span className="truncate text-xs text-gray-200">{item.fileName}</span>
+                  <span className="shrink-0 text-[11px] text-gray-500">
+                    {item.sizeLabel} · {item.createdAtLabel}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </SettingsSection>
+    </>
   );
 }
 

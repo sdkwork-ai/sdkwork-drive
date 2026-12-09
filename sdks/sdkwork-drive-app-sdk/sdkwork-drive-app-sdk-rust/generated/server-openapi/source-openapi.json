@@ -8358,7 +8358,8 @@
                 "rtc",
                 "notary",
                 "website",
-                "documents"
+                "documents",
+                "certificate"
               ]
             }
           },
@@ -11336,6 +11337,240 @@
         "x-sdkwork-idempotent": true,
         "x-sdkwork-audit-event": "drive.website_root.generation_activated"
       }
+    },
+    "/app/v3/api/drive/scan_upload/config": {
+      "get": {
+        "tags": [
+          "drive"
+        ],
+        "operationId": "scanUpload.config.retrieve",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanUploadConfigHttpResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-owner": "sdkwork-drive",
+        "x-sdkwork-api-authority": "sdkwork-drive-app-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-api-surface": "app-api"
+      }
+    },
+    "/app/v3/api/drive/uploads": {
+      "get": {
+        "tags": [
+          "drive"
+        ],
+        "operationId": "uploads.list",
+        "parameters": [
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 100,
+              "x-sdkwork-int64-string": true
+            }
+          },
+          {
+            "name": "page_token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadRecordListHttpResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-owner": "sdkwork-drive",
+        "x-sdkwork-api-authority": "sdkwork-drive-app-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-api-surface": "app-api"
+      }
+    },
+    "/app/v3/api/drive/uploads/usage": {
+      "get": {
+        "tags": [
+          "drive"
+        ],
+        "operationId": "uploads.usage.retrieve",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadUsageSummaryHttpResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-owner": "sdkwork-drive",
+        "x-sdkwork-api-authority": "sdkwork-drive-app-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-api-surface": "app-api"
+      }
     }
   },
   "components": {
@@ -11889,7 +12124,8 @@
               "rtc",
               "notary",
               "website",
-              "documents"
+              "documents",
+              "certificate"
             ]
           },
           "presentationIcon": {
@@ -12429,7 +12665,8 @@
               "rtc",
               "notary",
               "website",
-              "documents"
+              "documents",
+              "certificate"
             ]
           },
           "contentState": {
@@ -14058,7 +14295,8 @@
               "rtc",
               "notary",
               "website",
-              "documents"
+              "documents",
+              "certificate"
             ]
           },
           "presentationIcon": {
@@ -16470,6 +16708,209 @@
             "type": "boolean"
           }
         }
+      },
+      "ScanUploadConfig": {
+        "type": "object",
+        "required": [
+          "entryMode",
+          "ttlSeconds",
+          "maxImageBytes"
+        ],
+        "properties": {
+          "entryMode": {
+            "type": "string",
+            "enum": [
+              "h5",
+              "miniprogram"
+            ]
+          },
+          "landingUrlTemplate": {
+            "type": "string"
+          },
+          "miniProgramLandingUrlTemplate": {
+            "type": "string"
+          },
+          "ttlSeconds": {
+            "type": "string",
+            "format": "int64",
+            "minimum": 1,
+            "pattern": "^-?[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "maxImageBytes": {
+            "type": "string",
+            "format": "int64",
+            "minimum": 1,
+            "pattern": "^-?[0-9]+$",
+            "x-sdkwork-int64-string": true
+          }
+        }
+      },
+      "ScanUploadConfigHttpResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SdkWorkApiResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "data"
+            ],
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": [
+                  "item"
+                ],
+                "properties": {
+                  "item": {
+                    "$ref": "#/components/schemas/ScanUploadConfig"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "UploadUsageSummary": {
+        "type": "object",
+        "required": [
+          "usedBytes",
+          "uploadCount"
+        ],
+        "properties": {
+          "usedBytes": {
+            "type": "string",
+            "format": "int64",
+            "minimum": 0,
+            "pattern": "^-?[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "uploadCount": {
+            "type": "string",
+            "format": "int64",
+            "minimum": 0,
+            "pattern": "^-?[0-9]+$",
+            "x-sdkwork-int64-string": true
+          }
+        }
+      },
+      "UploadUsageSummaryHttpResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SdkWorkApiResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "data"
+            ],
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": [
+                  "item"
+                ],
+                "properties": {
+                  "item": {
+                    "$ref": "#/components/schemas/UploadUsageSummary"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "UploadRecord": {
+        "type": "object",
+        "required": [
+          "id",
+          "fileName",
+          "contentType",
+          "contentLength",
+          "status",
+          "spaceId",
+          "nodeId",
+          "appResourceType",
+          "createdAtEpochMs"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "contentLength": {
+            "type": "string",
+            "format": "int64",
+            "minimum": 0,
+            "pattern": "^-?[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "status": {
+            "type": "string"
+          },
+          "spaceId": {
+            "type": "string"
+          },
+          "nodeId": {
+            "type": "string"
+          },
+          "appResourceType": {
+            "type": "string"
+          },
+          "scene": {
+            "type": "string"
+          },
+          "createdAtEpochMs": {
+            "type": "string",
+            "format": "int64",
+            "minimum": 0,
+            "pattern": "^-?[0-9]+$",
+            "x-sdkwork-int64-string": true
+          }
+        }
+      },
+      "UploadRecordListData": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "pageInfo"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UploadRecord"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        }
+      },
+      "UploadRecordListHttpResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SdkWorkApiResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "data"
+            ],
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/UploadRecordListData"
+              }
+            }
+          }
+        ]
       }
     },
     "securitySchemes": {

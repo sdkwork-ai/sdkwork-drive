@@ -29,6 +29,7 @@ pub mod stored_version_store;
 pub mod transaction;
 pub mod upload_query_columns;
 pub mod upload_session_store;
+pub mod upload_usage_store;
 pub mod uploader_store;
 pub mod website_publishing_maintenance_store;
 pub mod website_root_store;
