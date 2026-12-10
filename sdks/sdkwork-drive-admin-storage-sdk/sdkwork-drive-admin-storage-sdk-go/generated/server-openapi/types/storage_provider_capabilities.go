@@ -10,6 +10,8 @@ type StorageProviderCapabilities struct {
 	SupportsServerSideEncryption bool `json:"supportsServerSideEncryption"`
 	SupportsStorageClass bool `json:"supportsStorageClass"`
 	SupportsCredentialRotation bool `json:"supportsCredentialRotation"`
+	SupportsBucketCors bool `json:"supportsBucketCors"`
+	BucketCorsMaxRules int `json:"bucketCorsMaxRules"`
 	SupportedServerSideEncryptionModes []string `json:"supportedServerSideEncryptionModes"`
 	SupportedStorageClasses []string `json:"supportedStorageClasses"`
 }

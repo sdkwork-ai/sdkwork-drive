@@ -118,11 +118,13 @@ impl DriveApi {
         self.client.get(&path, None, None).await
     }
 
-    pub async fn files_admin_list(&self, space_id: Option<&str>, space_type: Option<&str>, node_type: Option<&str>, lifecycle_status: Option<&str>, content_type_group: Option<&str>, keyword: Option<&str>, owner_subject_id: Option<&str>, page_size: Option<i64>, cursor: Option<&str>) -> Result<serde_json::Value, SdkworkError> {
+    pub async fn files_admin_list(&self, space_id: Option<&str>, space_type: Option<&str>, node_type: Option<&str>, parent_node_id: Option<&str>, at_root: Option<bool>, lifecycle_status: Option<&str>, content_type_group: Option<&str>, keyword: Option<&str>, owner_subject_id: Option<&str>, page_size: Option<i64>, cursor: Option<&str>) -> Result<serde_json::Value, SdkworkError> {
         let query = build_query_string(&[
             QueryParameterSpec::new("space_id", space_id, "form", true, false, None),
             QueryParameterSpec::new("space_type", space_type, "form", true, false, None),
             QueryParameterSpec::new("node_type", node_type, "form", true, false, None),
+            QueryParameterSpec::new("parent_node_id", parent_node_id, "form", true, false, None),
+            QueryParameterSpec::new("at_root", at_root, "form", true, false, None),
             QueryParameterSpec::new("lifecycle_status", lifecycle_status, "form", true, false, None),
             QueryParameterSpec::new("content_type_group", content_type_group, "form", true, false, None),
             QueryParameterSpec::new("keyword", keyword, "form", true, false, None),

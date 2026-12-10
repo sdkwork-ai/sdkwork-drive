@@ -3,7 +3,7 @@ use std::sync::Arc;
 use crate::api::paths::custom_path;
 use crate::api::paths::append_query_string;
 use crate::http::{SdkworkError, SdkworkHttpClient};
-use crate::models::{AbortProviderObjectMultipartUploadRequest, CompleteProviderObjectMultipartUploadRequest, CopyProviderObjectRequest, CreateProviderObjectMultipartUploadRequest, CreateStorageMigrationRequest, CreateStorageProviderAccountRequest, CreateStorageProviderRequest, InitializeStorageProviderRequest, PresignProviderObjectDownloadRequest, PresignProviderObjectUploadPartsRequest, RotateStorageProviderCredentialRequest, RunStorageMigrationRequest, SetDefaultStorageProviderBindingRequest, SetStorageProviderKindEnabledRequest, StorageBusinessBindingsListResponse, StorageBusinessBindingsUpdateResponse, StorageLogicalBucketsListResponse, StorageLogicalBucketsUpdateResponse, StorageMigrationsCancelResponse, StorageMigrationsCreateResponse, StorageMigrationsItemsListResponse, StorageMigrationsListResponse, StorageMigrationsRetrieveResponse, StorageMigrationsRunResponse, StorageOverviewRetrieveResponse, StorageProviderAccountDefaultsCreateResponse201, StorageProviderAccountsCreateResponse201, StorageProviderAccountsListResponse, StorageProviderBindingsDefaultRetrieveResponse, StorageProviderBindingsDefaultUpdateResponse, StorageProviderBindingsListResponse, StorageProviderKindsCreateResponse201, StorageProviderKindsListResponse, StorageProviderKindsUpdateResponse, StorageProvidersActivateResponse, StorageProvidersBucketRetrieveResponse, StorageProvidersBucketUpdateResponse, StorageProvidersBucketsListResponse, StorageProvidersCapabilitiesListResponse, StorageProvidersCreateResponse201, StorageProvidersCredentialsRotateResponse, StorageProvidersDeactivateResponse, StorageProvidersInitializeResponse, StorageProvidersListResponse, StorageProvidersObjectsContentRetrieveResponse, StorageProvidersObjectsContentUpdateResponse, StorageProvidersObjectsCopyResponse, StorageProvidersObjectsListResponse, StorageProvidersObjectsMultipartUploadAbortResponse, StorageProvidersObjectsMultipartUploadCompleteResponse, StorageProvidersObjectsMultipartUploadCreateResponse, StorageProvidersObjectsMultipartUploadPartsPresignResponse, StorageProvidersObjectsPresignedDownloadCreateResponse201, StorageProvidersObjectsRetrieveResponse, StorageProvidersRetrieveResponse, StorageProvidersTestResponse, StorageProvidersUpdateResponse, UpdateBusinessStorageBindingRequest, UpdateProviderObjectContent, UpdateStorageLogicalBucketRequest, UpdateStorageProviderRequest};
+use crate::models::{AbortProviderObjectMultipartUploadRequest, CompleteProviderObjectMultipartUploadRequest, CopyProviderObjectRequest, CreateProviderObjectMultipartUploadRequest, CreateStorageMigrationRequest, CreateStorageProviderAccountRequest, CreateStorageProviderRequest, InitializeStorageProviderRequest, PresignProviderObjectDownloadRequest, PresignProviderObjectUploadPartsRequest, PutBucketCorsRequest, RotateStorageProviderCredentialRequest, RunStorageMigrationRequest, SetDefaultStorageProviderBindingRequest, SetStorageProviderKindEnabledRequest, StorageBusinessBindingsListResponse, StorageBusinessBindingsUpdateResponse, StorageLogicalBucketsListResponse, StorageLogicalBucketsUpdateResponse, StorageMigrationsCancelResponse, StorageMigrationsCreateResponse, StorageMigrationsItemsListResponse, StorageMigrationsListResponse, StorageMigrationsRetrieveResponse, StorageMigrationsRunResponse, StorageOverviewRetrieveResponse, StorageProviderAccountDefaultsCreateResponse201, StorageProviderAccountsCreateResponse201, StorageProviderAccountsListResponse, StorageProviderBindingsDefaultRetrieveResponse, StorageProviderBindingsDefaultUpdateResponse, StorageProviderBindingsListResponse, StorageProviderKindsCreateResponse201, StorageProviderKindsListResponse, StorageProviderKindsUpdateResponse, StorageProvidersActivateResponse, StorageProvidersBucketCorsRetrieveResponse, StorageProvidersBucketCorsUpdateResponse, StorageProvidersBucketRetrieveResponse, StorageProvidersBucketUpdateResponse, StorageProvidersBucketsListResponse, StorageProvidersCapabilitiesListResponse, StorageProvidersCreateResponse201, StorageProvidersCredentialsRotateResponse, StorageProvidersDeactivateResponse, StorageProvidersInitializeResponse, StorageProvidersListResponse, StorageProvidersObjectsContentRetrieveResponse, StorageProvidersObjectsContentUpdateResponse, StorageProvidersObjectsCopyResponse, StorageProvidersObjectsListResponse, StorageProvidersObjectsMultipartUploadAbortResponse, StorageProvidersObjectsMultipartUploadCompleteResponse, StorageProvidersObjectsMultipartUploadCreateResponse, StorageProvidersObjectsMultipartUploadPartsPresignResponse, StorageProvidersObjectsPresignedDownloadCreateResponse201, StorageProvidersObjectsRetrieveResponse, StorageProvidersRetrieveResponse, StorageProvidersTestResponse, StorageProvidersUpdateResponse, UpdateBusinessStorageBindingRequest, UpdateProviderObjectContent, UpdateStorageLogicalBucketRequest, UpdateStorageProviderRequest};
 
 #[derive(Clone)]
 pub struct DriveApi {
@@ -185,6 +185,26 @@ impl DriveApi {
         ]);
         let path = append_query_string(custom_path(&format!("/drive/storage/providers/{}/objects/multipart-uploads/abort", serialize_path_parameter(provider_id, PathParameterSpec::new("providerId", "simple", false)))), &query);
         self.client.post(&path, Some(body), None, None, Some("application/json")).await
+    }
+
+    /// Read a bucket CORS configuration
+    pub async fn storage_providers_bucket_cors_retrieve(&self, provider_id: &str, bucket: Option<&str>, region: Option<&str>) -> Result<StorageProvidersBucketCorsRetrieveResponse, SdkworkError> {
+        let query = build_query_string(&[
+            QueryParameterSpec::new("bucket", bucket, "form", true, false, None),
+            QueryParameterSpec::new("region", region, "form", true, false, None),
+        ]);
+        let path = append_query_string(custom_path(&format!("/drive/storage/providers/{}/bucket/cors", serialize_path_parameter(provider_id, PathParameterSpec::new("providerId", "simple", false)))), &query);
+        self.client.get(&path, None, None).await
+    }
+
+    /// Replace a bucket CORS configuration
+    pub async fn storage_providers_bucket_cors_update(&self, provider_id: &str, body: &PutBucketCorsRequest, bucket: Option<&str>, region: Option<&str>) -> Result<StorageProvidersBucketCorsUpdateResponse, SdkworkError> {
+        let query = build_query_string(&[
+            QueryParameterSpec::new("bucket", bucket, "form", true, false, None),
+            QueryParameterSpec::new("region", region, "form", true, false, None),
+        ]);
+        let path = append_query_string(custom_path(&format!("/drive/storage/providers/{}/bucket/cors", serialize_path_parameter(provider_id, PathParameterSpec::new("providerId", "simple", false)))), &query);
+        self.client.put(&path, Some(body), None, None, Some("application/json")).await
     }
 
     /// List buckets visible to a Drive storage provider account

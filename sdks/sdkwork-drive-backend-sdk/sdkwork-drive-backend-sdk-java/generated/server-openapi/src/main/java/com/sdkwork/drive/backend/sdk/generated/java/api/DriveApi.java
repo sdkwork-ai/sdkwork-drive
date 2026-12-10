@@ -116,11 +116,13 @@ public class DriveApi {
         return client.convertValue(raw, new TypeReference<SpacesAdminListResponse>() {});
     }
 
-    public FilesAdminListResponse filesAdminList(String spaceId, String spaceType, String nodeType, String lifecycleStatus, String contentTypeGroup, String keyword, String ownerSubjectId, Integer pageSize, String cursor) throws Exception {
+    public FilesAdminListResponse filesAdminList(String spaceId, String spaceType, String nodeType, String parentNodeId, Boolean atRoot, String lifecycleStatus, String contentTypeGroup, String keyword, String ownerSubjectId, Integer pageSize, String cursor) throws Exception {
         String query = buildQueryString(List.of(
             new QueryParameterSpec("space_id", spaceId, "form", true, false, null),
             new QueryParameterSpec("space_type", spaceType, "form", true, false, null),
             new QueryParameterSpec("node_type", nodeType, "form", true, false, null),
+            new QueryParameterSpec("parent_node_id", parentNodeId, "form", true, false, null),
+            new QueryParameterSpec("at_root", atRoot, "form", true, false, null),
             new QueryParameterSpec("lifecycle_status", lifecycleStatus, "form", true, false, null),
             new QueryParameterSpec("content_type_group", contentTypeGroup, "form", true, false, null),
             new QueryParameterSpec("keyword", keyword, "form", true, false, null),

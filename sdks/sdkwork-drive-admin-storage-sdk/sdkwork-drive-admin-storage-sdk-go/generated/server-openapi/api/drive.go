@@ -285,6 +285,34 @@ func (a *DriveApi) StorageProvidersObjectsMultipartUploadAbort(providerId string
     return decodeResult[sdktypes.StorageProvidersObjectsMultipartUploadAbortResponse](raw)
 }
 
+// Read a bucket CORS configuration
+func (a *DriveApi) StorageProvidersBucketCorsRetrieve(providerId string, bucket *string, region *string) (sdktypes.StorageProvidersBucketCorsRetrieveResponse, error) {
+    query := BuildQueryString([]QueryParameterSpec{
+        {Name: "bucket", Value: func() interface{} { if bucket == nil { return nil }; return *bucket }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "region", Value: func() interface{} { if region == nil { return nil }; return *region }(), Style: "form", Explode: true, AllowReserved: false},
+    })
+    raw, err := a.client.Get(AppendQueryString(CustomApiPath(fmt.Sprintf("/drive/storage/providers/%s/bucket/cors", SerializePathParameter(providerId, PathParameterSpec{Name: "providerId", Style: "simple", Explode: false}))), query), nil, nil)
+    if err != nil {
+        var zero sdktypes.StorageProvidersBucketCorsRetrieveResponse
+        return zero, err
+    }
+    return decodeResult[sdktypes.StorageProvidersBucketCorsRetrieveResponse](raw)
+}
+
+// Replace a bucket CORS configuration
+func (a *DriveApi) StorageProvidersBucketCorsUpdate(providerId string, body sdktypes.PutBucketCorsRequest, bucket *string, region *string) (sdktypes.StorageProvidersBucketCorsUpdateResponse, error) {
+    query := BuildQueryString([]QueryParameterSpec{
+        {Name: "bucket", Value: func() interface{} { if bucket == nil { return nil }; return *bucket }(), Style: "form", Explode: true, AllowReserved: false},
+        {Name: "region", Value: func() interface{} { if region == nil { return nil }; return *region }(), Style: "form", Explode: true, AllowReserved: false},
+    })
+    raw, err := a.client.Put(AppendQueryString(CustomApiPath(fmt.Sprintf("/drive/storage/providers/%s/bucket/cors", SerializePathParameter(providerId, PathParameterSpec{Name: "providerId", Style: "simple", Explode: false}))), query), body, nil, nil, "application/json")
+    if err != nil {
+        var zero sdktypes.StorageProvidersBucketCorsUpdateResponse
+        return zero, err
+    }
+    return decodeResult[sdktypes.StorageProvidersBucketCorsUpdateResponse](raw)
+}
+
 // List buckets visible to a Drive storage provider account
 func (a *DriveApi) StorageProvidersBucketsList(providerId string, cursor *string, pageSize *int) (sdktypes.StorageProvidersBucketsListResponse, error) {
     query := BuildQueryString([]QueryParameterSpec{

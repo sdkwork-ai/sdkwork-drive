@@ -341,11 +341,13 @@ class DriveFilesAdminApi:
         self._client = client
 
 
-    def list(self, space_id: Optional[str] = None, space_type: Optional[str] = None, node_type: Optional[str] = None, lifecycle_status: Optional[str] = None, content_type_group: Optional[str] = None, keyword: Optional[str] = None, owner_subject_id: Optional[str] = None, page_size: Optional[int] = None, cursor: Optional[str] = None) -> FilesAdminListResponse:
+    def list(self, space_id: Optional[str] = None, space_type: Optional[str] = None, node_type: Optional[str] = None, parent_node_id: Optional[str] = None, at_root: Optional[bool] = None, lifecycle_status: Optional[str] = None, content_type_group: Optional[str] = None, keyword: Optional[str] = None, owner_subject_id: Optional[str] = None, page_size: Optional[int] = None, cursor: Optional[str] = None) -> FilesAdminListResponse:
         query = build_query_string([
             {'name': 'space_id', 'value': space_id, 'style': 'form', 'explode': True, 'allow_reserved': False},
             {'name': 'space_type', 'value': space_type, 'style': 'form', 'explode': True, 'allow_reserved': False},
             {'name': 'node_type', 'value': node_type, 'style': 'form', 'explode': True, 'allow_reserved': False},
+            {'name': 'parent_node_id', 'value': parent_node_id, 'style': 'form', 'explode': True, 'allow_reserved': False},
+            {'name': 'at_root', 'value': at_root, 'style': 'form', 'explode': True, 'allow_reserved': False},
             {'name': 'lifecycle_status', 'value': lifecycle_status, 'style': 'form', 'explode': True, 'allow_reserved': False},
             {'name': 'content_type_group', 'value': content_type_group, 'style': 'form', 'explode': True, 'allow_reserved': False},
             {'name': 'keyword', 'value': keyword, 'style': 'form', 'explode': True, 'allow_reserved': False},

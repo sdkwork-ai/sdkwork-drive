@@ -1467,7 +1467,8 @@
                 "rtc",
                 "notary",
                 "website",
-                "documents"
+                "documents",
+                "certificate"
               ]
             }
           },
@@ -1483,6 +1484,24 @@
                 "shortcut",
                 "virtual_reference"
               ]
+            }
+          },
+          {
+            "name": "parent_node_id",
+            "in": "query",
+            "required": false,
+            "description": "Restrict the page to the direct children of this node (rows whose `parent_node_id` equals the given node id). Omitted leaves the hierarchy level unconstrained, so the list keeps its existing cross-level behaviour. Combines with `space_id`; mutually exclusive with `at_root=true`, and sending both is a 400 validation error.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "at_root",
+            "in": "query",
+            "required": false,
+            "description": "When `true`, return only root nodes (rows whose `parent_node_id` is `NULL`). `false` or omitted means the parameter is not applied, keeping the existing cross-level behaviour. Combines with `space_id`; mutually exclusive with a non-empty `parent_node_id`, and sending both is a 400 validation error.",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -2964,7 +2983,8 @@
               "rtc",
               "notary",
               "website",
-              "documents"
+              "documents",
+              "certificate"
             ]
           },
           "lifecycleStatus": {
@@ -3026,7 +3046,8 @@
               "rtc",
               "notary",
               "website",
-              "documents"
+              "documents",
+              "certificate"
             ]
           },
           "ownerSubjectType": {
