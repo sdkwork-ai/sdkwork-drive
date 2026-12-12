@@ -150,3 +150,12 @@ tables:
   - name: dr_drive_business_storage_binding
     lifecycle_status: active
     owner: drive-platform
+  - name: dr_drive_storage_migration
+    lifecycle_status: active
+    owner: drive-platform
+  - name: dr_drive_storage_migration_item
+    lifecycle_status: active
+    owner: drive-platform
+  - name: dr_drive_app_storage_daily
+    lifecycle_status: active
+    owner: drive-platform

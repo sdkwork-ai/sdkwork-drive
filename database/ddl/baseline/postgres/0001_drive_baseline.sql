@@ -2917,3 +2917,43 @@ ALTER TABLE dr_drive_storage_provider_binding
             )
         )
     );
+
+-- folded migration: migrations/postgres/0014_drive_app_storage_statistics.up.sql
+CREATE INDEX IF NOT EXISTS ix_dr_drive_storage_object_tenant_node_status
+    ON dr_drive_storage_object (tenant_id, node_id, lifecycle_status);
+
+CREATE INDEX IF NOT EXISTS ix_dr_drive_node_space_status_type
+    ON dr_drive_node (tenant_id, space_id, lifecycle_status, node_type);
+
+CREATE TABLE IF NOT EXISTS dr_drive_app_storage_daily (
+    id                VARCHAR(64)  PRIMARY KEY,
+    tenant_id         VARCHAR(64)  NOT NULL,
+    app_id            VARCHAR(128) NOT NULL,
+    app_resource_type VARCHAR(64)  NOT NULL,
+    app_resource_id   VARCHAR(128) NOT NULL,
+    usage_date        DATE         NOT NULL,
+    used_bytes        BIGINT       NOT NULL DEFAULT 0,
+    object_count      BIGINT       NOT NULL DEFAULT 0,
+    file_count        BIGINT       NOT NULL DEFAULT 0,
+    captured_at       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    created_at        TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at        TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    CONSTRAINT ck_dr_drive_app_storage_daily_app_id
+        CHECK (app_id = btrim(app_id) AND length(app_id) BETWEEN 1 AND 128 AND app_id ~ '^[A-Za-z0-9._:@-]+$'),
+    CONSTRAINT ck_dr_drive_app_storage_daily_resource_type
+        CHECK (app_resource_type = btrim(app_resource_type) AND length(app_resource_type) BETWEEN 1 AND 64 AND app_resource_type ~ '^[A-Za-z0-9._:@-]+$'),
+    CONSTRAINT ck_dr_drive_app_storage_daily_resource_id
+        CHECK (app_resource_id = btrim(app_resource_id) AND length(app_resource_id) BETWEEN 1 AND 128 AND app_resource_id ~ '^[A-Za-z0-9._:@-]+$'),
+    CONSTRAINT ck_dr_drive_app_storage_daily_counts
+        CHECK (used_bytes >= 0 AND object_count >= 0 AND file_count >= 0)
+);
+
+COMMENT ON TABLE dr_drive_app_storage_daily IS 'Per-application resident storage gauge per day (app-profile spaces); populated by quota recalculation';
+COMMENT ON COLUMN dr_drive_app_storage_daily.app_id IS 'Caller application id; for Deploy planes the deployment application public uuid';
+COMMENT ON COLUMN dr_drive_app_storage_daily.used_bytes IS 'Sum of active storage-object bytes in the app-bound spaces (tenant-quota semantics)';
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_dr_drive_app_storage_daily_scope_day
+    ON dr_drive_app_storage_daily (tenant_id, app_id, app_resource_type, app_resource_id, usage_date);
+
+CREATE INDEX IF NOT EXISTS ix_dr_drive_app_storage_daily_tenant_app_date
+    ON dr_drive_app_storage_daily (tenant_id, app_id, usage_date DESC);
