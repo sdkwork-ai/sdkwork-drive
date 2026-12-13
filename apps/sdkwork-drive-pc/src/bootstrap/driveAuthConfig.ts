@@ -2,6 +2,7 @@ import type {
   SdkworkAuthAppearanceConfig,
   SdkworkAuthRuntimeConfig,
 } from '@sdkwork/auth-pc-react';
+import { resolveDriveInterfaceLocale } from './driveInterfaceLocale';
 export type {
   SdkworkAuthAppearanceConfig,
   SdkworkAuthRuntimeConfig,
@@ -84,6 +85,8 @@ export function resolveDriveAuthLocale(): string | null {
   if (typeof navigator === 'undefined') {
     return null;
   }
-  const language = navigator.language.trim();
-  return language || null;
+  // The IAM routes render inside the Drive shell, so their copy and the
+  // `Accept-Language` they send must be the locale the shell actually shows —
+  // not one independently parsed navigation field.
+  return resolveDriveInterfaceLocale().locale;
 }

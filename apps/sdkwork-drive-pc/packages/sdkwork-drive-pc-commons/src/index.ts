@@ -13,3 +13,4 @@ export * from './utils/driveSensitiveConfirm';
 export * from './utils/resolveUniqueSiblingName';
 export * from './utils/storageLimits';
 export * from './i18n/filePreviewDictionary';
+export * from './locale/driveLocaleDetection';

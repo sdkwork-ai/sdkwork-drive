@@ -16,6 +16,7 @@ import {
   type DriveRuntime,
 } from 'sdkwork-drive-pc-admin-core';
 import { createDriveIamRuntime } from './driveIamRuntime';
+import { resolveDriveInterfaceLocale } from './driveInterfaceLocale';
 import { primePcReactRuntimeSessionCache } from './sdkworkCorePcReactShim';
 
 export async function createDrivePcRuntime(): Promise<DriveRuntime> {
@@ -41,6 +42,10 @@ export async function createDrivePcRuntime(): Promise<DriveRuntime> {
   });
   const iamRuntime = createDriveIamRuntime({
     config,
+    // IAM and appbase transports negotiate with `Accept-Language`; the value
+    // must be the locale the shell is actually showing, so it comes from the
+    // same detection chain instead of a second, independent guess.
+    localeProvider: () => resolveDriveInterfaceLocale().locale,
     sdkClients: [appSdkClient],
     session,
     tokenManager,

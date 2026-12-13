@@ -2,7 +2,7 @@
 
 Status: active
 Owner: SDKWork maintainers
-Updated: 2026-06-25
+Updated: 2026-12-14
 Specs: ARCHITECTURE_DECISION_SPEC.md, APP_PC_ARCHITECTURE_SPEC.md, DESKTOP_APP_ARCHITECTURE_SPEC.md, APP_SDK_INTEGRATION_SPEC.md
 
 Platform-wide backend topology is documented in [../../../../docs/architecture/tech/TECH_ARCHITECTURE.md](../../../../docs/architecture/tech/TECH_ARCHITECTURE.md). This entry covers the PC renderer and desktop host only.
@@ -18,8 +18,22 @@ Platform-wide backend topology is documented in [../../../../docs/architecture/t
 | Renderer | React, Vite, Vitest |
 | Desktop host | Tauri 2 (`sdkwork-drive-pc-desktop`) |
 | SDKs | `@sdkwork/drive-app-sdk`, `@sdkwork/drive-admin-storage-sdk`, `@sdkwork/drive-backend-sdk`, appbase auth runtime |
-| i18n | `sdkwork-drive-pc-commons` LanguageProvider |
+| i18n | `sdkwork-drive-pc-commons` LanguageProvider + `driveLocaleDetection` |
 | Session | Browser storage adapter or Tauri OS secure storage |
+
+### 2.1 Interface Language Resolution
+
+`LanguageProvider` selects the renderer language through one detection chain owned by
+`packages/sdkwork-drive-pc-commons/src/locale/driveLocaleDetection.ts` and ordered by
+`I18N_SPEC.md` section 2: saved preference (`sdkwork-ui-language`), trusted host runtime
+locale, the browser language list (`navigator.languages`), the operating-system locale
+reported by ICU (`Intl.DateTimeFormat().resolvedOptions().locale`), then the application
+default. Unsupported tags never fall through to English by accident: every English and
+Chinese variant maps onto the shipped catalog for its language, so `zh-TW`/`zh-Hant`
+readers get `zh-CN`. The effective locale is projected onto `<html lang>`/`dir`, and the
+same resolver in `src/bootstrap/driveInterfaceLocale.ts` supplies the bootstrap-failure
+copy and the IAM `Accept-Language` value so every surface agrees. An embedding host that
+passes `resolveHostLanguage`/`subscribeHostLanguage` keeps ownership of the chain.
 
 ## 3. System Boundaries And Modules
 

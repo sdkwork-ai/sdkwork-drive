@@ -1,6 +1,13 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import enUS from '../i18n/en-US/drive/commons';
 import zhCN from '../i18n/zh-CN/drive/commons';
+import {
+  applyDriveDocumentLocale,
+  normalizeDriveLocale,
+  resolveDriveLocale,
+  subscribeDriveLanguageChange,
+  type DriveLocaleSource,
+} from '../locale/driveLocaleDetection';
 import {
   readPreference,
   writePreference,
@@ -11,50 +18,52 @@ export type Language = 'en-US' | 'zh-CN';
 
 const languages = { 'en-US': enUS, 'zh-CN': zhCN };
 
-function normalizeLanguage(value: string | undefined): Language | undefined {
-  if (!value) {
-    return undefined;
-  }
-  const lower = value.toLowerCase();
-  if (lower === 'en' || lower === 'en-us' || lower.startsWith('en-')) {
-    return 'en-US';
-  }
-  if (lower === 'zh' || lower === 'zh-cn' || lower.startsWith('zh-')) {
-    return 'zh-CN';
-  }
-  return undefined;
+interface LanguageResolution {
+  locale: Language;
+  source: DriveLocaleSource;
 }
 
-function mapHostLanguage(value: string): Language {
-  return normalizeLanguage(value) ?? 'zh-CN';
+interface ResolveLanguageResolutionOptions {
+  defaultLanguage: Language;
+  fallbackLanguage: Language;
+  preferenceStorage?: PreferenceStorage;
+  storageKey: string;
+  resolveHostLanguage?: () => string;
 }
 
-function resolveStandaloneLanguage(
-  defaultLanguage: Language,
-  preferenceStorage?: PreferenceStorage,
-  storageKey?: string,
-): Language {
-  const resolvedStorageKey = storageKey ?? 'sdkwork-ui-language';
-  const saved = readPreference(preferenceStorage, resolvedStorageKey);
-  const normalizedSaved = normalizeLanguage(saved);
-  if (normalizedSaved) {
-    if (saved !== normalizedSaved) {
-      writePreference(preferenceStorage, resolvedStorageKey, normalizedSaved);
-    }
-    return normalizedSaved;
+/**
+ * Resolve the starting locale for one provider mount.
+ *
+ * A trusted host runtime owns the whole fallback chain when it is present (its
+ * own user-preference lookup already ran, and it pushes later changes through
+ * `subscribeHostLanguage`). Otherwise the renderer detects the language from the
+ * user preference, the browser's `navigator.languages`, and the operating-system
+ * locale reported by ICU — see `driveLocaleDetection.ts`.
+ */
+function resolveInitialLanguage({
+  defaultLanguage,
+  fallbackLanguage,
+  preferenceStorage,
+  storageKey,
+  resolveHostLanguage,
+}: ResolveLanguageResolutionOptions): LanguageResolution {
+  const hostLocale = normalizeDriveLocale(resolveHostLanguage?.());
+  if (hostLocale) {
+    return { locale: hostLocale, source: 'host-runtime' };
   }
-  if (typeof window !== 'undefined' && window.navigator) {
-    const browserLang = window.navigator.language.toLowerCase();
-    if (browserLang.startsWith('zh')) {
-      return 'zh-CN';
-    }
-  }
-  return defaultLanguage;
+
+  const resolution = resolveDriveLocale({
+    preference: readPreference(preferenceStorage, storageKey),
+    appDefaultLocale: defaultLanguage,
+    fallbackLocale: fallbackLanguage,
+  });
+  return { locale: resolution.locale, source: resolution.source };
 }
 
 interface LanguageProviderProps {
   children: React.ReactNode;
   defaultLanguage?: Language;
+  fallbackLanguage?: Language;
   preferenceStorage?: PreferenceStorage;
   storageKey?: string;
   resolveHostLanguage?: () => string;
@@ -63,26 +72,66 @@ interface LanguageProviderProps {
 
 interface LanguageProviderState {
   language: Language;
+  /** Why `language` is active; surfaces a host override or a detected default. */
+  languageSource: DriveLocaleSource;
   setLanguage: (lang: Language) => void;
   t: (key: string, params?: Record<string, string | number>) => string;
 }
 
 export const LanguageProviderContext = createContext<LanguageProviderState | undefined>(undefined);
 
+function readMessage(
+  dictionary: unknown,
+  key: string,
+): string | undefined {
+  let current: unknown = dictionary;
+  for (const part of key.split('.')) {
+    if (current == null || typeof current !== 'object') {
+      return undefined;
+    }
+    current = (current as Record<string, unknown>)[part];
+  }
+  return typeof current === 'string' ? current : undefined;
+}
+
+function formatMessage(
+  template: string,
+  params?: Record<string, string | number>,
+): string {
+  if (!params) {
+    return template;
+  }
+  return Object.entries(params).reduce(
+    (result, [name, value]) => result.split(`{${name}}`).join(String(value)),
+    template,
+  );
+}
+
 export function LanguageProvider({
   children,
   defaultLanguage = 'en-US',
+  fallbackLanguage = 'en-US',
   preferenceStorage,
   storageKey = 'sdkwork-ui-language',
   resolveHostLanguage,
   subscribeHostLanguage,
 }: LanguageProviderProps) {
-  const [language, setLanguageState] = useState<Language>(() => {
-    if (resolveHostLanguage) {
-      return mapHostLanguage(resolveHostLanguage());
-    }
-    return resolveStandaloneLanguage(defaultLanguage, preferenceStorage, storageKey);
-  });
+  const [resolution, setResolution] = useState<LanguageResolution>(() =>
+    resolveInitialLanguage({
+      defaultLanguage,
+      fallbackLanguage,
+      preferenceStorage,
+      storageKey,
+      resolveHostLanguage,
+    }),
+  );
+  const { locale: language, source: languageSource } = resolution;
+
+  // Screen readers, hyphenation, and `:lang()` styling follow the document root,
+  // so it must agree with the catalog the shell renders.
+  useEffect(() => {
+    applyDriveDocumentLocale(language);
+  }, [language]);
 
   useEffect(() => {
     if (!subscribeHostLanguage) {
@@ -90,57 +139,70 @@ export function LanguageProvider({
     }
 
     return subscribeHostLanguage((nextLanguage) => {
-      setLanguageState(mapHostLanguage(nextLanguage));
+      const normalized = normalizeDriveLocale(nextLanguage);
+      if (!normalized) {
+        return;
+      }
+      setResolution((current) =>
+        current.locale === normalized && current.source === 'host-runtime'
+          ? current
+          : { locale: normalized, source: 'host-runtime' },
+      );
     });
   }, [subscribeHostLanguage]);
 
-  const setLanguage = (lang: Language) => {
-    writePreference(preferenceStorage, storageKey, lang);
-    setLanguageState(lang);
-  };
+  // Without a host runtime, the shell owns detection and follows an operating
+  // system or browser language change. An explicit user preference still wins
+  // inside `resolveDriveLocale`, so a listener firing after a manual choice
+  // cannot silently undo it.
+  useEffect(() => {
+    if (resolveHostLanguage || subscribeHostLanguage) {
+      return undefined;
+    }
+
+    return subscribeDriveLanguageChange(() => {
+      const next = resolveDriveLocale({
+        preference: readPreference(preferenceStorage, storageKey),
+        appDefaultLocale: defaultLanguage,
+        fallbackLocale: fallbackLanguage,
+      });
+      setResolution((current) =>
+        current.locale === next.locale && current.source === next.source
+          ? current
+          : { locale: next.locale, source: next.source },
+      );
+    });
+  }, [
+    defaultLanguage,
+    fallbackLanguage,
+    preferenceStorage,
+    resolveHostLanguage,
+    storageKey,
+    subscribeHostLanguage,
+  ]);
+
+  const setLanguage = useCallback(
+    (lang: Language) => {
+      writePreference(preferenceStorage, storageKey, lang);
+      setResolution({ locale: lang, source: 'user-preference' });
+    },
+    [preferenceStorage, storageKey],
+  );
 
   const t = (key: string, params?: Record<string, string | number>): string => {
-    const localeDict = languages[language] || languages['en-US'];
-    const parts = key.split('.');
-    let current: any = localeDict;
-
-    for (const part of parts) {
-      if (current == null || typeof current !== 'object') {
-        current = undefined;
-        break;
-      }
-      current = current[part];
+    const message =
+      readMessage(languages[language], key) ??
+      readMessage(languages['en-US'], key);
+    if (message === undefined) {
+      return key;
     }
-
-    if (typeof current !== 'string') {
-      // Fallback to English dictionary if key is not found in selected language
-      let fallbackCurrent: any = languages['en-US'];
-      for (const part of parts) {
-        if (fallbackCurrent == null || typeof fallbackCurrent !== 'object') {
-          fallbackCurrent = undefined;
-          break;
-        }
-        fallbackCurrent = fallbackCurrent[part];
-      }
-      if (typeof fallbackCurrent === 'string') {
-        current = fallbackCurrent;
-      } else {
-        return key; // return key as fallback
-      }
-    }
-
-    let result = current;
-    if (params) {
-      Object.entries(params).forEach(([k, v]) => {
-        result = result.replace(new RegExp(`{${k}}`, 'g'), String(v));
-      });
-    }
-
-    return result;
+    return formatMessage(message, params);
   };
 
   return (
-    <LanguageProviderContext.Provider value={{ language, setLanguage, t }}>
+    <LanguageProviderContext.Provider
+      value={{ language, languageSource, setLanguage, t }}
+    >
       {children}
     </LanguageProviderContext.Provider>
   );

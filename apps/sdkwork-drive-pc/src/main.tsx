@@ -6,6 +6,7 @@ import App from './App.tsx';
 import { DriveErrorBoundaryShell } from './components/DriveErrorBoundaryShell.tsx';
 import { createDrivePcRuntime } from './bootstrap/createDrivePcRuntime';
 import { createBrowserPreferenceStorage } from './bootstrap/browserPreferenceStorage';
+import { applyDriveInterfaceLocale } from './bootstrap/driveInterfaceLocale';
 import { resolveDriveBootstrapMessages } from './bootstrap/resolveDriveBootstrapMessages';
 import { renderBootstrapFailureMarkup } from './bootstrap/renderBootstrapFailure';
 import {
@@ -16,6 +17,10 @@ import {
 import './index.css';
 
 async function bootstrapDrivePcApp(): Promise<void> {
+  // Resolve the interface language from the saved preference, the browser
+  // language list, and the operating-system locale before the runtime boots, so
+  // the document root already carries the right `lang` when React mounts.
+  applyDriveInterfaceLocale();
   const runtime = await createDrivePcRuntime();
   const rootElement = document.getElementById('root');
   if (!rootElement) {
