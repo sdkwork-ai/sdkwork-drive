@@ -60,6 +60,7 @@ Use dynamic progressive loading before implementation files:
 4. Inspect implementation only after resolving ownership and vocabulary.
 
 Language-specific specs are on-demand and load only for the language being changed.
+- Certificate/TLS/HTTPS changes: `../sdkwork-specs/CERTIFICATE_SPEC.md`, `../sdkwork-specs/NGINX_SPEC.md`, and `../sdkwork-specs/SDKWORK_WEBSERVER_SPEC.md`; generate and verify with `../sdkwork-specs/bin/cert-generate.sh` and `../sdkwork-specs/bin/cert-verify.sh`.
 
 ## Required Specs By Task Type
 

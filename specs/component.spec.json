@@ -10,9 +10,15 @@
     "domain": "drive",
     "capability": "workspace",
     "surface": "backend",
-    "languages": ["rust", "typescript"],
+    "languages": [
+      "rust",
+      "typescript"
+    ],
     "generated": false,
-    "manifests": ["Cargo.toml", "package.json"]
+    "manifests": [
+      "Cargo.toml",
+      "package.json"
+    ]
   },
   "canonicalSpecs": [
     {
@@ -104,6 +110,11 @@
       "file": "GITHUB_WORKFLOW_SPEC.md",
       "path": "../sdkwork-specs/GITHUB_WORKFLOW_SPEC.md",
       "purpose": "GitHub Actions packaging and release workflow standard."
+    },
+    {
+      "file": "CERTIFICATE_SPEC.md",
+      "path": "../sdkwork-specs/CERTIFICATE_SPEC.md",
+      "purpose": "Certificate inventory, wildcard coverage key, issuance, renewal, and TLS serving rules."
     }
   ],
   "contracts": {
