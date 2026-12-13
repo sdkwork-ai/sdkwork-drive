@@ -295,7 +295,7 @@ func (a *DriveApi) CommentRepliesDelete(nodeId string, commentId string, replyId
 }
 
 // Read active Drive node content on the same origin
-func (a *DriveApi) NodesContentRetrieve(nodeId string, maxBytes *int, byteRangeStart *int, byteRangeLength *int, encoding *string) (sdktypes.DriveNodeContentHttpResponse, error) {
+func (a *DriveApi) NodesContentRetrieve(nodeId string, maxBytes *int, byteRangeStart *string, byteRangeLength *int, encoding *string) (sdktypes.DriveNodeContentHttpResponse, error) {
     query := BuildQueryString([]QueryParameterSpec{
         {Name: "maxBytes", Value: func() interface{} { if maxBytes == nil { return nil }; return *maxBytes }(), Style: "form", Explode: true, AllowReserved: false},
         {Name: "byteRangeStart", Value: func() interface{} { if byteRangeStart == nil { return nil }; return *byteRangeStart }(), Style: "form", Explode: true, AllowReserved: false},

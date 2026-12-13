@@ -182,7 +182,7 @@ impl DriveApi {
     }
 
     /// Read active Drive node content on the same origin
-    pub async fn nodes_content_retrieve(&self, node_id: &str, max_bytes: Option<i64>, byte_range_start: Option<i64>, byte_range_length: Option<i64>, encoding: Option<&str>) -> Result<DriveNodeContent, SdkworkError> {
+    pub async fn nodes_content_retrieve(&self, node_id: &str, max_bytes: Option<i64>, byte_range_start: Option<&str>, byte_range_length: Option<i64>, encoding: Option<&str>) -> Result<DriveNodeContent, SdkworkError> {
         let query = build_query_string(&[
             QueryParameterSpec::new("maxBytes", max_bytes, "form", true, false, None),
             QueryParameterSpec::new("byteRangeStart", byte_range_start, "form", true, false, None),

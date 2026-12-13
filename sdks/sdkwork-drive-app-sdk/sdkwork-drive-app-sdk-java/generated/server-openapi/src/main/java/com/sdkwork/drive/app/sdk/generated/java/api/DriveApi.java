@@ -179,7 +179,7 @@ public class DriveApi {
     }
 
     /** Read active Drive node content on the same origin */
-    public DriveNodeContentHttpResponse nodesContentRetrieve(String nodeId, Integer maxBytes, Integer byteRangeStart, Integer byteRangeLength, String encoding) throws Exception {
+    public DriveNodeContentHttpResponse nodesContentRetrieve(String nodeId, Integer maxBytes, String byteRangeStart, Integer byteRangeLength, String encoding) throws Exception {
         String query = buildQueryString(List.of(
             new QueryParameterSpec("maxBytes", maxBytes, "form", true, false, null),
             new QueryParameterSpec("byteRangeStart", byteRangeStart, "form", true, false, null),

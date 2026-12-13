@@ -469,7 +469,7 @@ class DriveNodesContentApi:
         self._client = client
 
 
-    def retrieve(self, node_id: str, max_bytes: Optional[int] = None, byte_range_start: Optional[int] = None, byte_range_length: Optional[int] = None, encoding: Optional[str] = None) -> DriveNodeContentHttpResponse:
+    def retrieve(self, node_id: str, max_bytes: Optional[int] = None, byte_range_start: Optional[str] = None, byte_range_length: Optional[int] = None, encoding: Optional[str] = None) -> DriveNodeContentHttpResponse:
         """Read active Drive node content on the same origin"""
         query = build_query_string([
             {'name': 'maxBytes', 'value': max_bytes, 'style': 'form', 'explode': True, 'allow_reserved': False},

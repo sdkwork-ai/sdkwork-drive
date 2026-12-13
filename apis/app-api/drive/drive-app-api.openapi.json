@@ -2998,9 +2998,10 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer",
+              "type": "string",
               "format": "int64",
-              "minimum": 0
+              "pattern": "^[0-9]+$",
+              "x-sdkwork-int64-string": true
             },
             "description": "Zero-based offset of the first byte to return. Use with byteRangeLength to page large content."
           },
