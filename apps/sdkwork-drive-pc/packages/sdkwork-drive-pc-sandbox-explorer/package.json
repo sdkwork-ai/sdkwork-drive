@@ -18,7 +18,6 @@
   },
   "dependencies": {
     "lucide-react": "catalog:",
-    "react": "catalog:",
     "@sdkwork/drive-pc-sandbox-contracts": "workspace:*"
   },
   "devDependencies": {
@@ -28,5 +27,8 @@
     "jsdom": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }

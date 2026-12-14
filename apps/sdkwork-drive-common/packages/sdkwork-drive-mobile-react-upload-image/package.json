@@ -18,8 +18,7 @@
   },
   "dependencies": {
     "@sdkwork/drive-upload-image-core": "workspace:*",
-    "lucide-react": "catalog:",
-    "react": "catalog:"
+    "lucide-react": "catalog:"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
