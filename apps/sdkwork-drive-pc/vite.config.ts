@@ -66,7 +66,7 @@ export default defineConfig(({ mode }) => {
         react: path.resolve(__dirname, 'node_modules/react'),
         '@sdkwork/auth-runtime-pc-react': path.resolve(
           iamRoot,
-          'apps/sdkwork-iam-pc/packages/sdkwork-auth-runtime-pc-react/src/index.ts',
+          'apps/sdkwork-iam-pc/packages/sdkwork-auth-runtime-pc-react/src',
         ),
         '@sdkwork/iam-runtime': path.resolve(
           iamRoot,
