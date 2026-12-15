@@ -32,4 +32,12 @@ pub trait DriveRootScopeSubscriptionStore: Send + Sync {
         tenant_id: &str,
         subscription_uuid: &str,
     ) -> Result<DriveRootScopeSubscription, DriveServiceError>;
+
+    async fn find_by_space(
+        &self,
+        _tenant_id: &str,
+        _space_id: &str,
+    ) -> Result<Option<DriveRootScopeSubscription>, DriveServiceError> {
+        Ok(None)
+    }
 }

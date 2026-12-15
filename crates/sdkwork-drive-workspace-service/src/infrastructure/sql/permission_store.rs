@@ -526,6 +526,151 @@ impl DrivePermissionStore for SqlDrivePermissionStore {
         })
     }
 
+    async fn resolve_effective_space_access(
+        &self,
+        tenant_id: &str,
+        space_id: &str,
+        subject_type: &str,
+        subject_id: &str,
+    ) -> Result<DriveEffectiveNodeAccess, DriveServiceError> {
+        let row = sqlx::query(
+            "WITH RECURSIVE ancestors AS (
+                SELECT id AS node_id, 0 AS depth, parent_node_id
+                FROM dr_drive_node
+                WHERE tenant_id = $1 AND space_id = $2 AND parent_node_id IS NULL
+                  AND node_type = 'folder' AND lifecycle_status = 'active'
+                UNION
+                SELECT node.id, ancestors.depth + 1, node.parent_node_id
+                FROM ancestors
+                INNER JOIN dr_drive_node node
+                    ON node.tenant_id = $1 AND node.space_id = $2
+                   AND node.parent_node_id = ancestors.node_id
+                   AND node.node_type = 'folder' AND node.lifecycle_status = 'active'
+                WHERE ancestors.depth < 255
+            )
+            SELECT permission.id, permission.role
+            FROM ancestors
+            INNER JOIN dr_drive_node_permission permission
+                ON permission.tenant_id = $1
+               AND permission.node_id = ancestors.node_id
+               AND permission.subject_type = $3
+               AND permission.subject_id = $4
+               AND permission.lifecycle_status = 'active'
+               AND permission.role IN ('owner', 'writer')
+            ORDER BY ancestors.depth ASC, permission.id ASC
+            LIMIT 1",
+        )
+        .bind(tenant_id)
+        .bind(space_id)
+        .bind(subject_type)
+        .bind(subject_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|error| {
+            DriveServiceError::Internal(format!("resolve drive space permission failed: {error}"))
+        })?;
+        Ok(row.map_or_else(
+            || DriveEffectiveNodeAccess {
+                role: "none".to_string(),
+                source: "none".to_string(),
+                permission_id: None,
+                inherited: false,
+                inherited_from_node_id: None,
+            },
+            |row| DriveEffectiveNodeAccess {
+                role: row.get("role"),
+                source: "permission".to_string(),
+                permission_id: row.get("id"),
+                inherited: true,
+                inherited_from_node_id: None,
+            },
+        ))
+    }
+
+    async fn graft_space_creator_anchor(
+        &self,
+        tenant_id: &str,
+        space_id: &str,
+        subject_type: &str,
+        subject_id: &str,
+        operator_id: &str,
+    ) -> Result<bool, DriveServiceError> {
+        if subject_type != "user" || subject_id.parse::<u64>().map_or(true, |id| id == 0) {
+            return Ok(false);
+        }
+        let mut tx = self.pool.begin().await.map_err(|error| {
+            DriveServiceError::Internal(format!("begin drive anchor grant failed: {error}"))
+        })?;
+        let space = sqlx::query_as::<_, (String, String)>(
+            "SELECT owner_subject_type, owner_subject_id FROM dr_drive_space
+             WHERE tenant_id=$1 AND id=$2 AND space_type='knowledge_base' AND lifecycle_status='active' FOR UPDATE",
+        ).bind(tenant_id).bind(space_id).fetch_optional(&mut *tx).await.map_err(|error| {
+            DriveServiceError::Internal(format!("lock knowledge drive space failed: {error}"))
+        })?.ok_or_else(|| DriveServiceError::NotFound("knowledge Drive space not found".to_string()))?;
+        if space.0 != "app" && space.0 != "group" {
+            return Err(DriveServiceError::PermissionDenied("application-owned knowledge space required".to_string()));
+        }
+        let rows = sqlx::query(
+            "SELECT id, parent_node_id, node_type, lifecycle_status FROM dr_drive_node
+             WHERE tenant_id=$1 AND space_id=$2 ORDER BY id FOR UPDATE",
+        ).bind(tenant_id).bind(space_id).fetch_all(&mut *tx).await.map_err(|error| {
+            DriveServiceError::Internal(format!("lock knowledge nodes failed: {error}"))
+        })?;
+        if rows.iter().any(|row| row.get::<String, _>("lifecycle_status") == "deleted"
+            || rows.iter().any(|row| row.get::<String, _>("node_type") != "folder"
+                && row.get::<Option<String>, _>("parent_node_id").is_none())) {
+            return Err(DriveServiceError::Conflict("knowledge tree contains deleted or unexpected nodes".to_string()));
+        }
+        let mut parents: HashMap<String, Option<String>> = rows.iter().map(|row| (row.get("id"), row.get("parent_node_id"))).collect();
+        let mut roots: Vec<String> = parents.iter().filter(|(_, parent)| parent.is_none()).map(|(id, _)| id.clone()).collect();
+        roots.sort();
+        let anchor = roots.first().cloned().ok_or_else(|| DriveServiceError::NotFound("knowledge tree has no root".to_string()))?;
+        let mut grants = sqlx::query(
+            "SELECT permission.node_id, permission.role FROM dr_drive_node_permission permission
+             INNER JOIN dr_drive_node node ON node.tenant_id=permission.tenant_id AND node.id=permission.node_id
+             WHERE permission.tenant_id=$1 AND node.space_id=$2 AND permission.subject_type=$3
+               AND permission.subject_id=$4 AND permission.lifecycle_status='active' ORDER BY permission.id FOR UPDATE OF permission",
+        ).bind(tenant_id).bind(space_id).bind(subject_type).bind(subject_id).fetch_all(&mut *tx).await.map_err(|error| {
+            DriveServiceError::Internal(format!("lock knowledge grants failed: {error}"))
+        })?;
+        if grants.is_empty() && !rows.is_empty() {
+            if roots.len() > 1 {
+                return Err(DriveServiceError::Conflict("knowledge tree has multiple roots".to_string()));
+            }
+            let id = crate::infrastructure::sql::next_drive_runtime_id("Drive permission")?.to_string();
+            sqlx::query(
+                "INSERT INTO dr_drive_node_permission (id, tenant_id, node_id, subject_type, subject_id, role,
+                   inherited, lifecycle_status, version, created_by, updated_by)
+                 VALUES ($1, $2, $3, $4, $5, 'writer', FALSE, 'active', 1, $6, $6)
+                 ON CONFLICT DO NOTHING",
+            ).bind(id).bind(tenant_id).bind(&anchor).bind(subject_type).bind(subject_id).bind(operator_id)
+                .execute(&mut *tx).await.map_err(|error| DriveServiceError::Internal(format!("graft drive anchor failed: {error}")))?;
+        }
+        // If every owned node has an ancestor grant, the creator was explicitly
+        // scoped; absence at the root itself is then not a missing projection.
+        for id in parents.keys() {
+            let mut cursor = Some(id.clone());
+            let mut found = false;
+            let mut steps = 0;
+            for _ in 0..256 {
+                let Some(current) = cursor else { break; };
+                steps += 1;
+                if grants.iter().any(|row| row.get::<String, _>("node_id") == current) {
+                    found = true; break;
+                }
+                cursor = parents.get(&current).cloned().flatten();
+            }
+            let exceeded = steps == 256;
+            if exceeded {
+                tx.rollback().await.map_err(|error| DriveServiceError::Internal(error.to_string()))?;
+                return Err(DriveServiceError::Conflict("knowledge node ancestry is too deep".to_string()));
+            }
+            if !rows.is_empty() && !found { tx.rollback().await.map_err(|error| DriveServiceError::Internal(error.to_string()))?; return Ok(false); }
+        }
+        tx.commit().await.map_err(|error| DriveServiceError::Internal(format!("commit drive anchor graft failed: {error}")))?;
+        Ok(true)
+    }
+
     async fn resolve_effective_node_access(
         &self,
         command: ResolveEffectiveNodeAccessCommand,

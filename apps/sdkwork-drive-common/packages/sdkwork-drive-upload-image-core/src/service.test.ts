@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createDriveNodesImagePreviewReader, createDriveUploadImageService } from "./service";
+import { createDriveImagePreviewResolver, createDriveNodesImagePreviewReader, createDriveUploadImageService } from "./service";
 import { avatarDeclaration, byteFile, recordingUploader, uploadResultFixture } from "./test-support";
 import { DriveUploadImageError } from "./types";
 
@@ -90,6 +90,18 @@ test("service rejects a non-conforming declaration up front", () => {
       }),
     DriveUploadImageError,
   );
+});
+
+test("grant preview adapter allows only browser-displayable image URLs and retains cancellation", async () => {
+  const controller = new AbortController();
+  const resolve = async (_nodeId: string, signal?: AbortSignal) => {
+    assert.equal(signal, controller.signal);
+    return "https://cdn.example.test/private-preview.png";
+  };
+  const adapter = createDriveImagePreviewResolver(resolve);
+  assert.equal(await adapter.readImagePreview({ nodeId: "node_1", maxBytes: 10, signal: controller.signal }), "https://cdn.example.test/private-preview.png");
+  assert.equal(await createDriveImagePreviewResolver(async () => "drive://spaces/s/nodes/n").readImagePreview({ nodeId: "n", maxBytes: 10 }), null);
+  assert.equal(await createDriveImagePreviewResolver(async () => "javascript:alert(1)").readImagePreview({ nodeId: "n", maxBytes: 10 }), null);
 });
 
 test("resolvePreview passes external urls through and reads drive nodes bounded", async () => {

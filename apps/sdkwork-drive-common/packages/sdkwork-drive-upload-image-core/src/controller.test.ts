@@ -286,6 +286,39 @@ test("destroy aborts in-flight work and rejects later use", async () => {
   assert.equal(controller.getSnapshot().items.length, 0);
 });
 
+test("retry uploads only the failed pending item, not the other parked picks", async () => {
+  let attempt = 0;
+  const uploaded: string[] = [];
+  const controller = new DriveUploadImageController({
+    service: scriptedService((input) => {
+      attempt += 1;
+      if (attempt === 1) return Promise.reject(new Error("network interruption"));
+      uploaded.push(input.file.name ?? "");
+      return Promise.resolve(driveValue(`node_${attempt}`));
+    }),
+    previewUrls: nullPreviews,
+    maxFiles: 2,
+    replaceOnMax: false,
+  });
+  await controller.addFiles([
+    byteFile(4, { name: "first.png" }),
+    byteFile(4, { name: "second.png" }),
+  ]);
+  const failed = controller.getSnapshot().items[0];
+  assert.ok(failed !== undefined);
+  await assert.rejects(controller.uploadPending({ appResourceId: "user_retry" }));
+  assert.equal(controller.getSnapshot().items.find((item) => item.fileName === "second.png")?.status, "pending");
+  assert.equal(controller.getValues().length, 0);
+  await controller.retryItem(failed.id);
+  assert.deepEqual(uploaded, ["first.png"]);
+  assert.deepEqual(controller.getValues().map((value) => value.metadata?.drive?.nodeId), ["node_2"]);
+  assert.equal(controller.getSnapshot().items.find((item) => item.fileName === "second.png")?.status, "pending");
+  await controller.uploadPending({ appResourceId: "user_02" });
+  assert.deepEqual(uploaded, ["first.png", "second.png"]);
+  assert.equal(controller.getValues().length, 2);
+  controller.destroy();
+});
+
 test("clearing a destroyed controller is a no-op (StrictMode remount cleanup)", async () => {
   const controller = new DriveUploadImageController({
     service: scriptedService(() => Promise.resolve(driveValue("node_clear"))),

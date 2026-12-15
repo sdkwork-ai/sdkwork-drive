@@ -86,6 +86,7 @@ export default defineConfig({
           // reason as the aliases above: externalized modules are handed to
           // native Node, which cannot execute `.ts`.
           /@sdkwork\/utils/,
+          /@sdkwork\/drive-app-sdk/,
           /@sdkwork\/iam-/,
           // Built workspace package reached through a cross-repo junction.
           // Vitest's SSR loader otherwise reports "Failed to load url

@@ -116,6 +116,34 @@ pub trait DrivePermissionStore: Send + Sync {
         command: ResolveEffectiveNodeAccessCommand,
     ) -> Result<DriveEffectiveNodeAccess, DriveServiceError>;
 
+    async fn resolve_effective_space_access(
+        &self,
+        _tenant_id: &str,
+        _space_id: &str,
+        _subject_type: &str,
+        _subject_id: &str,
+    ) -> Result<DriveEffectiveNodeAccess, DriveServiceError> {
+        // Stores without a node permission table must not infer access from space ownership alone.
+        Ok(DriveEffectiveNodeAccess {
+            role: "none".to_string(),
+            source: "none".to_string(),
+            permission_id: None,
+            inherited: false,
+            inherited_from_node_id: None,
+        })
+    }
+
+    async fn graft_space_creator_anchor(
+        &self,
+        _tenant_id: &str,
+        _space_id: &str,
+        _subject_type: &str,
+        _subject_id: &str,
+        _operator_id: &str,
+    ) -> Result<bool, DriveServiceError> {
+        Ok(false)
+    }
+
     async fn is_space_owner(
         &self,
         tenant_id: &str,

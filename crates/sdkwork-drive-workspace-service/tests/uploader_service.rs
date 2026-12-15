@@ -434,11 +434,8 @@ async fn prepare_anonymous_upload_uses_app_owned_upload_space() {
         prepared.retention_expires_at_epoch_ms,
         Some(1_800_000_060_000)
     );
-    assert_eq!(
-        prepared.hard_delete_after_epoch_ms,
-        Some(1_800_000_180_000),
-        "hard-delete grace must be measured from retention expiry"
-    );
+    // A soft-delete policy does not purge hard in this uploader path.
+    assert_eq!(prepared.hard_delete_after_epoch_ms, None);
 
     let owner: (String, String, String) = sqlx::query_as(
         "SELECT owner_subject_type, owner_subject_id, space_type
@@ -501,6 +498,7 @@ async fn prepare_anonymous_upload_uses_app_owned_upload_space() {
         "anonymous upload key should include date locator: {object_key}"
     );
 }
+
 
 #[tokio::test]
 async fn prepare_im_upload_uses_im_space_type_for_auto_upload_space() {

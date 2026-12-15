@@ -10,6 +10,7 @@ pub struct DriveUploaderSpaceRecord {
     pub owner_subject_type: String,
     pub owner_subject_id: String,
     pub space_type: String,
+    pub lifecycle_status: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -140,11 +141,17 @@ pub trait DriveUploaderStore: Send + Sync {
         space_type: &str,
     ) -> Result<Option<String>, DriveServiceError>;
 
-    async fn find_active_space(
+    async fn find_space(
         &self,
         tenant_id: &str,
         space_id: &str,
     ) -> Result<Option<DriveUploaderSpaceRecord>, DriveServiceError>;
+
+    async fn find_space_owner(
+        &self,
+        tenant_id: &str,
+        space_id: &str,
+    ) -> Result<Option<(String, String)>, DriveServiceError>;
 
     async fn find_active_node(
         &self,
@@ -155,10 +162,25 @@ pub trait DriveUploaderStore: Send + Sync {
     async fn has_writer_permission(
         &self,
         tenant_id: &str,
+        space_id: &str,
         node_id: &str,
         subject_type: &str,
         subject_id: &str,
     ) -> Result<bool, DriveServiceError>;
+
+
+    /// Check only active writer/owner grants made to this subject, not ownership
+    /// by a shared app or organization, or ownership by a different user.
+    async fn has_space_writer_permission(
+        &self,
+        tenant_id: &str,
+        space_id: &str,
+        subject_type: &str,
+        subject_id: &str,
+    ) -> Result<bool, DriveServiceError> {
+        self.has_writer_permission(tenant_id, space_id, "", subject_type, subject_id)
+            .await
+    }
 
     async fn has_writer_share_token(
         &self,

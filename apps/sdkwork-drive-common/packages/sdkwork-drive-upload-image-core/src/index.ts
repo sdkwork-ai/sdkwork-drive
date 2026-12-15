@@ -15,6 +15,7 @@ export {
   type DriveUploadImageSnapshot,
 } from "./controller";
 export {
+  createDriveImagePreviewResolver,
   createDriveNodesImagePreviewReader,
   createDriveUploadImageService,
   type DriveUploadImageServiceOptions,

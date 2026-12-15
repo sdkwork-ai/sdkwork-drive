@@ -128,6 +128,81 @@ impl SqlDriveWorkspaceService {
         self.service.ensure_nodes(command).await
     }
 
+    /// Re-authorize a material subtree against the persisted user root grant.
+    /// The process operator is attribution, not permanent authority to write all trees.
+    pub async fn ensure_nodes_for_scope_creator(
+        &self,
+        mut command: EnsureDriveWorkspaceNodesCommand,
+        subscription_tenant_id: &str,
+        subscription_space_id: Option<&str>,
+        subscription_consumer_kind: &str,
+        subscription_resource_id: &str,
+        subscription_root_node_id: &str,
+    ) -> Result<(), DriveServiceError> {
+        if subscription_tenant_id != command.tenant_id
+            || subscription_space_id != Some(command.space_id.as_str())
+            || subscription_consumer_kind
+                != crate::ports::root_scope_subscription_store::KNOWLEDGEBASE_RAW_CONSUMER_KIND
+        {
+            return Err(DriveServiceError::PermissionDenied(
+                "root scope is not authorized for this material tree".to_string(),
+            ));
+        }
+        let command_operator = command.operator_id.clone();
+        let membership = sqlx::query_as::<_, (String, String)>(
+            "SELECT owner_subject_type, owner_subject_id FROM dr_drive_space
+             WHERE tenant_id=$1 AND id=$2 AND space_type='knowledge_base' AND lifecycle_status='active'",
+        ).bind(&command.tenant_id).bind(&command.space_id)
+        .fetch_optional(&self.pool).await
+        .map_err(|error| DriveServiceError::Internal(format!("resolve knowledge space ownership failed: {error}")))?
+        .ok_or_else(|| DriveServiceError::NotFound("knowledge Drive space not found".to_string()))?;
+        let service_owned = match membership.0.as_str() {
+            "app" => membership.1 == subscription_resource_id
+                || membership.1 == format!("sdkwork-knowledgebase:{subscription_resource_id}")
+                || membership.1 == format!("sdkwork-knowledgebase:group-binding:{subscription_resource_id}"),
+            "group" => {
+                membership.1 == format!("sdkwork-knowledgebase:group-binding:{subscription_resource_id}")
+            }
+            _ => false,
+        };
+        if !service_owned {
+            return Err(DriveServiceError::PermissionDenied("material scope does not belong to this authorized knowledge space".to_string()));
+        }
+        let scope_creator = sqlx::query_scalar::<_, String>(
+            "SELECT created_by FROM dr_drive_root_scope_subscription
+             WHERE tenant_id=$1 AND space_id=$2 AND root_node_id=$3
+               AND consumer_kind=$4 AND consumer_resource_id=$5 AND scope_status='active'",
+        ).bind(&command.tenant_id).bind(&command.space_id).bind(subscription_root_node_id)
+        .bind(subscription_consumer_kind).bind(subscription_resource_id)
+        .fetch_optional(&self.pool).await
+        .map_err(|error| DriveServiceError::Internal(format!("resolve authorized material creator failed: {error}")))?
+        .ok_or_else(|| DriveServiceError::PermissionDenied(format!(
+            "material root scope is not active (tenant={}, space={}, root={}, kind={}, resource={})",
+            command.tenant_id, command.space_id, subscription_root_node_id, subscription_consumer_kind, subscription_resource_id,
+        )))?
+        .parse::<u64>().ok().filter(|id| *id != 0).map(|id| id.to_string())
+        .ok_or_else(|| DriveServiceError::PermissionDenied("material root scope creator is not a user".to_string()))?;
+        if !subscription_root_node_id.is_empty() {
+            let active_scope: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM dr_drive_node node
+                 WHERE node.tenant_id=$1 AND node.space_id=$2 AND node.id=$3
+                   AND node.lifecycle_status='active')",
+            ).bind(&command.tenant_id).bind(&command.space_id).bind(subscription_root_node_id)
+            .fetch_one(&self.pool).await
+            .map_err(|error| DriveServiceError::Internal(format!("verify material scope node failed: {error}")))?;
+            if !active_scope { return Err(DriveServiceError::PermissionDenied("material root node is not active".to_string())); }
+        }
+        let access = crate::application::permission_service::SqlDrivePermissionService::new(self.pool.clone())
+            .resolve_effective_space_access(&command.tenant_id, &command.space_id, "user", &scope_creator).await?;
+        if !access.allows_role("writer") {
+            return Err(DriveServiceError::PermissionDenied("root scope creator no longer has a Drive write grant".to_string()));
+        }
+        // Log the process attribution; ensure_nodes performs its own creator
+        // permission validation rather than trusting a caller-supplied operator_id.
+        if command_operator.is_empty() { return Err(DriveServiceError::PermissionDenied("material service attribution is required".to_string())); }
+        self.service.ensure_nodes(command).await
+    }
+
     pub async fn resolve_path(
         &self,
         command: ResolveDriveWorkspacePathCommand,

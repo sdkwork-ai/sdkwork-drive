@@ -12,7 +12,6 @@ use crate::infrastructure::sql::upload_query_columns::{
     DRIVE_UPLOAD_ITEM_UI_SELECT_COLUMNS, DRIVE_UPLOAD_PART_SELECT_COLUMNS,
 };
 use crate::infrastructure::sql::{begin_transaction_sql, next_drive_runtime_id};
-use crate::ports::permission_store::DrivePermissionStore;
 use crate::ports::uploader_store::{
     CompleteDriveStoredUpload, DriveUploaderNodeRecord, DriveUploaderSpaceRecord,
     DriveUploaderStorageTarget, DriveUploaderStore, NewDriveUploadItem, NewDriveUploadPart,
@@ -98,15 +97,15 @@ impl DriveUploaderStore for SqlUploaderStore {
         })
     }
 
-    async fn find_active_space(
+    async fn find_space(
         &self,
         tenant_id: &str,
         space_id: &str,
     ) -> Result<Option<DriveUploaderSpaceRecord>, DriveServiceError> {
         let row = sqlx::query(
-            "SELECT id, tenant_id, owner_subject_type, owner_subject_id, space_type
+            "SELECT id, tenant_id, owner_subject_type, owner_subject_id, space_type, lifecycle_status
              FROM dr_drive_space
-             WHERE tenant_id=$1 AND id=$2 AND lifecycle_status='active'",
+             WHERE tenant_id=$1 AND id=$2",
         )
         .bind(tenant_id)
         .bind(space_id)
@@ -122,7 +121,27 @@ impl DriveUploaderStore for SqlUploaderStore {
             owner_subject_type: row.get("owner_subject_type"),
             owner_subject_id: row.get("owner_subject_id"),
             space_type: row.get("space_type"),
+            lifecycle_status: row.get("lifecycle_status"),
         }))
+    }
+
+    async fn find_space_owner(
+        &self,
+        tenant_id: &str,
+        space_id: &str,
+    ) -> Result<Option<(String, String)>, DriveServiceError> {
+        sqlx::query_as(
+            "SELECT owner_subject_type, owner_subject_id
+             FROM dr_drive_space
+             WHERE tenant_id=$1 AND id=$2 AND lifecycle_status='active'",
+        )
+        .bind(tenant_id)
+        .bind(space_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|error| {
+            DriveServiceError::Internal(format!("find uploader space owner failed: {error}"))
+        })
     }
 
     async fn find_active_node(
@@ -155,37 +174,42 @@ impl DriveUploaderStore for SqlUploaderStore {
     async fn has_writer_permission(
         &self,
         tenant_id: &str,
+        space_id: &str,
         node_id: &str,
         subject_type: &str,
         subject_id: &str,
     ) -> Result<bool, DriveServiceError> {
-        use crate::infrastructure::sql::permission_store::SqlDrivePermissionStore;
-        use crate::ports::permission_store::ResolveEffectiveNodeAccessCommand;
-
-        let node_row = sqlx::query(
-            "SELECT space_id FROM dr_drive_node \
-             WHERE tenant_id=$1 AND id=$2 AND lifecycle_status='active'",
-        )
-        .bind(tenant_id)
-        .bind(node_id)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(|error| {
-            DriveServiceError::Internal(format!("read uploader node space failed: {error}"))
-        })?;
-        let Some(node_row) = node_row else {
+        let Some(node) = self.find_active_node(tenant_id, node_id).await? else {
             return Ok(false);
         };
-        let space_id: String = node_row.get("space_id");
-        let permission_store = SqlDrivePermissionStore::new(self.pool.clone());
-        let access = permission_store
-            .resolve_effective_node_access(ResolveEffectiveNodeAccessCommand {
-                tenant_id: tenant_id.to_string(),
-                space_id,
-                node_id: node_id.to_string(),
-                subject_type: subject_type.to_string(),
-                subject_id: subject_id.to_string(),
-            })
+        if node.space_id != space_id || node.node_type != "folder" {
+            return Ok(false);
+        }
+        use crate::application::permission_service::SqlDrivePermissionService;
+        let access = SqlDrivePermissionService::new(self.pool.clone())
+            .resolve_effective_node_access(
+                crate::application::permission_service::ResolveEffectiveNodeAccessCommand {
+                    tenant_id: tenant_id.to_string(),
+                    space_id: space_id.to_string(),
+                    node_id: node_id.to_string(),
+                    subject_type: subject_type.to_string(),
+                    subject_id: subject_id.to_string(),
+                },
+            )
+            .await?;
+        Ok(access.allows_role("writer"))
+    }
+
+    async fn has_space_writer_permission(
+        &self,
+        tenant_id: &str,
+        space_id: &str,
+        subject_type: &str,
+        subject_id: &str,
+    ) -> Result<bool, DriveServiceError> {
+        use crate::application::permission_service::SqlDrivePermissionService;
+        let access = SqlDrivePermissionService::new(self.pool.clone())
+            .resolve_effective_space_access(tenant_id, space_id, subject_type, subject_id)
             .await?;
         Ok(access.allows_role("writer"))
     }

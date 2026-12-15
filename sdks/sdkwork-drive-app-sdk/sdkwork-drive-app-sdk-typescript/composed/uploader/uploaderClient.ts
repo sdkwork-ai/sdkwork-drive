@@ -551,7 +551,11 @@ export class DriveUploaderClient {
     const fileFingerprint =
       request.fileFingerprint ||
       defaultFileFingerprint(originalFileName, contentType, request.file.size);
-    const taskId = request.taskId || `uploader-${fileFingerprint}`;
+    // A selection starts a new upload unless the caller supplies a task ID to
+    // resume. File metadata identifies the bytes, not the upload attempt;
+    // persisting taskId and completed parts keeps retries resumable without
+    // making a later selection of the same file reuse a completed session.
+    const taskId = typeof request.taskId === "string" && request.taskId.trim() ? request.taskId.trim() : makeUploaderId("uploader");
     return {
       ...request,
       id: request.id || makeUploaderId("upload-item"),

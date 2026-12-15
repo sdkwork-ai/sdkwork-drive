@@ -41,6 +41,25 @@ test("throws a typed error when Drive returns no node identity", () => {
   assert.throws(() => buildDriveUploadImageValue(result), DriveUploadImageError);
 });
 
+test("tracks the committed node when a completed writeback targets a different node with no metadata", () => {
+  const result = uploadResultFixture();
+  result.uploadItem.spaceId = "working-space";
+  result.uploadItem.nodeId = "";
+  result.uploadItem.spaceId = "published-space";
+  result.uploadSession.spaceId = "published-space";
+  result.uploadSession.nodeId = "published-node";
+  result.uploadItem.originalFileName = "";
+  const value = buildDriveUploadImageValue(result, { name: "logo.png" });
+  assert.deepEqual(value, {
+    uri: "drive://spaces/published-space/nodes/published-node",
+    source: "drive",
+    metadata: { drive: {
+      spaceId: "published-space", nodeId: "published-node", contentType: "image/png",
+      contentLength: "4", originalFileName: "logo.png",
+    } },
+  });
+});
+
 test("parses drive uris round-trip", () => {
   const uri = formatDriveImageUri({ spaceId: "s1", nodeId: "n1" });
   assert.equal(uri, "drive://spaces/s1/nodes/n1");

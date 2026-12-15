@@ -70,6 +70,37 @@ impl SqlDrivePermissionService {
         self.store.resolve_effective_node_access(command).await
     }
 
+    /// Resolve actual writer/owner grants in a space without treating an app or
+    /// organization that owns the space as the calling user. Ancestor grants win
+    /// over descendant grants, matching the Drive node access policy.
+    pub async fn resolve_effective_space_access(
+        &self,
+        tenant_id: &str,
+        space_id: &str,
+        subject_type: &str,
+        subject_id: &str,
+    ) -> Result<DriveEffectiveNodeAccess, DriveServiceError> {
+        self.store
+            .resolve_effective_space_access(tenant_id, space_id, subject_type, subject_id)
+            .await
+    }
+
+    /// Create the conventional root, without replacing an existing descendant
+    /// permission with a broader one. Used only by a root-scoped creator whose
+    /// member-level application access is already authorized.
+    pub async fn graft_space_creator_anchor(
+        &self,
+        tenant_id: &str,
+        space_id: &str,
+        subject_type: &str,
+        subject_id: &str,
+        operator_id: &str,
+    ) -> Result<bool, DriveServiceError> {
+        self.store
+            .graft_space_creator_anchor(tenant_id, space_id, subject_type, subject_id, operator_id)
+            .await
+    }
+
     /// Resolve effective access for many nodes in one set-based query.
     ///
     /// Use this instead of calling [`Self::resolve_effective_node_access`] in a

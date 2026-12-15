@@ -142,13 +142,8 @@ where
         let id = require_identifier(command.id, "id")?;
         let task_id = require_identifier(command.task_id, "task_id")?;
         let tenant_id = require_identifier(command.tenant_id, "tenant_id")?;
-        if let Some(existing) = self
-            .store
-            .find_upload_item_by_task(&tenant_id, &task_id)
-            .await?
-        {
-            return Ok(existing);
-        }
+        // Do not reuse a task before comparing and authorizing its immutable
+        // attribution and target. Resumes still pass through target validation.
 
         let app_id = require_identifier(command.app_id, "app_id")?;
         let app_resource_type = require_identifier(command.app_resource_type, "app_resource_type")?;
@@ -227,21 +222,45 @@ where
                 let parent_node_id =
                     normalize_optional_identifier(parent_node_id, "parent_node_id")?;
                 let share_token = normalize_optional_share_token(share_token)?;
-                self.ensure_target_space_upload_allowed(TargetSpaceUploadAccess {
+                let (resolved_space_id, resolved_parent_id) = self.resolve_upload_target(TargetSpaceUploadAccess {
                     tenant_id: &tenant_id,
                     space_id: &space_id,
                     parent_node_id: parent_node_id.as_deref(),
                     actor_type: &actor_type,
                     actor_id: &actor_id,
+                    app_id: &app_id,
+                    app_resource_type: &app_resource_type,
+                    app_resource_id: &app_resource_id,
                     owner_subject_type: &owner_subject_type,
                     owner_subject_id: &owner_subject_id,
                     share_token: share_token.as_deref(),
                     now_epoch_ms: command.now_epoch_ms,
                 })
                 .await?;
-                (space_id, parent_node_id)
+                (resolved_space_id, resolved_parent_id)
             }
         };
+        if let Some(existing) = self.store.find_upload_item_by_task(&tenant_id, &task_id).await? {
+            if existing.space_id != space_id
+                || self.store.find_active_node(&tenant_id, &existing.node_id).await?
+                    .map(|node| node.parent_node_id) != Some(parent_node_id.clone())
+                || existing.actor_type != actor_type
+                || existing.actor_id != actor_id
+                || existing.app_id != app_id
+                || existing.app_resource_type != app_resource_type
+                || existing.app_resource_id != app_resource_id
+                || existing.original_file_name != original_file_name
+                || existing.content_type != content_type
+                || existing.content_length != command.content_length
+                || existing.upload_profile_code != upload_profile_code
+                || existing.retention_mode != retention.mode
+            {
+                return Err(DriveServiceError::Conflict(
+                    "uploader task already exists with different target or content".to_string(),
+                ));
+            }
+            return Ok(existing);
+        }
         let node_id = format!("node-{id}");
         let mut node_name = String::new();
         for attempt in 0..5 {
@@ -575,77 +594,89 @@ where
             .await
     }
 
-    async fn ensure_target_space_upload_allowed(
+    /// Reads are scoped to one space, so checking only the submitted parent could
+    /// grant access with a folder from another space. Follow the same space-first
+    /// contract as create_folder, and distinguish a missing scope from the target.
+    async fn ensure_upload_access(
         &self,
-        access: TargetSpaceUploadAccess<'_>,
-    ) -> Result<(), DriveServiceError> {
+        access: &TargetSpaceUploadAccess<'_>,
+        space_id: &str,
+        parent_node_id: Option<&str>,
+    ) -> Result<String, DriveServiceError> {
+        let not_found = || DriveServiceError::NotFound("target space not found".to_string());
         let space = self
             .store
-            .find_active_space(access.tenant_id, access.space_id)
+            .find_space(access.tenant_id, space_id)
             .await?
-            .ok_or_else(|| DriveServiceError::NotFound("target space not found".to_string()))?;
-        if space.tenant_id != access.tenant_id {
-            return Err(DriveServiceError::NotFound(
-                "target space not found".to_string(),
-            ));
+            .ok_or_else(not_found)?;
+        if space.lifecycle_status != "active" {
+            return Err(not_found());
         }
 
-        let permission_anchor_node_id = if let Some(parent_node_id) = access.parent_node_id {
+        // A newly prepared explicit target may name a space not created yet.
+        // Resumes already have their target and must still prove write access.
+        if let Some(anchor_node_id) = parent_node_id {
             let parent = self
                 .store
-                .find_active_node(access.tenant_id, parent_node_id)
+                .find_active_node(access.tenant_id, anchor_node_id)
                 .await?
+                .filter(|node| node.space_id == space.id)
+                .filter(|node| node.node_type == "folder")
                 .ok_or_else(|| {
                     DriveServiceError::NotFound("target parent node not found".to_string())
                 })?;
-            if parent.space_id != access.space_id || parent.node_type != "folder" {
-                return Err(DriveServiceError::NotFound(
-                    "target parent node not found".to_string(),
-                ));
-            }
-            parent.id
-        } else {
-            String::new()
-        };
 
-        let is_space_owner = space.owner_subject_type == access.owner_subject_type
-            && space.owner_subject_id == access.owner_subject_id;
-        if is_space_owner && access.actor_type != "anonymous" {
-            return Ok(());
-        }
-
-        if !permission_anchor_node_id.is_empty()
-            && self
+            // Check the space scope first: no permission on an unrelated folder
+            // may be used as an anchor for a target in this space.
+            let is_space_owner = space.owner_subject_type == access.owner_subject_type
+                && space.owner_subject_id == access.owner_subject_id;
+            let is_space_writer = self
                 .store
                 .has_writer_permission(
                     access.tenant_id,
-                    &permission_anchor_node_id,
+                    &space.id,
+                    &parent.id,
                     access.actor_type,
                     access.actor_id,
                 )
-                .await?
-        {
-            return Ok(());
+                .await?;
+            if (is_space_owner && access.actor_type != "anonymous") || is_space_writer {
+                return Ok(space.id);
+            }
+        } else if parent_node_id.is_none() {
+            // Space-root uploads converge on the same anchor as create_folder.
+            // App-owned/user-owned service spaces do not depend on a co-owner.
+            let is_space_writer = self
+                .store
+                .has_space_writer_permission(
+                    access.tenant_id,
+                    &space.id,
+                    access.actor_type,
+                    access.actor_id,
+                )
+                .await?;
+            let is_personal_service_space = space.space_type == "app_upload"
+                && space.owner_subject_type == "user"
+                && access.actor_type == "user";
+            if is_space_writer || is_personal_service_space {
+                return Ok(space.id);
+            }
         }
 
-        if let Some(share_token) = access.share_token {
-            if permission_anchor_node_id.is_empty() {
-                return Err(DriveServiceError::PermissionDenied(
-                    "share token uploads require a target parent folder".to_string(),
-                ));
-            }
-            let token_hash = drive_share_token_hash(share_token);
+        // Never adopt a permissive share for a different application or resource.
+        if let (Some(token), Some(anchor)) = (access.share_token, parent_node_id.filter(|id| !id.is_empty())) {
+            let token_hash = drive_share_token_hash(token);
             if self
                 .store
                 .has_writer_share_token(
                     access.tenant_id,
-                    &permission_anchor_node_id,
+                    anchor,
                     &token_hash,
                     access.now_epoch_ms,
                 )
                 .await?
             {
-                return Ok(());
+                return Ok(space.id);
             }
         }
 
@@ -659,6 +690,40 @@ where
             "actor does not have writer permission for target space".to_string(),
         ))
     }
+
+    async fn resolve_upload_target(
+        &self,
+        access: TargetSpaceUploadAccess<'_>,
+    ) -> Result<(String, Option<String>), DriveServiceError> {
+        // Resolve a new explicit upload independently of any target supplied in
+        // the request. Service attribution (app, resource, user) is not a Drive
+        // subject namespace; a user's own knowledge space must be checked using
+        // the user's actual Drive grants. Only the stable per-user upload space
+        // is resolved by its service attribution.
+        let (_, auto_space_type) = resolve_auto_upload_space_profile(None);
+        if access.parent_node_id == Some("") {
+            return Err(DriveServiceError::Validation("parent_node_id must not be blank".to_string()));
+        }
+        let personal_upload_space = self
+            .store
+            .find_upload_space(
+                access.tenant_id,
+                access.owner_subject_type,
+                access.owner_subject_id,
+                auto_space_type,
+            )
+            .await?;
+        if personal_upload_space.as_deref() != Some(access.space_id) {
+            let space_id = self.ensure_upload_access(
+                &access,
+                access.space_id,
+                Some(access.parent_node_id.unwrap_or("")),
+            )
+            .await?;
+            return Ok((space_id, access.parent_node_id.map(str::to_string)));
+        }
+        Ok((access.space_id.to_string(), access.parent_node_id.map(str::to_string)))
+    }
 }
 
 struct TargetSpaceUploadAccess<'a> {
@@ -667,6 +732,9 @@ struct TargetSpaceUploadAccess<'a> {
     parent_node_id: Option<&'a str>,
     actor_type: &'a str,
     actor_id: &'a str,
+    app_id: &'a str,
+    app_resource_type: &'a str,
+    app_resource_id: &'a str,
     owner_subject_type: &'a str,
     owner_subject_id: &'a str,
     share_token: Option<&'a str>,

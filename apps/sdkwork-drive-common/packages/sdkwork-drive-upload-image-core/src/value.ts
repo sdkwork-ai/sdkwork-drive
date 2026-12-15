@@ -51,8 +51,12 @@ export function buildDriveUploadImageValue(
     size?: number | undefined;
   },
 ): DriveUploadImageValue {
-  const spaceId = result.uploadItem.spaceId;
-  const nodeId = result.uploadItem.nodeId;
+  // A writeback may complete a different target node than the preliminary
+  // uploadItem identifies. Keep the committed asset and its matching space.
+  const committed = result.uploadSession.state === "completed"
+    && result.uploadSession.spaceId === result.uploadItem.spaceId;
+  const spaceId = committed ? result.uploadSession.spaceId : result.uploadItem.spaceId;
+  const nodeId = committed ? result.uploadSession.nodeId || result.uploadItem.nodeId : result.uploadItem.nodeId;
   if (typeof spaceId !== "string" || spaceId === "" || typeof nodeId !== "string" || nodeId === "") {
     throw new DriveUploadImageError(
       "invalid-upload-result",

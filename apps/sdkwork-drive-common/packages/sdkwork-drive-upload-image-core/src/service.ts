@@ -122,6 +122,20 @@ async function toUploaderBlob(
  * reader returns transient data URLs only — results are presentation state
  * and must never enter business form state (`DRIVE_SPEC.md` §9).
  */
+/** Adapts a grant-URL preview resolver without handing a Drive URI to <img>. */
+export function createDriveImagePreviewResolver(
+  resolveUrl: (nodeId: string, signal?: AbortSignal) => Promise<string | null>,
+): DriveImagePreviewReaderLike {
+  return {
+    async readImagePreview({ nodeId, signal }) {
+      const url = await resolveUrl(nodeId, signal);
+      return typeof url === "string" && /^(?:https?:\/\/|blob:|data:image\/)/i.test(url)
+        ? url
+        : null;
+    },
+  };
+}
+
 export function createDriveNodesImagePreviewReader(nodes: {
   content: {
     retrieve(

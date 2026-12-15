@@ -9,6 +9,7 @@ pub struct DriveRootScopeSubscription {
     pub root_node_id: String,
     pub scope_status: String,
     pub version: i64,
+    pub created_by: String,
     pub created_at: String,
     pub updated_at: String,
 }

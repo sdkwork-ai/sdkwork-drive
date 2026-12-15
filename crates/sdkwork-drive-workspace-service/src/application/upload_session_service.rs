@@ -657,9 +657,9 @@ where
             .ok_or_else(|| DriveServiceError::NotFound("node not found".to_string()))?;
         let space = self
             .uploader_store()
-            .find_active_space(tenant_id, &node.space_id)
+            .find_space(tenant_id, &node.space_id)
             .await?;
-        if space.is_none() {
+        if !space.is_some_and(|space| space.lifecycle_status == "active") {
             return Err(DriveServiceError::NotFound("node not found".to_string()));
         }
         Ok(node)

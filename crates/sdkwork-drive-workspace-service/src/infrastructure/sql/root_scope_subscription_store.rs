@@ -10,7 +10,7 @@ use crate::ports::root_scope_subscription_store::{
 };
 use crate::DriveServiceError;
 
-const SUBSCRIPTION_SELECT_COLUMNS: &str = "id, uuid, tenant_id, space_id, consumer_kind, consumer_resource_id, root_node_id, scope_status, version, CAST(created_at AS TEXT) AS created_at, CAST(updated_at AS TEXT) AS updated_at";
+const SUBSCRIPTION_SELECT_COLUMNS: &str = "id, uuid, tenant_id, space_id, consumer_kind, consumer_resource_id, root_node_id, scope_status, version, created_by, CAST(created_at AS TEXT) AS created_at, CAST(updated_at AS TEXT) AS updated_at";
 
 #[derive(Debug, Clone)]
 pub struct SqlRootScopeSubscriptionStore {
@@ -97,6 +97,25 @@ impl DriveRootScopeSubscriptionStore for SqlRootScopeSubscriptionStore {
             .ok_or_else(|| {
                 DriveServiceError::NotFound("root scope subscription not found".to_string())
             })
+    }
+
+    async fn find_by_space(
+        &self,
+        tenant_id: &str,
+        space_id: &str,
+    ) -> Result<Option<DriveRootScopeSubscription>, DriveServiceError> {
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {SUBSCRIPTION_SELECT_COLUMNS}
+             FROM dr_drive_root_scope_subscription
+             WHERE tenant_id=$1 AND space_id=$2 AND consumer_kind=$3 AND scope_status='active'
+             ORDER BY created_at ASC, id ASC
+             LIMIT 1",
+        )))
+        .bind(tenant_id).bind(space_id)
+        .bind(KNOWLEDGEBASE_RAW_CONSUMER_KIND)
+        .fetch_optional(&self.pool).await
+        .map_err(|error| DriveServiceError::Internal(format!("find root scope for drive space failed: {error}")))?;
+        row.as_ref().map(map_subscription).transpose()
     }
 }
 
@@ -274,7 +293,8 @@ fn map_subscription(row: &PgRow) -> Result<DriveRootScopeSubscription, DriveServ
         consumer_resource_id: row.get("consumer_resource_id"),
         root_node_id: row.get("root_node_id"),
         scope_status: row.get("scope_status"),
-        version: row.get("version"),
+            version: row.get("version"),
+            created_by: row.get("created_by"),
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
     })
