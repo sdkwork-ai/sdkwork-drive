@@ -1969,3 +1969,13 @@ async fn prepare_upload_routes_through_the_logical_bucket_before_legacy_bindings
         "uploader layout must stay inside the logical root: {object_key}"
     );
 }
+
+#[test]
+fn default_sdk_fingerprint_is_an_opaque_uploader_identifier() {
+    // Same value emitted by DriveUploaderClient::defaultFileFingerprint in the App SDK.
+    let sdk = "name:品牌资产.svg:size:247:type:image.svg";
+    assert_eq!(sdkwork_drive_workspace_service::application::uploader_service::normalize_file_fingerprint(sdk.to_owned()).expect("SDK payload must be accepted"), sdk);
+    for invalid in ["", "   ", "sha256:abc\nextra"] {
+        assert!(sdkwork_drive_workspace_service::application::uploader_service::normalize_file_fingerprint(invalid.to_owned()).is_err());
+    }
+}

@@ -154,6 +154,7 @@ test("multi mode enforces maxFiles with a too-many-files rejection", async () =>
   });
 
   await controller.addFiles([byteFile(8), byteFile(8), byteFile(8)]);
+  await controller.uploadPending();
   assert.equal(controller.getValues().length, 2);
   assert.deepEqual(rejections, ["too-many-files"]);
   controller.destroy();
@@ -316,6 +317,103 @@ test("retry uploads only the failed pending item, not the other parked picks", a
   await controller.uploadPending({ appResourceId: "user_02" });
   assert.deepEqual(uploaded, ["first.png", "second.png"]);
   assert.equal(controller.getValues().length, 2);
+  controller.destroy();
+});
+
+test("an interrupted upload rejecting after replacement does not enter retry state", async () => {
+  let settleFirst!: (value: DriveUploadImageValue) => void;
+  let rejectFirst!: (error: Error) => void;
+  let settleSecond!: (value: DriveUploadImageValue) => void;
+  const first = new Promise<DriveUploadImageValue>((resolve, reject) => { settleFirst = resolve; rejectFirst = reject; });
+  const second = new Promise<DriveUploadImageValue>((resolve) => { settleSecond = resolve; });
+  const uploads = [first, second];
+  const started: string[] = [];
+  const errors: string[] = [];
+  const controller = new DriveUploadImageController({
+    service: scriptedService((input) => {
+      started.push(input.file.name ?? "");
+      return uploads.shift()!;
+    }),
+    previewUrls: nullPreviews,
+    maxFiles: 1,
+    replaceOnMax: true,
+    onFailed: ({ error }) => errors.push(error.code),
+  });
+  await controller.addFiles([byteFile(4, { name: "first.png" })]);
+  const firstUpload = controller.uploadPending({ appResourceId: "user_1" });
+  for (let tick = 0; tick < 100 && started.length !== 1; tick++) {
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  }
+  assert.deepEqual(started, ["first.png"]);
+  await controller.addFiles([byteFile(4, { name: "second.png" })]);
+  assert.deepEqual(started, ["first.png"]);
+  const nextUpload = controller.uploadPending({ appResourceId: "user_1" });
+  // The older queue turn must not pick up the later selection as its own work.
+  assert.deepEqual(started, ["first.png"]);
+  assert.equal(controller.getSnapshot().items[0]?.status, "pending");
+  const later = controller.retryItem("image-2");
+  assert.equal(controller.getSnapshot().items[0]?.status, "pending");
+  const laterUpload = controller.uploadPending({ appResourceId: "user_1" });
+  assert.equal(controller.getSnapshot().items[0]?.status, "pending");
+  // The old queue turn has yielded; the new selection remains pending until
+  // that turn (and its stale result) can no longer claim the new selection.
+  assert.deepEqual(started, ["first.png"]);
+  rejectFirst(new Error("transport failed after replacement"));
+  await Promise.race([firstUpload, new Promise((_, reject) => setTimeout(() => reject(new Error("old upload did not settle")), 1000))]);
+  settleSecond(driveValue("node-new"));
+  await Promise.race([laterUpload, new Promise((_, reject) => setTimeout(() => reject(new Error("replacement upload did not settle")), 1000))]);
+  await Promise.race([later, new Promise((_, reject) => setTimeout(() => reject(new Error("later request did not settle")), 1000))]);
+  await Promise.race([nextUpload, new Promise((_, reject) => setTimeout(() => reject(new Error("old queue turn did not settle")), 1000))]);
+  const snapshot = controller.getSnapshot();
+  assert.equal(snapshot.items.length, 1);
+  assert.equal(snapshot.items[0]?.status, "uploaded");
+  assert.deepEqual(snapshot.values.map((value) => value.uri), [driveValue("node-new").uri]);
+  assert.deepEqual(errors, []);
+  controller.destroy();
+});
+
+test("setValues cancels active selections before resyncing to a persisted resource", async () => {
+  let settle!: (value: DriveUploadImageValue) => void;
+  let aborted = false;
+  const controller = new DriveUploadImageController({
+    service: {
+      upload: (input) => {
+        input.signal?.addEventListener("abort", () => { aborted = true; });
+        return new Promise<DriveUploadImageValue>((resolve) => { settle = resolve; });
+      },
+      resolvePreview: () => Promise.resolve(null),
+    },
+    previewUrls: { createObjectUrl: () => "blob:old-pick", revokeObjectUrl: () => undefined },
+  });
+  await controller.addFiles([byteFile(4, { name: "new.png" })]);
+  const upload = controller.uploadPending({ appResourceId: "user_1" });
+  // Controlled subscribers attach after uploadPending starts. Its initial
+  // pending snapshot is read by the effect; progress must not churn that queue.
+  controller.getSnapshot();
+  for (let tick = 0; tick < 100 && !settle; tick++) await new Promise((resolve) => setTimeout(resolve, 1));
+  assert.equal(controller.getSnapshot().items[0]?.status, "uploading");
+  const submitted: DriveUploadImageValue = { uri: "placeholder:selected", source: "drive", metadata: { drive: { originalFileName: "new.png", spaceId: "space_1", nodeId: "node_placeholder" } } };
+  // The controlled field's first render repeats the placeholder URI. This
+  // must not call setValues on the live controller to restart its upload.
+  const before = controller.getSnapshot();
+  controller.setValues([]);
+  assert.equal(controller.getSnapshot(), before, 'blank unchanged snapshot must be stable for useSyncExternalStore');
+  assert.equal(controller.getSnapshot().items[0]?.status, "uploading");
+  assert.equal(controller.getSnapshot().items[0]?.fileName, submitted.metadata?.drive?.originalFileName, 'in-flight placeholder must remain attached to its actual selection');
+  // Delayed parent props from before the controlled picker attached are not
+  // a request to cancel the newly selected upload.
+  controller.setValues([driveValue("node-before-pick")]);
+  assert.equal(aborted, false);
+  assert.equal(controller.getSnapshot().items[0]?.status, "uploading");
+  controller.setValues([driveValue("node-saved-b")]);
+  assert.equal(aborted, false, 'parent prop sync cannot replace an active selection');
+  settle(driveValue("node-old-request"));
+  await upload;
+  assert.equal(controller.getSnapshot().items.length, 1);
+  assert.equal(controller.getSnapshot().items[0]?.status, "uploaded");
+  assert.equal(controller.getValues()[0]?.uri, driveValue("node-old-request").uri);
+  controller.setValues([driveValue("node-saved-b")]);
+  assert.equal(controller.getValues()[0]?.uri, driveValue("node-saved-b").uri);
   controller.destroy();
 });
 

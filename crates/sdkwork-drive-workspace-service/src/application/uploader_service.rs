@@ -153,7 +153,7 @@ where
         let scene = normalize_optional_scene(command.scene)?;
         let source = normalize_optional_usage_context(command.source, "source")?;
         let upload_profile_code = normalize_profile(command.upload_profile_code)?;
-        let file_fingerprint = require_identifier(command.file_fingerprint, "file_fingerprint")?;
+        let file_fingerprint = normalize_file_fingerprint(command.file_fingerprint)?;
         let original_file_name = require_file_name(command.original_file_name)?;
         let content_type = normalize_content_type(command.content_type)?;
         if command.content_length < 0 {
@@ -1022,6 +1022,20 @@ fn require_non_empty(value: String, field_name: &str) -> Result<String, DriveSer
         return Err(DriveServiceError::Validation(format!(
             "{field_name} is required"
         )));
+    }
+    Ok(value)
+}
+
+/// File fingerprints are opaque client tags, also emitted as `name:<name>:size:<n>:type:<type>`
+/// by the published uploader SDK. Do not use task/resource identifier punctuation restrictions
+/// for this field; retain bounded nonempty identifiers so a resumed task compares the same value.
+pub fn normalize_file_fingerprint(value: String) -> Result<String, DriveServiceError> {
+    let value = require_non_empty(value, "file_fingerprint")?;
+    if value.len() > 255 || value.chars().any(char::is_control)
+    {
+        return Err(DriveServiceError::Validation(
+            "file_fingerprint must be a nonempty opaque value up to 255 characters without control characters".to_string(),
+        ));
     }
     Ok(value)
 }

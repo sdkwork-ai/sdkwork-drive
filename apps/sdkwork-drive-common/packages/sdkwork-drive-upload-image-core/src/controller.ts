@@ -115,6 +115,7 @@ interface QueuedUpload {
   appResourceId: string | null;
   resolve: (values: readonly DriveUploadImageValue[]) => void;
   reject: (error: DriveUploadImageError) => void;
+  itemIds: readonly string[];
 }
 
 /**
@@ -196,16 +197,17 @@ export class DriveUploadImageController {
     this.assertAlive();
     const incoming = values ?? [];
     const current = this.items.filter((item) => item.status === "uploaded");
-    if (
-      incoming.length === current.length &&
-      incoming.every((value, index) => value.uri === current[index]?.value?.uri)
-    ) {
-      return;
-    }
-    for (const item of current) {
-      this.dropItem(item.id, { notify: false });
-    }
+    const active = this.items.filter((item) => item.status === "pending" || item.status === "uploading");
+    // While a new pick is active, a parent still holding the prior persisted
+    // value is not a request to cancel it. The form's real external updates
+    // can be sent again after the selection settles.
+    const unchanged = active.length === 0 && incoming.length === current.length &&
+      incoming.every((value, index) => value.uri === current[index]?.value?.uri);
+    if (unchanged || active.length > 0) return;
+    // Never turn a controlled prop reset into a second persisted-looking item.
+    // Clone the old snapshot before dropping items that own preview leases.
     this.cancelPreviews();
+    for (const item of [...this.items]) this.dropItem(item.id, { notify: false });
     for (const value of incoming) {
       const drive = value.metadata?.drive;
       const originalLength = drive?.contentLength;
@@ -228,8 +230,12 @@ export class DriveUploadImageController {
       });
       this.nextItemId += 1;
     }
-    this.publish();
+    if (this.hasRenderableItems()) this.publish();
     void this.resolveMissingPreviews();
+  }
+
+  private hasRenderableItems(): boolean {
+    return this.items.some((item) => item.status !== "rejected" || item.file !== null || item.errorMessage !== null);
   }
 
   /**
@@ -314,6 +320,9 @@ export class DriveUploadImageController {
         appResourceId: context.appResourceId ?? null,
         resolve,
         reject,
+        itemIds: itemId !== null
+          ? [itemId]
+          : this.items.filter((item) => item.status === "pending").map((item) => item.id),
       });
       void this.drain();
     });
@@ -364,13 +373,16 @@ export class DriveUploadImageController {
       item.abort?.abort();
       this.revokePreview(item);
     }
+    for (const item of this.items) this.revokePreview(item);
     this.items.length = 0;
     for (const entry of this.queue) {
       entry.reject(new DriveUploadImageError("controller-destroyed", "Controller destroyed."));
     }
     this.queue.length = 0;
     this.listeners.clear();
-    this.snapshot = { items: [], values: [], isUploading: false, hasPending: false };
+    const items = this.items.map((item) => ({ ...item }));
+    const values = items.filter((item) => item.status === "uploaded" && item.value !== null).flatMap((item) => item.value ? [item.value] : []);
+    this.snapshot = { items, values, isUploading: items.some((item) => item.status === "uploading"), hasPending: items.some((item) => item.status === "pending") };
   }
 
   // A discard or external value reset also stops externally-owned hydration.
@@ -407,6 +419,8 @@ export class DriveUploadImageController {
       errorMessage: null,
       file: null,
       abort: null,
+      previewLease: this.nextPreviewLease++,
+      ownsPreviewUrl: false,
     };
     this.nextItemId += 1;
     this.items.push(item);
@@ -437,6 +451,7 @@ export class DriveUploadImageController {
           const values = await this.uploadOnce(
             entry.appResourceId,
             entry.itemId === "" ? null : entry.itemId,
+            entry.itemIds,
           );
           entry.resolve(values);
         } catch (error) {
@@ -449,30 +464,43 @@ export class DriveUploadImageController {
       }
     } finally {
       this.draining = false;
+      if (this.queue.length > 0 && !this.destroyed) {
+        // A turn can yield a replacement after an already-owned transfer. Do
+        // not strand the replacement's separately queued request.
+        void this.drain();
+      }
     }
   }
 
   private async uploadOnce(
     appResourceId: string | null,
     retryItemId: string | null,
+    itemIds: readonly string[],
   ): Promise<readonly DriveUploadImageValue[]> {
     const queueAnchor = retryItemId === null ? appResourceId : null;
     const anchor =
       queueAnchor ?? this.resolveAppResourceId?.() ?? this.lastAnchor ?? null;
     // Retrying one failed pick must not upload other parked picks to the
     // retry anchor or duplicate them when the host later flushes the form.
-    const pending = retryItemId === null
-      ? this.items.filter((item) => item.status === "pending")
-      : this.items.filter((item) => item.status === "pending" && item.id === retryItemId);
-    if (pending.length === 0) {
-      return this.getValues();
-    }
     if (anchor === null || anchor.trim() === "") {
       return this.getValues();
     }
     this.lastAnchor = anchor;
-    for (const item of pending) {
-      if (item.status !== "pending" || this.destroyed) {
+    let uploadsInFlight = 0;
+    let interrupted = false;
+    for (const item of [...this.items]) {
+      if (this.destroyed) {
+        break;
+      }
+      if (uploadsInFlight > 0) {
+        break;
+      }
+      if (!itemIds.includes(item.id) || item.status !== "pending") {
+        continue;
+      }
+      // A previous replacement may have removed this pick from the list;
+      // snapshot loops must never restart an obsolete upload.
+      if (!this.items.includes(item)) {
         continue;
       }
       const previewLease = item.previewLease;
@@ -481,28 +509,44 @@ export class DriveUploadImageController {
         continue;
       }
       const abort = new AbortController();
+      uploadsInFlight += 1;
       item.abort = abort;
       item.status = "uploading";
       item.progressPercent = 0;
       item.errorMessage = null;
+      // Keep the placeholder snapshot stable until React attaches. The
+      // authoritative status is published once this transfer settles.
       this.publish();
+      // Do not emit progress while the upload is merely relinking its item.
       try {
         const upload = this.service.upload({
           file,
           appResourceId: anchor,
           signal: abort.signal,
           onProgress: (progress) => {
-            if (item.previewLease !== previewLease || abort.signal.aborted) return;
+            if (item.abort !== abort || abort.signal.aborted) return;
             item.progressPercent = progress.percent;
-            this.publish();
+            if (this.listeners.size > 0) this.publish();
           },
         });
         // A handler may await work before resolving or rejecting even after it has
         // abandoned an aborted request. Its result belongs to the item/lease that
         // started it, never to a later selection which may reuse the same URI.
-        const value = await Promise.resolve(upload);
-        if (this.destroyed || !this.items.includes(item) || item.previewLease !== previewLease || abort.signal.aborted) {
-          continue;
+        let value: DriveUploadImageValue;
+        try {
+          value = await Promise.resolve(upload);
+        } catch (error) {
+          // A late result of an explicitly reset/removed item must not replace
+          // the current selection or mark a later retry as failed.
+          if (item.abort !== abort || abort.signal.aborted || this.destroyed || !this.items.includes(item) || item.previewLease !== previewLease) {
+            interrupted = true;
+            return this.getValues();
+          }
+          throw error;
+        }
+        if (item.abort !== abort || abort.signal.aborted || this.destroyed || !this.items.includes(item) || item.previewLease !== previewLease) {
+          interrupted = true;
+          break;
         }
         item.status = "uploaded";
         item.value = value;
@@ -515,11 +559,16 @@ export class DriveUploadImageController {
         if (item.previewUrl !== null && value.source === "drive") {
           this.rememberPreview(value.uri, item.previewUrl, item.ownsPreviewUrl);
         }
+        const resolvedPreview = value.uri ? this.resolvedPreviews.get(value.uri)?.previewUrl : null;
+        if (resolvedPreview) {
+          item.previewUrl ??= resolvedPreview;
+        } else if (value.uri && value.source === "drive") {
+          void this.resolveMissingPreviews();
+        }
       } catch (error) {
+        if (item.abort !== abort) continue;
         item.abort = null;
         item.progressPercent = null;
-        // A dropped item (replaced by a newer pick, or the controller was
-        // destroyed) settles quietly; its promise owner is already gone.
         if (this.destroyed || !this.items.includes(item) || item.previewLease !== previewLease || abort.signal.aborted) {
           continue;
         }
@@ -533,7 +582,9 @@ export class DriveUploadImageController {
       this.publish();
     }
     const values = this.getValues();
-    this.onUploaded?.(values);
+    if (!interrupted) {
+      this.onUploaded?.(values);
+    }
     return values;
   }
 
