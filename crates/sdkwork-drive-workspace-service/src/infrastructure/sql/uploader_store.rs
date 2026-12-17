@@ -29,6 +29,21 @@ impl SqlUploaderStore {
         Self { pool }
     }
 
+    /// Active-only space read for in-process adapters that mirror
+    /// `find_active_node`'s active-space precondition. The trait
+    /// `find_space` returns spaces of any lifecycle status; this inherent
+    /// helper keeps the previous `find_active_space` contract.
+    pub async fn find_active_space(
+        &self,
+        tenant_id: &str,
+        space_id: &str,
+    ) -> Result<Option<DriveUploaderSpaceRecord>, DriveServiceError> {
+        Ok(self
+            .find_space(tenant_id, space_id)
+            .await?
+            .filter(|space| space.lifecycle_status == "active"))
+    }
+
     /// Find the upload item a session belongs to, if the session was opened
     /// through the uploader pipeline.
     ///
