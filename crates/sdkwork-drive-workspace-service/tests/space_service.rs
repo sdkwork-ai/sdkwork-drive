@@ -1,6 +1,6 @@
 use sdkwork_drive_workspace_service::application::space_service::{
-    CreateSpaceCommand, DeleteSpaceCommand, DriveSpaceService, GetSpaceCommand, ListSpacesCommand,
-    SqlDriveSpaceService, UpdateSpaceCommand,
+    CreateSpaceCommand, DeleteSpaceCommand, DriveSpaceService, GetSpaceCommand,
+    ListAccessibleSpacesCommand, ListSpacesCommand, SqlDriveSpaceService, UpdateSpaceCommand,
 };
 use sdkwork_drive_workspace_service::domain::space::DriveSpaceType;
 use sdkwork_drive_workspace_service::infrastructure::sql::space_store::SqlSpaceStore;
@@ -12,6 +12,90 @@ fn drive_space_type_maps_rtc_space_type() {
         DriveSpaceType::try_from_str("rtc").expect("rtc should be a first-class Drive space type");
 
     assert_eq!(parsed.as_str(), "rtc");
+}
+
+#[tokio::test]
+async fn list_spaces_and_accessible_spaces_default_to_newest_first() {
+    let Some((pool, _database_guard)) = sdkwork_drive_test_support::postgres_test_database().await
+    else {
+        return;
+    };
+    for (id, display_name, space_type, created_at) in [
+        (
+            "space-order-old",
+            "Old",
+            "personal",
+            "2026-01-01 10:00:00",
+        ),
+        (
+            "space-order-new-a",
+            "New A",
+            "team",
+            "2026-01-01 11:00:00",
+        ),
+        (
+            "space-order-new-b",
+            "New B",
+            "knowledge_base",
+            "2026-01-01 11:00:00",
+        ),
+    ] {
+        sqlx::query(
+            "INSERT INTO dr_drive_space (
+                id, tenant_id, owner_subject_type, owner_subject_id, space_type,
+                display_name, lifecycle_status, version, created_by, updated_by, created_at
+             ) VALUES ($1, 'tenant-space-order', 'user', 'user-space-order', $2, $3,
+                       'active', 1, 'user-space-order', 'user-space-order', $4::timestamptz)",
+        )
+        .bind(id)
+        .bind(space_type)
+        .bind(display_name)
+        .bind(created_at)
+        .execute(&pool)
+        .await
+        .expect("space should be seeded");
+    }
+
+    let service = DriveSpaceService::new(SqlSpaceStore::new(pool));
+    let spaces = service
+        .list_spaces(ListSpacesCommand {
+            tenant_id: "tenant-space-order".to_string(),
+            owner_subject_type: None,
+            owner_subject_id: None,
+            space_type: None,
+            offset: 0,
+            limit: 20,
+        })
+        .await
+        .expect("tenant spaces should be listed");
+    assert_eq!(
+        spaces
+            .iter()
+            .map(|space| space.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["space-order-new-b", "space-order-new-a", "space-order-old"]
+    );
+
+    let accessible = service
+        .list_accessible_spaces(ListAccessibleSpacesCommand {
+            tenant_id: "tenant-space-order".to_string(),
+            viewer_subject_type: "user".to_string(),
+            viewer_subject_id: "user-space-order".to_string(),
+            owner_subject_type: None,
+            owner_subject_id: None,
+            space_type: None,
+            offset: 0,
+            limit: 20,
+        })
+        .await
+        .expect("accessible spaces should be listed");
+    assert_eq!(
+        accessible
+            .iter()
+            .map(|space| space.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["space-order-new-b", "space-order-new-a", "space-order-old"]
+    );
 }
 
 #[tokio::test]

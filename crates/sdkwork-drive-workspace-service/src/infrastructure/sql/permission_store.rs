@@ -455,7 +455,7 @@ impl DrivePermissionStore for SqlDrivePermissionStore {
             "SELECT id, node_id, subject_type, subject_id, role \
              FROM dr_drive_node_permission \
              WHERE tenant_id = $1 AND node_id = $2 AND lifecycle_status = 'active' \
-             ORDER BY created_at \
+             ORDER BY created_at DESC, id DESC \
              LIMIT $3 OFFSET $4",
         )
         .bind(&command.tenant_id)

@@ -88,8 +88,11 @@ pub(crate) async fn list_nodes(
     .await?;
     let reader_acl_predicate =
         acl_sql::reader_inherited_permission_exists_sql("dr_drive_node", "$4", "$5");
-    let order_by =
-        parse_nodes_list_order_clause(query.sort_by.clone(), query.sort_order.clone())?.to_string();
+    let order_by = resolve_node_list_order_by(
+        query.sort_by.clone(),
+        query.sort_order.clone(),
+        "created_at DESC, id DESC",
+    )?;
 
     let (items, next_page_token, incomplete_page) = if is_space_owner {
         let order_by = order_by.clone();

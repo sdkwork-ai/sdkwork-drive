@@ -39,7 +39,7 @@ pub(crate) async fn list_permissions(
         "SELECT id, tenant_id, node_id, subject_type, subject_id, role, inherited, lifecycle_status, version
          FROM dr_drive_node_permission
          WHERE tenant_id=$1 AND node_id=$2 AND lifecycle_status='active'
-         ORDER BY subject_type ASC, subject_id ASC
+         ORDER BY created_at DESC, id DESC
          LIMIT $3 OFFSET $4",
     )
     .bind(&tenant_id)
@@ -109,7 +109,7 @@ pub(crate) async fn list_effective_permissions(
             SELECT permission_row.id, permission_row.tenant_id, permission_row.node_id,
                    permission_row.subject_type, permission_row.subject_id, permission_row.role,
                    permission_row.inherited, permission_row.lifecycle_status, permission_row.version,
-                   node_path.depth,
+                   node_path.depth, permission_row.created_at,
                    ROW_NUMBER() OVER (
                        PARTITION BY permission_row.subject_type, permission_row.subject_id
                        ORDER BY node_path.depth ASC, permission_row.id ASC
@@ -122,7 +122,7 @@ pub(crate) async fn list_effective_permissions(
         SELECT id, tenant_id, node_id, subject_type, subject_id, role, inherited, lifecycle_status, version
         FROM effective_permissions
         WHERE principal_rank = 1
-        ORDER BY depth ASC, subject_type ASC, subject_id ASC, id ASC
+        ORDER BY created_at DESC, id DESC
         LIMIT $3 OFFSET $4",
     )
     .bind(&tenant_id)
