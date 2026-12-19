@@ -14463,8 +14463,8 @@ async fn app_drive_list_routes_support_standard_page_tokens() {
         sqlx::query(
             "INSERT INTO dr_drive_node (
                 id, tenant_id, space_id, parent_node_id, node_type, node_name,
-                content_state, head_content_type, head_content_type_group, head_content_length, head_version_no, lifecycle_status, version, created_by, updated_by, updated_at
-            ) VALUES ($1, 'tenant-page', 'space-page', NULL, 'file', $2, 'ready', 'application/octet-stream', 'binary', 0, 1, 'active', 1, 'user-page', 'user-page', $3::timestamptz)",
+                content_state, head_content_type, head_content_type_group, head_content_length, head_version_no, lifecycle_status, version, created_by, updated_by, created_at, updated_at
+            ) VALUES ($1, 'tenant-page', 'space-page', NULL, 'file', $2, 'ready', 'application/octet-stream', 'binary', 0, 1, 'active', 1, 'user-page', 'user-page', $3::timestamptz, $3::timestamptz)",
         )
         .bind(id)
         .bind(node_name)
@@ -14473,21 +14473,22 @@ async fn app_drive_list_routes_support_standard_page_tokens() {
         .await
         .expect("node should be seeded");
     }
-    for (id, subject_id) in [
-        ("permission-page-a", "user-a"),
-        ("permission-page-b", "user-b"),
+    for (id, subject_id, created_at) in [
+        ("permission-page-a", "user-a", "2026-06-04 10:00:00"),
+        ("permission-page-b", "user-b", "2026-06-04 11:00:00"),
     ] {
         sqlx::query(
             "INSERT INTO dr_drive_node_permission (
                 id, tenant_id, node_id, subject_type, subject_id, role,
-                inherited, lifecycle_status, version, created_by, updated_by
+                inherited, lifecycle_status, version, created_by, updated_by, created_at
             ) VALUES (
                 $1, 'tenant-page', 'node-page-a', 'user', $2,
-                'reader', FALSE, 'active', 1, 'user-page', 'user-page'
+                'reader', FALSE, 'active', 1, 'user-page', 'user-page', $3::timestamptz
             )",
         )
         .bind(id)
         .bind(subject_id)
+        .bind(created_at)
         .execute(&pool)
         .await
         .expect("permission should be seeded");
@@ -14502,7 +14503,7 @@ async fn app_drive_list_routes_support_standard_page_tokens() {
                 lifecycle_status, version, created_by, updated_by, created_at
             ) VALUES (
                 $1, 'tenant-page', 'node-page-a', $2, 'reader', 0,
-                'active', 1, 'user-page', 'user-page', $3
+                'active', 1, 'user-page', 'user-page', $3::timestamptz
             )",
         )
         .bind(id)
@@ -14536,7 +14537,7 @@ async fn app_drive_list_routes_support_standard_page_tokens() {
         "tenant-page",
     )
     .await;
-    assert_eq!(first_nodes[0]["id"].as_str(), Some("node-page-a"));
+    assert_eq!(first_nodes[0]["id"].as_str(), Some("node-page-b"));
     let next_nodes_token = next_nodes_token.expect("nodes first page should have nextPageToken");
     let (second_nodes, _) = fetch_paged_items(
         app.clone(),
@@ -14544,7 +14545,7 @@ async fn app_drive_list_routes_support_standard_page_tokens() {
         "tenant-page",
     )
     .await;
-    assert_eq!(second_nodes[0]["id"].as_str(), Some("node-page-b"));
+    assert_eq!(second_nodes[0]["id"].as_str(), Some("node-page-a"));
 
     let (first_recent, next_recent_token) = fetch_paged_items(
         app.clone(),
@@ -14570,7 +14571,7 @@ async fn app_drive_list_routes_support_standard_page_tokens() {
     .await;
     assert_eq!(
         first_permissions[0]["id"].as_str(),
-        Some("permission-page-a")
+        Some("permission-page-b")
     );
     let next_permissions_token =
         next_permissions_token.expect("permissions first page should have nextPageToken");
@@ -14584,7 +14585,7 @@ async fn app_drive_list_routes_support_standard_page_tokens() {
     .await;
     assert_eq!(
         second_permissions[0]["id"].as_str(),
-        Some("permission-page-b")
+        Some("permission-page-a")
     );
 
     let (first_share_links, next_share_links_token) = fetch_paged_items(
@@ -14830,13 +14831,14 @@ async fn app_drive_effective_permissions_include_direct_inherited_acl_and_page_t
         .await
         .expect("node should be seeded");
     }
-    for (id, node_id, subject_type, subject_id, role) in [
+    for (id, node_id, subject_type, subject_id, role, created_at) in [
         (
             "perm-effective-root",
             "node-effective-root",
             "user",
             "user-root-reader",
             "reader",
+            "2026-06-04 10:00:00",
         ),
         (
             "perm-effective-folder",
@@ -14844,6 +14846,7 @@ async fn app_drive_effective_permissions_include_direct_inherited_acl_and_page_t
             "group",
             "group-editors",
             "writer",
+            "2026-06-04 11:00:00",
         ),
         (
             "perm-effective-file",
@@ -14851,15 +14854,16 @@ async fn app_drive_effective_permissions_include_direct_inherited_acl_and_page_t
             "user",
             "user-file-commenter",
             "commenter",
+            "2026-06-04 12:00:00",
         ),
     ] {
         sqlx::query(
             "INSERT INTO dr_drive_node_permission (
                 id, tenant_id, node_id, subject_type, subject_id, role,
-                inherited, lifecycle_status, version, created_by, updated_by
+                inherited, lifecycle_status, version, created_by, updated_by, created_at
             ) VALUES (
                 $1, 'tenant-effective-perm', $2, $3, $4,
-                $5, FALSE, 'active', 1, 'user-owner', 'user-owner'
+                $5, FALSE, 'active', 1, 'user-owner', 'user-owner', $6::timestamptz
             )",
         )
         .bind(id)
@@ -14867,6 +14871,7 @@ async fn app_drive_effective_permissions_include_direct_inherited_acl_and_page_t
         .bind(subject_type)
         .bind(subject_id)
         .bind(role)
+        .bind(created_at)
         .execute(&pool)
         .await
         .expect("permission should be seeded");

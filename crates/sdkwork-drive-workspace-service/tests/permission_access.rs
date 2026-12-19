@@ -2,7 +2,8 @@ use sdkwork_drive_workspace_service::application::permission_service::{
     SqlDrivePermissionService, MAX_NODE_ACCESS_BATCH,
 };
 use sdkwork_drive_workspace_service::ports::permission_store::{
-    GrantDriveNodePermissionCommand, ResolveEffectiveNodeAccessCommand,
+    GrantDriveNodePermissionCommand, ListDriveNodePermissionsCommand,
+    ResolveEffectiveNodeAccessCommand,
 };
 use sdkwork_drive_workspace_service::DriveServiceError;
 
@@ -344,4 +345,90 @@ async fn batch_access_matches_single_node_resolution_for_every_node() {
         assert_eq!(access.source, "space_owner");
         assert!(!access.inherited);
     }
+}
+
+#[tokio::test]
+async fn list_node_permissions_defaults_to_newest_first_with_id_desc_tiebreak() {
+    let Some((pool, _database_guard)) = sdkwork_drive_test_support::postgres_test_database().await
+    else {
+        return;
+    };
+    sqlx::query(
+        "INSERT INTO dr_drive_space (
+            id, tenant_id, owner_subject_type, owner_subject_id, space_type,
+            display_name, lifecycle_status, version, created_by, updated_by
+         ) VALUES ('space-order', 'tenant-order', 'user', 'owner', 'personal', 'Order', 'active', 1, 'owner', 'owner')",
+    )
+    .execute(&pool)
+    .await
+    .expect("insert space");
+    sqlx::query(
+        "INSERT INTO dr_drive_node (
+            id, tenant_id, space_id, parent_node_id, node_type, node_name,
+            lifecycle_status, content_state, version, created_by, updated_by
+         ) VALUES ('node-order', 'tenant-order', 'space-order', NULL, 'folder', 'Root', 'active', 'ready', 1, 'owner', 'owner')",
+    )
+    .execute(&pool)
+    .await
+    .expect("insert node");
+    for (id, subject_id, created_at) in [
+        ("perm-order-old", "user-old", "2026-01-01 10:00:00"),
+        ("perm-order-late-a", "user-late-a", "2026-01-01 11:00:00"),
+        ("perm-order-late-b", "user-late-b", "2026-01-01 11:00:00"),
+    ] {
+        sqlx::query(
+            "INSERT INTO dr_drive_node_permission (
+                id, tenant_id, node_id, subject_type, subject_id, role,
+                inherited, lifecycle_status, version, created_by, updated_by, created_at
+             ) VALUES ($1, 'tenant-order', 'node-order', 'user', $2, 'reader',
+                       FALSE, 'active', 1, 'owner', 'owner', $3::timestamptz)",
+        )
+        .bind(id)
+        .bind(subject_id)
+        .bind(created_at)
+        .execute(&pool)
+        .await
+        .expect("insert permission");
+    }
+
+    let service = SqlDrivePermissionService::new(pool);
+    let first_page = service
+        .list_node_permissions(ListDriveNodePermissionsCommand {
+            tenant_id: "tenant-order".to_string(),
+            node_id: "node-order".to_string(),
+            page_size: Some(2),
+            page_token: None,
+        })
+        .await
+        .expect("list first permission page");
+    assert_eq!(
+        first_page
+            .items
+            .iter()
+            .map(|item| item.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["perm-order-late-b", "perm-order-late-a"]
+    );
+    let next_page_token = first_page
+        .next_page_token
+        .expect("first page should expose a continuation token");
+
+    let second_page = service
+        .list_node_permissions(ListDriveNodePermissionsCommand {
+            tenant_id: "tenant-order".to_string(),
+            node_id: "node-order".to_string(),
+            page_size: Some(2),
+            page_token: Some(next_page_token),
+        })
+        .await
+        .expect("list second permission page");
+    assert_eq!(
+        second_page
+            .items
+            .iter()
+            .map(|item| item.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["perm-order-old"]
+    );
+    assert!(second_page.next_page_token.is_none());
 }

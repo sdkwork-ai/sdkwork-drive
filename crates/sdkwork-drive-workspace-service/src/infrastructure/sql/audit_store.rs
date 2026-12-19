@@ -74,7 +74,7 @@ impl DriveAuditStore for SqlAuditStore {
             "SELECT id, tenant_id, action, resource_type, resource_id, operator_id, request_id, trace_id,
                     CAST(created_at AS TEXT) AS created_at
              FROM dr_drive_audit_event
-             WHERE ($1 IS NULL OR tenant_id = $1)
+             WHERE tenant_id = $1
                AND ($2 IS NULL OR action = $2)
                AND ($3 IS NULL OR resource_type = $3)
                AND ($4 IS NULL OR resource_id = $4)
@@ -100,7 +100,7 @@ impl DriveAuditStore for SqlAuditStore {
         let total: i64 = sqlx::query_scalar(
             "SELECT COUNT(1) AS total_count
              FROM dr_drive_audit_event
-             WHERE ($1 IS NULL OR tenant_id = $1)
+             WHERE tenant_id = $1
                AND ($2 IS NULL OR action = $2)
                AND ($3 IS NULL OR resource_type = $3)
                AND ($4 IS NULL OR resource_id = $4)

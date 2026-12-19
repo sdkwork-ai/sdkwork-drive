@@ -139,7 +139,7 @@ impl DriveSpaceStore for SqlSpaceStore {
                       AND owner_subject_id=$3
                       AND space_type=$4
                       AND lifecycle_status='active'
-                    ORDER BY id ASC
+                    ORDER BY created_at DESC, id DESC
                     LIMIT $5 OFFSET $6",
                 )),
             )
@@ -161,7 +161,7 @@ impl DriveSpaceStore for SqlSpaceStore {
                       AND owner_subject_type=$2
                       AND owner_subject_id=$3
                       AND lifecycle_status='active'
-                    ORDER BY id ASC
+                    ORDER BY created_at DESC, id DESC
                     LIMIT $4 OFFSET $5",
             )))
             .bind(tenant_id)
@@ -180,7 +180,7 @@ impl DriveSpaceStore for SqlSpaceStore {
                     WHERE tenant_id=$1
                       AND space_type=$2
                       AND lifecycle_status='active'
-                    ORDER BY id ASC
+                    ORDER BY created_at DESC, id DESC
                     LIMIT $3 OFFSET $4",
             )))
             .bind(tenant_id)
@@ -197,7 +197,7 @@ impl DriveSpaceStore for SqlSpaceStore {
                     FROM dr_drive_space
                     WHERE tenant_id=$1
                       AND lifecycle_status='active'
-                    ORDER BY id ASC
+                    ORDER BY created_at DESC, id DESC
                     LIMIT $2 OFFSET $3",
             )))
             .bind(tenant_id)
@@ -238,7 +238,7 @@ impl DriveSpaceStore for SqlSpaceStore {
                    AND space_type=$6
                    AND lifecycle_status='active'
                    AND ({space_accessible_predicate})
-                 ORDER BY id ASC
+                 ORDER BY created_at DESC, id DESC
                  LIMIT $7 OFFSET $8",
                 )))
                 .bind(query.tenant_id)
@@ -265,7 +265,7 @@ impl DriveSpaceStore for SqlSpaceStore {
                    AND owner_subject_id=$5
                    AND lifecycle_status='active'
                    AND ({space_accessible_predicate})
-                 ORDER BY id ASC
+                 ORDER BY created_at DESC, id DESC
                  LIMIT $6 OFFSET $7",
             )))
             .bind(query.tenant_id)
@@ -289,7 +289,7 @@ impl DriveSpaceStore for SqlSpaceStore {
                    AND space_type=$4
                    AND lifecycle_status='active'
                    AND ({space_accessible_predicate})
-                 ORDER BY id ASC
+                 ORDER BY created_at DESC, id DESC
                  LIMIT $5 OFFSET $6",
             )))
             .bind(query.tenant_id)
@@ -311,7 +311,7 @@ impl DriveSpaceStore for SqlSpaceStore {
                  WHERE tenant_id=$1
                    AND lifecycle_status='active'
                    AND ({space_accessible_predicate})
-                 ORDER BY id ASC
+                 ORDER BY created_at DESC, id DESC
                  LIMIT $4 OFFSET $5",
             )))
             .bind(query.tenant_id)
