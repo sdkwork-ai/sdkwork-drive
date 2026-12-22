@@ -2,7 +2,7 @@
 
 Status: active
 Owner: SDKWork maintainers
-Updated: 2026-06-24
+Updated: 2026-12-22
 Specs: DEPLOYMENT_SPEC.md, RELEASE_SPEC.md, DATABASE_FRAMEWORK_SPEC.md
 
 ## 1. Scope
@@ -32,6 +32,18 @@ This runbook covers PostgreSQL metadata, S3-compatible object storage, and relea
 1. Enable bucket versioning on production storage providers.
 2. For multi-region resilience, configure cross-region replication on the primary bucket.
 3. Never delete production buckets without a 30-day retention hold policy.
+4. For a local copy of one bucket, use the `sdkwork-drive-storage-backup` crate. It defaults to Tencent Cloud COS and accepts other S3-compatible providers through `SDKWORK_DRIVE_BACKUP_PROVIDER` and `SDKWORK_DRIVE_BACKUP_ENDPOINT`:
+
+   ```powershell
+   $env:SDKWORK_DRIVE_BACKUP_BUCKET = "<bucket>"
+   $env:SDKWORK_DRIVE_BACKUP_REGION = "ap-guangzhou"
+   $env:SDKWORK_DRIVE_BACKUP_ACCESS_KEY_ID = "<SecretId>"
+   $env:SDKWORK_DRIVE_BACKUP_SECRET_ACCESS_KEY = "<SecretKey>"
+   $env:SDKWORK_DRIVE_BACKUP_DESTINATION = "./drive-backups/cos"
+   cargo run -p sdkwork-drive-storage-backup --example backup_object_storage
+   ```
+
+   The local directory contains `objects/<bucket>/...` and a `backup-manifest.json` with object keys, sizes, metadata, and SHA-256 checksums. A manifest is published only after the run completes. The copy is additive: it does not delete older local files or prune objects removed from the bucket. Follow the [module README](../../crates/sdkwork-drive-storage-backup/README.md) for prefixes, bucket overrides, and the live verification command.
 
 ## 5. Release Rollback
 

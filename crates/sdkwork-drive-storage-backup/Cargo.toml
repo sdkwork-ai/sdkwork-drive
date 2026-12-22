@@ -1,0 +1,28 @@
+[package]
+rust-version.workspace = true
+name = "sdkwork-drive-storage-backup"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "sdkwork_drive_storage_backup"
+
+[lints]
+workspace = true
+
+[dependencies]
+sdkwork-drive-storage-contract.workspace = true
+sdkwork-drive-storage-s3.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util"] }
+uuid.workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true
+axum.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["net"] }
+url.workspace = true

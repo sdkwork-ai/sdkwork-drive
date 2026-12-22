@@ -3797,6 +3797,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-drive-storage-backup"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "sdkwork-drive-storage-contract",
+ "sdkwork-drive-storage-s3",
+ "serde",
+ "serde_json",
+ "sha2 0.11.0",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "sdkwork-drive-storage-contract"
 version = "0.1.0"
 dependencies = [
