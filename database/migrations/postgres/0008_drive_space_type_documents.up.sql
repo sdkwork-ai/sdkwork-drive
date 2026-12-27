@@ -4,7 +4,7 @@
 -- module: sdkwork-drive
 -- purpose: Allow the dedicated documents content space alongside the existing space types.
 -- reversible: true
--- rollback: down-migration
+-- rollback: 0008_drive_space_type_documents.down.sql
 -- transactional: true
 -- lock: exclusive
 -- lock_timeout: 2s

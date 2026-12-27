@@ -5,7 +5,7 @@
 -- purpose: Restore the pre-documents binding purpose vocabulary.
 --
 -- reversible: true
--- rollback: down-migration
+-- rollback: forward-migration
 -- transactional: true
 -- lock: ACCESS EXCLUSIVE on dr_drive_storage_provider_binding
 -- lock_timeout: 2s

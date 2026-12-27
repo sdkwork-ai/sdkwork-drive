@@ -12,7 +12,7 @@
 --   fourth copy of the vocabulary agree with the other three.
 --
 -- reversible: true
--- rollback: down-migration
+-- rollback: 0013_drive_storage_provider_binding_documents_certificate_space_types.down.sql
 -- transactional: true
 -- lock: ACCESS EXCLUSIVE on dr_drive_storage_provider_binding
 -- lock_timeout: 2s

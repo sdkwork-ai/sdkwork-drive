@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.database.migration-metadata",
+  "engine": "postgres",
+  "sourcePolicy": "historical-immutable",
+  "migrations": {
+    "0008_drive_space_type_documents.up.sql": {
+      "rollback": "down-migration",
+      "correctionReason": "The immutable header names its shipped down file; the canonical rollback token belongs in the history sidecar."
+    },
+    "0009_drive_node_space_type_documents.up.sql": {
+      "rollback": "down-migration",
+      "correctionReason": "The immutable header names its shipped down file; the canonical rollback token belongs in the history sidecar."
+    },
+    "0011_drive_space_type_certificate.up.sql": {
+      "rollback": "down-migration",
+      "correctionReason": "The immutable header names its shipped down file; the canonical rollback token belongs in the history sidecar."
+    },
+    "0012_drive_node_space_type_certificate.up.sql": {
+      "rollback": "down-migration",
+      "correctionReason": "The immutable header names its shipped down file; the canonical rollback token belongs in the history sidecar."
+    },
+    "0013_drive_storage_provider_binding_documents_certificate_space_types.up.sql": {
+      "rollback": "down-migration",
+      "correctionReason": "The immutable header names its shipped down file; the canonical rollback token belongs in the history sidecar."
+    }
+  }
+}
