@@ -4,7 +4,7 @@
 -- module: sdkwork-drive
 -- purpose: Allow nodes inside the dedicated documents space.
 -- reversible: true
--- rollback: 0009_drive_node_space_type_documents.down.sql
+-- rollback: down-migration
 -- transactional: true
 -- lock: exclusive
 -- lock_timeout: 2s

@@ -4,7 +4,7 @@
 -- module: sdkwork-drive
 -- purpose: Allow the dedicated certificate bundle space used by the deploy control plane.
 -- reversible: true
--- rollback: 0011_drive_space_type_certificate.down.sql
+-- rollback: down-migration
 -- transactional: true
 -- lock: exclusive
 -- lock_timeout: 2s

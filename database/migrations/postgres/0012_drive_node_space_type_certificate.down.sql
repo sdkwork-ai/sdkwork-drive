@@ -4,7 +4,7 @@
 -- module: sdkwork-drive
 -- purpose: Restore the pre-certificate node space type vocabulary.
 -- reversible: true
--- rollback: forward-only data caveat
+-- rollback: down-migration
 -- transactional: true
 -- lock: exclusive
 -- lock_timeout: 2s

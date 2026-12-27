@@ -4,7 +4,7 @@
 -- module: sdkwork-drive
 -- purpose: Allow nodes inside the dedicated certificate bundle space.
 -- reversible: true
--- rollback: 0012_drive_node_space_type_certificate.down.sql
+-- rollback: down-migration
 -- transactional: true
 -- lock: exclusive
 -- lock_timeout: 2s

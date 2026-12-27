@@ -4,7 +4,7 @@
 -- module: sdkwork-drive
 -- purpose: Restore the pre-documents space type constraint.
 -- reversible: true
--- rollback: forward-fix
+-- rollback: down-migration
 -- transactional: true
 -- lock: exclusive
 -- lock_timeout: 2s

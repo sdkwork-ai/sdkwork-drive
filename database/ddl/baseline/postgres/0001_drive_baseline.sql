@@ -2957,3 +2957,112 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_dr_drive_app_storage_daily_scope_day
 
 CREATE INDEX IF NOT EXISTS ix_dr_drive_app_storage_daily_tenant_app_date
     ON dr_drive_app_storage_daily (tenant_id, app_id, usage_date DESC);
+
+-- Reference/FK supporting indexes (DATABASE_SPEC.md section 10.1, DB180;
+-- baseline parity with the online migration below).
+CREATE INDEX IF NOT EXISTS idx_dr_drive_node_space_id
+    ON dr_drive_node (space_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_node_parent_node_id
+    ON dr_drive_node (parent_node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_node_shortcut_target_node_id
+    ON dr_drive_node (shortcut_target_node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_website_root_space_id
+    ON dr_drive_website_root (space_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_website_root_selected_folder_node_id
+    ON dr_drive_website_root (selected_folder_node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_website_root_active_node_id
+    ON dr_drive_website_root (active_node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_website_root_generation_root_node_id
+    ON dr_drive_website_root_generation (root_node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_space_website_profile_default_root_id
+    ON dr_drive_space_website_profile (default_root_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_website_sync_website_root_id
+    ON dr_drive_website_sync (website_root_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_website_sync_space_id
+    ON dr_drive_website_sync (space_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_website_sync_staging_node_id
+    ON dr_drive_website_sync (staging_node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_root_scope_subscription_space_id
+    ON dr_drive_root_scope_subscription (space_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_root_scope_subscription_root_node_id
+    ON dr_drive_root_scope_subscription (root_node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_node_permission_node_id
+    ON dr_drive_node_permission (node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_node_share_link_node_id
+    ON dr_drive_node_share_link (node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_node_comment_node_id
+    ON dr_drive_node_comment (node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_node_comment_reply_node_id
+    ON dr_drive_node_comment_reply (node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_node_comment_reply_comment_id
+    ON dr_drive_node_comment_reply (comment_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_node_favorite_node_id
+    ON dr_drive_node_favorite (node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_node_property_node_id
+    ON dr_drive_node_property (node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_node_label_node_id
+    ON dr_drive_node_label (node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_node_label_label_id
+    ON dr_drive_node_label (label_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_watch_channel_space_id
+    ON dr_drive_watch_channel (space_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_watch_channel_node_id
+    ON dr_drive_watch_channel (node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_upload_session_space_id
+    ON dr_drive_upload_session (space_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_upload_session_node_id
+    ON dr_drive_upload_session (node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_storage_provider_binding_space_id
+    ON dr_drive_storage_provider_binding (space_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_logical_bucket_provider_binding_logical_bucket_id
+    ON dr_drive_logical_bucket_provider_binding (logical_bucket_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_download_package_storage_provider_id
+    ON dr_drive_download_package (storage_provider_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_storage_object_node_id
+    ON dr_drive_storage_object (node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_storage_object_storage_provider_id
+    ON dr_drive_storage_object (storage_provider_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_node_version_space_id
+    ON dr_drive_node_version (space_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_node_version_node_id
+    ON dr_drive_node_version (node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_node_version_storage_object_id
+    ON dr_drive_node_version (storage_object_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_node_version_restored_from_version_id
+    ON dr_drive_node_version (restored_from_version_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_space_version_policy_space_id
+    ON dr_drive_space_version_policy (space_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_node_version_policy_space_id
+    ON dr_drive_node_version_policy (space_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_node_version_policy_node_id
+    ON dr_drive_node_version_policy (node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_upload_item_space_id
+    ON dr_drive_upload_item (space_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_upload_item_node_id
+    ON dr_drive_upload_item (node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_upload_item_upload_session_id
+    ON dr_drive_upload_item (upload_session_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_upload_item_storage_provider_id
+    ON dr_drive_upload_item (storage_provider_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_upload_part_upload_item_id
+    ON dr_drive_upload_part (upload_item_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_upload_part_upload_session_id
+    ON dr_drive_upload_part (upload_session_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_file_sensitive_operation_space_id
+    ON dr_drive_file_sensitive_operation (space_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_file_sensitive_operation_node_id
+    ON dr_drive_file_sensitive_operation (node_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_file_sensitive_operation_storage_object_id
+    ON dr_drive_file_sensitive_operation (storage_object_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_file_sensitive_operation_upload_item_id
+    ON dr_drive_file_sensitive_operation (upload_item_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_file_sensitive_operation_maintenance_job_id
+    ON dr_drive_file_sensitive_operation (maintenance_job_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_sandbox_mutation_operation_sandbox_id
+    ON dr_drive_sandbox_mutation_operation (sandbox_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_storage_migration_source_provider_id
+    ON dr_drive_storage_migration (source_provider_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_storage_migration_target_provider_id
+    ON dr_drive_storage_migration (target_provider_id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_storage_migration_item_storage_object_id
+    ON dr_drive_storage_migration_item (storage_object_id);
