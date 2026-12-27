@@ -3066,3 +3066,12 @@ CREATE INDEX IF NOT EXISTS idx_dr_drive_storage_migration_target_provider_id
     ON dr_drive_storage_migration (target_provider_id);
 CREATE INDEX IF NOT EXISTS idx_dr_drive_storage_migration_item_storage_object_id
     ON dr_drive_storage_migration_item (storage_object_id);
+
+-- Reference/FK and tenant-scope supporting indexes (DATABASE_SPEC.md section 10.1,
+-- DB180; baseline parity with 0016_drive_reference_indexes).
+CREATE INDEX IF NOT EXISTS idx_dr_drive_website_root_generation_tenant_scope
+    ON dr_drive_website_root_generation (tenant_id, id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_domain_outbox_tenant_scope
+    ON dr_drive_domain_outbox (tenant_id, id);
+CREATE INDEX IF NOT EXISTS idx_dr_drive_storage_migration_item_tenant_scope
+    ON dr_drive_storage_migration_item (tenant_id, id);
