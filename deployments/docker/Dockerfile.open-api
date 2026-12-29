@@ -11,6 +11,9 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=builder /src/target/release/sdkwork-routes-drive-open-api /app/sdkwork-routes-drive-open-api
+COPY --from=builder /src/database /app/database
+COPY --from=builder /src/etc/oem /app/etc/oem
+ENV SDKWORK_DRIVE_APP_ROOT=/app
 ENV SDKWORK_DRIVE_RUNTIME_PROFILE=production
 ENV SDKWORK_DRIVE_OPEN_API_BIND=0.0.0.0:18082
 EXPOSE 18082

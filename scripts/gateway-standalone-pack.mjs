@@ -2,7 +2,7 @@
 
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -247,6 +247,13 @@ async function packageServer(context) {
 
   await copyFile(context.binaryPath, path.join(context.stageRoot, 'bin', context.binaryName));
   await copyConfigExamples(context.stageRoot);
+  for (const relativeDir of ['database', path.join('etc', 'oem')]) {
+    const source = path.join(repoRoot, relativeDir);
+    if (!existsSync(source)) {
+      throw new Error(`Missing package asset directory: ${relativeDir}`);
+    }
+    await cp(source, path.join(context.stageRoot, relativeDir), { recursive: true });
+  }
   await copyIfExists(
     path.join('deployments', 'systemd', 'sdkwork-api-drive-standalone-gateway.service'),
     path.join(context.stageRoot, 'deploy', 'systemd', 'sdkwork-api-drive-standalone-gateway.service'),
@@ -308,7 +315,10 @@ Cloud composition consumes that assembly through the platform API gateway.
 
 ## Start (development profile)
 
+The package ships \`database/\` and \`etc/oem/\`; point \`SDKWORK_DRIVE_APP_ROOT\` at the extracted package root.
+
 \`\`\`sh
+export SDKWORK_DRIVE_APP_ROOT="$(pwd)"
 ${binaryPath} --config config/${CONFIG_PREFIX}.development.toml.example
 \`\`\`
 
@@ -317,6 +327,7 @@ ${binaryPath} --config config/${CONFIG_PREFIX}.development.toml.example
 Copy the production example to a protected host path, set IAM/database env vars, then:
 
 \`\`\`sh
+export SDKWORK_DRIVE_APP_ROOT="$(pwd)"
 ${binaryPath} --config /etc/sdkwork-drive/${CONFIG_PREFIX}.production.toml
 \`\`\`
 
@@ -350,6 +361,8 @@ function createInstallManifest(context) {
     systemdUnit: 'deploy/systemd/sdkwork-api-drive-standalone-gateway.service',
     healthPath: '/healthz',
     deploymentMode: 'standalone',
+    databaseRoot: 'database',
+    oemCatalogRoot: 'etc/oem',
   };
 }
 
@@ -398,6 +411,8 @@ async function validateArchive(context) {
   const requiredEntries = [
     `${context.stageName}/bin/${context.binaryName}`,
     `${context.stageName}/config/${CONFIG_PREFIX}.production.toml.example`,
+    `${context.stageName}/database/database.manifest.json`,
+    `${context.stageName}/etc/oem/oem.catalog.json`,
     `${context.stageName}/install-manifest.json`,
     `${context.stageName}/checksums.sha256`,
     `${context.stageName}/deploy/systemd/sdkwork-api-drive-standalone-gateway.service`,
