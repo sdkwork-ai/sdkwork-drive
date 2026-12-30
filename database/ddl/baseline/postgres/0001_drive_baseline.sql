@@ -1794,7 +1794,7 @@ CREATE TABLE IF NOT EXISTS dr_drive_tenant_quota (
         CHECK (max_bytes IS NULL OR max_bytes > 0)
 );
 
--- folded migration: migrations/postgres/0002_drive_outbox_pending_dispatch_index.up.sql
+-- baseline legacy block: migrations/postgres/0002_drive_outbox_pending_dispatch_index.up.sql
 -- sdkwork:migration
 -- version: 0002
 -- engine: postgres
@@ -1805,7 +1805,7 @@ CREATE INDEX IF NOT EXISTS ix_dr_drive_domain_outbox_pending_dispatch
     ON dr_drive_domain_outbox (attempt_count, created_at)
     WHERE delivery_status = 'pending';
 
--- folded migration: migrations/postgres/0004_drive_maintenance_leader.up.sql
+-- baseline legacy block: migrations/postgres/0004_drive_maintenance_leader.up.sql
 -- sdkwork:migration
 -- version: 0004
 -- engine: postgres
@@ -1818,7 +1818,7 @@ CREATE TABLE IF NOT EXISTS dr_drive_maintenance_leader (
     acquired_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- folded migration: migrations/postgres/0005_drive_outbox_channel_delivery.up.sql
+-- baseline legacy block: migrations/postgres/0005_drive_outbox_channel_delivery.up.sql
 -- sdkwork:migration
 -- version: 0005
 -- engine: postgres
@@ -1837,7 +1837,7 @@ CREATE TABLE IF NOT EXISTS dr_drive_domain_outbox_channel_delivery (
 CREATE INDEX IF NOT EXISTS ix_dr_drive_domain_outbox_channel_delivery_channel
     ON dr_drive_domain_outbox_channel_delivery (channel_id, delivered_at DESC);
 
--- folded migration: migrations/postgres/0007_drive_sandbox_workspace.up.sql
+-- baseline legacy block: migrations/postgres/0007_drive_sandbox_workspace.up.sql
 CREATE TABLE IF NOT EXISTS dr_drive_sandbox_volume (
     id VARCHAR(128) NOT NULL PRIMARY KEY,
     tenant_id VARCHAR(64) NOT NULL,
@@ -1934,7 +1934,7 @@ CREATE INDEX IF NOT EXISTS ix_dr_drive_sandbox_mutation_operation_pending
 CREATE INDEX IF NOT EXISTS ix_dr_drive_sandbox_mutation_operation_sandbox_created
     ON dr_drive_sandbox_mutation_operation (tenant_id, sandbox_id, created_at DESC);
 
--- folded migration: migrations/postgres/0008_drive_storage_provider_kind.up.sql
+-- baseline legacy block: migrations/postgres/0008_drive_storage_provider_kind.up.sql
 -- sdkwork:migration
 -- version: 0008
 -- engine: postgres
@@ -2014,7 +2014,7 @@ VALUES
     ('google_cloud_storage', 'Google Cloud Storage', TRUE, 50)
 ON CONFLICT (provider_kind) DO NOTHING;
 
--- folded migration: migrations/postgres/0003_drive_tenant_quota.up.sql
+-- baseline legacy block: migrations/postgres/0003_drive_tenant_quota.up.sql
 -- sdkwork:migration
 -- version: 0003
 -- engine: postgres
@@ -2023,7 +2023,7 @@ ON CONFLICT (provider_kind) DO NOTHING;
 
 
 
--- folded migration: migrations/postgres/0006_drive_node_name_active_only.up.sql
+-- baseline legacy block: migrations/postgres/0006_drive_node_name_active_only.up.sql
 -- Align sibling name uniqueness with active nodes only (trashed names do not block new items).
 DROP INDEX IF EXISTS ux_dr_drive_node_root_name_live;
 DROP INDEX IF EXISTS ux_dr_drive_node_child_name_live;
@@ -2036,7 +2036,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_dr_drive_node_child_name_live
     ON dr_drive_node (tenant_id, space_id, parent_node_id, node_name)
     WHERE parent_node_id IS NOT NULL AND lifecycle_status = 'active';
 
--- folded migration: migrations/postgres/0007_drive_sandbox_workspace.up.sql
+-- baseline legacy block: migrations/postgres/0007_drive_sandbox_workspace.up.sql
 -- Server sandbox volumes, explicit grants, and idempotent filesystem mutations.
 
 
@@ -2091,7 +2091,7 @@ CREATE INDEX IF NOT EXISTS ix_dr_drive_sandbox_mutation_operation_pending
 CREATE INDEX IF NOT EXISTS ix_dr_drive_sandbox_mutation_operation_sandbox_created
     ON dr_drive_sandbox_mutation_operation (tenant_id, sandbox_id, created_at DESC);
 
--- folded migration: migrations/postgres/0008_drive_storage_provider_kind.up.sql
+-- baseline legacy block: migrations/postgres/0008_drive_storage_provider_kind.up.sql
 -- Storage provider kind registry: built-in provider brands with an
 -- enable/disable switch. One kind owns many provider configurations
 -- (dr_drive_storage_provider rows); custom:<vendor> kinds are implicit and
