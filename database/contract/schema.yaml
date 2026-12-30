@@ -3,7 +3,7 @@ kind: sdkwork.database.schema
 database_role: authoritative-server
 module_id: drive
 contract_version: 1.2.0
-owner_team: drive-platform
+owner_team: sdkwork-drive
 compliance_level: L2
 engines:
   - postgres
@@ -154,8 +154,5 @@ tables:
     lifecycle_status: active
     owner: drive-platform
   - name: dr_drive_storage_migration_item
-    lifecycle_status: active
-    owner: drive-platform
-  - name: dr_drive_app_storage_daily
     lifecycle_status: active
     owner: drive-platform

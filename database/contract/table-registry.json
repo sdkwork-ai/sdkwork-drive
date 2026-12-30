@@ -295,12 +295,6 @@
       "owner": "drive-platform",
       "compliance_level": "L2",
       "lifecycle_status": "active"
-    },
-    {
-      "table_name": "dr_drive_app_storage_daily",
-      "owner": "drive-platform",
-      "compliance_level": "L2",
-      "lifecycle_status": "active"
     }
   ]
 }
