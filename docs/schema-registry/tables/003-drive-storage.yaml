@@ -763,3 +763,271 @@ tables:
         columns: [tenant_id, state, created_at]
       - name: ix_dr_drive_download_package_expires
         columns: [state, expires_at_epoch_ms]
+
+  - table: dr_drive_storage_provider_kind_translation
+    domain: drive
+    description: Drive storage table dr_drive_storage_provider_kind_translation.
+    columns:
+      - name: provider_kind
+        type: VARCHAR(64)
+      - name: locale
+        type: VARCHAR(16)
+      - name: display_name
+        type: VARCHAR(128)
+      - name: version
+        type: BIGINT
+      - name: created_at
+        type: TIMESTAMPTZ
+      - name: updated_at
+        type: TIMESTAMPTZ
+    indexes:
+      - name: ix_dr_drive_storage_provider_kind_translation_locale
+        columns: [locale]
+      - name: ix_dr_drive_storage_provider_kind_translation_locale
+        columns: [locale]
+
+  - table: dr_drive_logical_bucket
+    domain: drive
+    description: Drive storage table dr_drive_logical_bucket.
+    columns:
+      - name: id
+        type: VARCHAR(192)
+      - name: tenant_id
+        type: VARCHAR(64)
+      - name: bucket_key
+        type: VARCHAR(64)
+      - name: display_name
+        type: VARCHAR(255)
+      - name: object_prefix
+        type: TEXT
+      - name: lifecycle_status
+        type: VARCHAR(32)
+      - name: version
+        type: BIGINT
+      - name: created_by
+        type: VARCHAR(128)
+      - name: updated_by
+        type: VARCHAR(128)
+      - name: created_at
+        type: TIMESTAMPTZ
+      - name: updated_at
+        type: TIMESTAMPTZ
+    indexes:
+      - name: ux_dr_drive_logical_bucket_tenant_key
+        columns: [tenant_id, bucket_key]
+      - name: ix_dr_drive_logical_bucket_tenant_status
+        columns: [tenant_id, lifecycle_status, updated_at]
+      - name: ux_dr_drive_logical_bucket_tenant_key
+        columns: [tenant_id, bucket_key]
+      - name: ix_dr_drive_logical_bucket_tenant_status
+        columns: [tenant_id, lifecycle_status, updated_at]
+
+  - table: dr_drive_logical_bucket_provider_binding
+    domain: drive
+    description: Drive storage table dr_drive_logical_bucket_provider_binding.
+    columns:
+      - name: id
+        type: VARCHAR(192)
+      - name: tenant_id
+        type: VARCHAR(64)
+      - name: logical_bucket_id
+        type: VARCHAR(192)
+      - name: provider_id
+        type: VARCHAR(64)
+      - name: storage_root_prefix
+        type: TEXT
+      - name: lifecycle_status
+        type: VARCHAR(32)
+      - name: version
+        type: BIGINT
+      - name: created_by
+        type: VARCHAR(128)
+      - name: updated_by
+        type: VARCHAR(128)
+      - name: created_at
+        type: TIMESTAMPTZ
+      - name: updated_at
+        type: TIMESTAMPTZ
+    indexes:
+      - name: ux_dr_drive_logical_bucket_provider_binding_active
+        columns: [tenant_id, logical_bucket_id]
+      - name: ix_dr_drive_logical_bucket_provider_binding_provider
+        columns: [provider_id, lifecycle_status]
+      - name: ux_dr_drive_logical_bucket_provider_binding_active
+        columns: [tenant_id, logical_bucket_id]
+      - name: ix_dr_drive_logical_bucket_provider_binding_provider
+        columns: [provider_id, lifecycle_status]
+      - name: idx_dr_drive_logical_bucket_provider_binding_logical_bucket_id
+        columns: [logical_bucket_id]
+
+  - table: dr_drive_business_storage_binding
+    domain: drive
+    description: Drive storage table dr_drive_business_storage_binding.
+    columns:
+      - name: id
+        type: VARCHAR(192)
+      - name: tenant_id
+        type: VARCHAR(64)
+      - name: scope_type
+        type: VARCHAR(32)
+      - name: scope_id
+        type: VARCHAR(64)
+      - name: logical_bucket_id
+        type: VARCHAR(192)
+      - name: write_prefix
+        type: TEXT
+      - name: lifecycle_status
+        type: VARCHAR(32)
+      - name: version
+        type: BIGINT
+      - name: created_by
+        type: VARCHAR(128)
+      - name: updated_by
+        type: VARCHAR(128)
+      - name: created_at
+        type: TIMESTAMPTZ
+      - name: updated_at
+        type: TIMESTAMPTZ
+    indexes:
+      - name: ux_dr_drive_business_storage_binding_scope_active
+        columns: [tenant_id, scope_type, scope_id]
+      - name: ix_dr_drive_business_storage_binding_bucket
+        columns: [logical_bucket_id, lifecycle_status]
+      - name: ux_dr_drive_business_storage_binding_scope_active
+        columns: [tenant_id, scope_type, scope_id]
+      - name: ix_dr_drive_business_storage_binding_bucket
+        columns: [logical_bucket_id, lifecycle_status]
+
+  - table: dr_drive_storage_migration
+    domain: drive
+    description: Drive storage table dr_drive_storage_migration.
+    columns:
+      - name: id
+        type: VARCHAR(64)
+      - name: tenant_id
+        type: VARCHAR(64)
+      - name: source_provider_id
+        type: VARCHAR(64)
+      - name: target_provider_id
+        type: VARCHAR(64)
+      - name: name
+        type: VARCHAR(128)
+      - name: status
+        type: VARCHAR(32)
+      - name: objects_total
+        type: BIGINT
+      - name: objects_copied
+        type: BIGINT
+      - name: objects_failed
+        type: BIGINT
+      - name: bytes_copied
+        type: BIGINT
+      - name: target_bucket
+        type: VARCHAR(255)
+      - name: apply_binding_switch
+        type: BOOLEAN
+      - name: failure_message
+        type: TEXT
+      - name: created_by
+        type: VARCHAR(128)
+      - name: updated_by
+        type: VARCHAR(128)
+      - name: created_at
+        type: TIMESTAMPTZ
+      - name: updated_at
+        type: TIMESTAMPTZ
+      - name: started_at
+        type: TIMESTAMPTZ
+      - name: finished_at
+        type: TIMESTAMPTZ
+    indexes:
+      - name: idx_dr_drive_storage_migration_tenant_created
+        columns: [tenant_id, created_at]
+      - name: idx_dr_drive_storage_migration_status
+        columns: [status]
+      - name: idx_dr_drive_storage_migration_source_provider_id
+        columns: [source_provider_id]
+      - name: idx_dr_drive_storage_migration_target_provider_id
+        columns: [target_provider_id]
+
+  - table: dr_drive_storage_migration_item
+    domain: drive
+    description: Drive storage table dr_drive_storage_migration_item.
+    columns:
+      - name: id
+        type: VARCHAR(64)
+      - name: migration_id
+        type: VARCHAR(64)
+      - name: tenant_id
+        type: VARCHAR(64)
+      - name: storage_object_id
+        type: VARCHAR(64)
+      - name: source_provider_id
+        type: VARCHAR(64)
+      - name: source_bucket
+        type: VARCHAR(255)
+      - name: source_object_key
+        type: TEXT
+      - name: target_provider_id
+        type: VARCHAR(64)
+      - name: target_bucket
+        type: VARCHAR(255)
+      - name: target_object_key
+        type: TEXT
+      - name: content_type
+        type: VARCHAR(255)
+      - name: content_length
+        type: BIGINT
+      - name: checksum_sha256_hex
+        type: VARCHAR(255)
+      - name: status
+        type: VARCHAR(32)
+      - name: verified_checksum_sha256_hex
+        type: VARCHAR(255)
+      - name: failure_message
+        type: TEXT
+      - name: created_at
+        type: TIMESTAMPTZ
+      - name: updated_at
+        type: TIMESTAMPTZ
+    indexes:
+      - name: idx_dr_drive_storage_migration_item_pending
+        columns: [migration_id, status]
+      - name: idx_dr_drive_storage_migration_item_storage_object_id
+        columns: [storage_object_id]
+      - name: idx_dr_drive_storage_migration_item_tenant_scope
+        columns: [tenant_id, id]
+
+  - table: dr_drive_app_storage_daily
+    domain: drive
+    description: Drive storage table dr_drive_app_storage_daily.
+    columns:
+      - name: id
+        type: VARCHAR(64)
+      - name: tenant_id
+        type: VARCHAR(64)
+      - name: app_id
+        type: VARCHAR(128)
+      - name: app_resource_type
+        type: VARCHAR(64)
+      - name: app_resource_id
+        type: VARCHAR(128)
+      - name: usage_date
+        type: DATE
+      - name: used_bytes
+        type: BIGINT
+      - name: object_count
+        type: BIGINT
+      - name: file_count
+        type: BIGINT
+      - name: captured_at
+        type: TIMESTAMPTZ
+      - name: created_at
+        type: TIMESTAMPTZ
+      - name: updated_at
+        type: TIMESTAMPTZ
+    indexes:
+      - name: ux_dr_drive_app_storage_daily_scope_day
+        columns: [tenant_id, app_id, app_resource_type, app_resource_id, usage_date]
+      - name: ix_dr_drive_app_storage_daily_tenant_app_date
+        columns: [tenant_id, app_id, usage_date]
