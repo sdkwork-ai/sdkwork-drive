@@ -1,0 +1,1370 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:3de54797b3e397c2278f9b97d644f366bad0290d7d199af948cf13156980482a",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-drive-app-sdk",
+  "sdkName": "sdkwork-drive-app-sdk",
+  "title": "SDKWork Drive App API SDK",
+  "sdkOwner": "sdkwork-drive",
+  "apiAuthority": "sdkwork-drive-app-api",
+  "apiPrefix": "/app/v3/api",
+  "surface": "app-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "dual-token"
+  ],
+  "primaryClient": "SdkworkDriveAppClient",
+  "packageName": "@sdkwork/drive-app-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/drive-app-sdk",
+      "transportPackageName": "sdkwork-drive-app-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-app-sdk-typescript",
+      "generatedOutput": "sdkwork-drive-app-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-app-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/drive-app-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "python",
+      "packageName": "sdkwork-drive-app-sdk",
+      "transportPackageName": "sdkwork-drive-app-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-app-sdk-python",
+      "generatedOutput": "sdkwork-drive-app-sdk-python/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-app-sdk-python/generated/server-openapi/README.md",
+      "install": "pip install sdkwork-drive-app-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "go",
+      "packageName": "github.com/sdkwork/sdkwork-drive-app-sdk",
+      "transportPackageName": "sdkwork-drive-app-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-app-sdk-go",
+      "generatedOutput": "sdkwork-drive-app-sdk-go/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-app-sdk-go/generated/server-openapi/README.md",
+      "install": "go get github.com/sdkwork/sdkwork-drive-app-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "java",
+      "packageName": "com.sdkwork:sdkwork-drive-app-sdk",
+      "transportPackageName": "sdkwork-drive-app-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-app-sdk-java",
+      "generatedOutput": "sdkwork-drive-app-sdk-java/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-app-sdk-java/generated/server-openapi/README.md",
+      "install": "mvn dependency:get -Dartifact=com.sdkwork:sdkwork-drive-app-sdk:LATEST",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "rust",
+      "packageName": "sdkwork-drive-app-sdk",
+      "transportPackageName": "sdkwork-drive-app-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-app-sdk-rust",
+      "generatedOutput": "sdkwork-drive-app-sdk-rust/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-app-sdk-rust/generated/server-openapi/README.md",
+      "install": "cargo add sdkwork-drive-app-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "flutter",
+      "packageName": "sdkwork_drive_app_sdk",
+      "transportPackageName": "sdkwork-drive-app-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-app-sdk-flutter",
+      "generatedOutput": "sdkwork-drive-app-sdk-flutter/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-app-sdk-flutter/generated/server-openapi/README.md",
+      "install": "flutter pub add sdkwork_drive_app_sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "drive.archiveEntries",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "archiveEntries.list",
+          "callPath": "drive.archiveEntries.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/archive_entries",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "archiveEntries.extract",
+          "callPath": "drive.archiveEntries.extract",
+          "action": "extract",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/archive_entries/extract",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.changes",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "changes.list",
+          "callPath": "drive.changes.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/changes",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "changes.watch",
+          "callPath": "drive.changes.watch",
+          "action": "watch",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/changes/watch",
+          "auth": "dual-token",
+          "summary": "Create a push notification channel for Drive changes"
+        }
+      ]
+    },
+    {
+      "name": "drive.changes.startPageToken",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "changes.startPageToken.retrieve",
+          "callPath": "drive.changes.startPageToken.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/changes/start_page_token",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.commentReplies",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "commentReplies.list",
+          "callPath": "drive.commentReplies.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/comments/{commentId}/replies",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "commentReplies.create",
+          "callPath": "drive.commentReplies.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/comments/{commentId}/replies",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "commentReplies.retrieve",
+          "callPath": "drive.commentReplies.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/comments/{commentId}/replies/{replyId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "commentReplies.update",
+          "callPath": "drive.commentReplies.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/comments/{commentId}/replies/{replyId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "commentReplies.delete",
+          "callPath": "drive.commentReplies.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/comments/{commentId}/replies/{replyId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.comments",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "comments.list",
+          "callPath": "drive.comments.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/comments",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "comments.create",
+          "callPath": "drive.comments.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/comments",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "comments.retrieve",
+          "callPath": "drive.comments.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/comments/{commentId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "comments.update",
+          "callPath": "drive.comments.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/comments/{commentId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "comments.delete",
+          "callPath": "drive.comments.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/comments/{commentId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.downloadGrants",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "downloadGrants.create",
+          "callPath": "drive.downloadGrants.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/download_grants",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.downloadPackages",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "downloadPackages.create",
+          "callPath": "drive.downloadPackages.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/download_packages",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.downloadPackages.downloadUrls",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "downloadPackages.downloadUrls.retrieve",
+          "callPath": "drive.downloadPackages.downloadUrls.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/download_packages/{packageId}/download_url",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.downloadTokens",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "downloadTokens.retrieve",
+          "callPath": "drive.downloadTokens.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/download_tokens/{token}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.downloadUrls",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "downloadUrls.create",
+          "callPath": "drive.downloadUrls.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/download_urls",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.favorites",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "favorites.list",
+          "callPath": "drive.favorites.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/favorites",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "favorites.check",
+          "callPath": "drive.favorites.check",
+          "action": "check",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/favorites/check",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "favorites.update",
+          "callPath": "drive.favorites.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/favorite",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "favorites.delete",
+          "callPath": "drive.favorites.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/favorite",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.moveDestinations",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "moveDestinations.list",
+          "callPath": "drive.moveDestinations.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/spaces/{spaceId}/move_destinations",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.nodeLabels",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "nodeLabels.list",
+          "callPath": "drive.nodeLabels.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/labels",
+          "auth": "dual-token",
+          "summary": "List labels applied to a node"
+        },
+        {
+          "operationId": "nodeLabels.update",
+          "callPath": "drive.nodeLabels.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/labels/{labelId}",
+          "auth": "dual-token",
+          "summary": "Apply a label to a node"
+        },
+        {
+          "operationId": "nodeLabels.delete",
+          "callPath": "drive.nodeLabels.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/labels/{labelId}",
+          "auth": "dual-token",
+          "summary": "Remove a label from a node"
+        }
+      ]
+    },
+    {
+      "name": "drive.nodeProperties",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "nodeProperties.list",
+          "callPath": "drive.nodeProperties.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/properties",
+          "auth": "dual-token",
+          "summary": "List node custom properties"
+        },
+        {
+          "operationId": "nodeProperties.update",
+          "callPath": "drive.nodeProperties.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/properties/{propertyKey}",
+          "auth": "dual-token",
+          "summary": "Create or update a node custom property"
+        },
+        {
+          "operationId": "nodeProperties.delete",
+          "callPath": "drive.nodeProperties.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/properties/{propertyKey}",
+          "auth": "dual-token",
+          "summary": "Delete a node custom property"
+        }
+      ]
+    },
+    {
+      "name": "drive.nodes",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "nodes.retrieve",
+          "callPath": "drive.nodes.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/nodes/{nodeId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "nodes.update",
+          "callPath": "drive.nodes.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/drive/nodes/{nodeId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "nodes.delete",
+          "callPath": "drive.nodes.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/drive/nodes/{nodeId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "nodes.copy",
+          "callPath": "drive.nodes.copy",
+          "action": "copy",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/copy",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "nodes.move",
+          "callPath": "drive.nodes.move",
+          "action": "move",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/move",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "nodes.watch",
+          "callPath": "drive.nodes.watch",
+          "action": "watch",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/watch",
+          "auth": "dual-token",
+          "summary": "Create a push notification channel for a Drive node"
+        },
+        {
+          "operationId": "nodes.list",
+          "callPath": "drive.nodes.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/spaces/{spaceId}/nodes",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.nodes.capabilities",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "nodes.capabilities.list",
+          "callPath": "drive.nodes.capabilities.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/capabilities",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.nodes.content",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "nodes.content.retrieve",
+          "callPath": "drive.nodes.content.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/content",
+          "auth": "dual-token",
+          "summary": "Read active Drive node content on the same origin"
+        }
+      ]
+    },
+    {
+      "name": "drive.nodes.downloadUrls",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "nodes.downloadUrls.retrieve",
+          "callPath": "drive.nodes.downloadUrls.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/download_url",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.nodes.files",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "nodes.files.create",
+          "callPath": "drive.nodes.files.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/nodes/files",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.nodes.folders",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "nodes.folders.create",
+          "callPath": "drive.nodes.folders.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/nodes/folders",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.nodes.path",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "nodes.path.retrieve",
+          "callPath": "drive.nodes.path.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/path",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.nodes.shortcuts",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "nodes.shortcuts.create",
+          "callPath": "drive.nodes.shortcuts.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/nodes/shortcuts",
+          "auth": "dual-token",
+          "summary": "Create a shortcut node"
+        }
+      ]
+    },
+    {
+      "name": "drive.permissions",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "permissions.list",
+          "callPath": "drive.permissions.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/permissions",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "permissions.create",
+          "callPath": "drive.permissions.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/permissions",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "permissions.retrieve",
+          "callPath": "drive.permissions.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/permissions/{permissionId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "permissions.update",
+          "callPath": "drive.permissions.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/permissions/{permissionId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "permissions.delete",
+          "callPath": "drive.permissions.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/permissions/{permissionId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.permissions.effective",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "permissions.effective.list",
+          "callPath": "drive.permissions.effective.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/permissions/effective",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.propertyNodes",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "propertyNodes.list",
+          "callPath": "drive.propertyNodes.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/properties/{propertyKey}/nodes",
+          "auth": "dual-token",
+          "summary": "List nodes carrying an app_public property"
+        }
+      ]
+    },
+    {
+      "name": "drive.quotas",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "quotas.retrieve",
+          "callPath": "drive.quotas.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/quotas/summary",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.recent",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "recent.list",
+          "callPath": "drive.recent.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/recent",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.sandboxDirectories",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "sandboxDirectories.create",
+          "callPath": "drive.sandboxDirectories.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/sandboxes/{sandboxId}/directories",
+          "auth": "dual-token",
+          "summary": "Creates a directory below a sandbox-relative logical path after resolving effective full access and lifecycle policy."
+        }
+      ]
+    },
+    {
+      "name": "drive.sandboxEntries",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "sandboxEntries.list",
+          "callPath": "drive.sandboxEntries.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/sandboxes/{sandboxId}/entries",
+          "auth": "dual-token",
+          "summary": "Lists one cursor page of direct children below a sandbox-relative logical directory. This file-system browsing operation has a documented page-size exception up to 1000 entries so typical directories render in one request; larger directories continue through the opaque cursor. Physical paths and provider configuration are never accepted or returned."
+        },
+        {
+          "operationId": "sandboxEntries.update",
+          "callPath": "drive.sandboxEntries.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/drive/sandboxes/{sandboxId}/entries/{entryId}",
+          "auth": "dual-token",
+          "summary": "Renames or moves one sandbox entry after validating opaque entry identity and a strong If-Match revision."
+        },
+        {
+          "operationId": "sandboxEntries.purge",
+          "callPath": "drive.sandboxEntries.purge",
+          "action": "purge",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/sandboxes/{sandboxId}/entries/{entryId}/purge",
+          "auth": "dual-token",
+          "summary": "Permanently deletes one file or directory. Non-empty directory deletion requires recursive=true explicitly."
+        }
+      ]
+    },
+    {
+      "name": "drive.sandboxes",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "sandboxes.list",
+          "callPath": "drive.sandboxes.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/sandboxes",
+          "auth": "dual-token",
+          "summary": "Lists only sandbox volumes explicitly authorized for the authenticated effective principal set. Physical paths and provider configuration are never returned."
+        }
+      ]
+    },
+    {
+      "name": "drive.sandboxFileContents",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "sandboxFileContents.retrieve",
+          "callPath": "drive.sandboxFileContents.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/sandboxes/{sandboxId}/files/{entryId}/content",
+          "auth": "dual-token",
+          "summary": "Reads one bounded file by opaque entry identity plus its canonical sandbox-relative logical path, encoded as UTF-8 or base64."
+        },
+        {
+          "operationId": "sandboxFileContents.update",
+          "callPath": "drive.sandboxFileContents.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/drive/sandboxes/{sandboxId}/files/{entryId}/content",
+          "auth": "dual-token",
+          "summary": "Atomically replaces one bounded file after validating opaque entry identity and a strong If-Match revision."
+        }
+      ]
+    },
+    {
+      "name": "drive.sandboxFiles",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "sandboxFiles.create",
+          "callPath": "drive.sandboxFiles.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/sandboxes/{sandboxId}/files",
+          "auth": "dual-token",
+          "summary": "Atomically creates a bounded file below a canonical sandbox-relative logical directory. Physical provider paths are never accepted or returned."
+        }
+      ]
+    },
+    {
+      "name": "drive.scanUpload.config",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "scanUpload.config.retrieve",
+          "callPath": "drive.scanUpload.config.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/scan_upload/config",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.search",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "search.list",
+          "callPath": "drive.search.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/search",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.sharedWithMe",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "sharedWithMe.list",
+          "callPath": "drive.sharedWithMe.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/shared_with_me",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.shareLinks",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "shareLinks.list",
+          "callPath": "drive.shareLinks.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/share_links",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "shareLinks.create",
+          "callPath": "drive.shareLinks.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/share_links",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "shareLinks.retrieve",
+          "callPath": "drive.shareLinks.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/share_links/{shareLinkId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "shareLinks.update",
+          "callPath": "drive.shareLinks.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/drive/share_links/{shareLinkId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "shareLinks.delete",
+          "callPath": "drive.shareLinks.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/drive/share_links/{shareLinkId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "shareLinks.claim",
+          "callPath": "drive.shareLinks.claim",
+          "action": "claim",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/share_links/{token}/claim",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.spaces",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "spaces.list",
+          "callPath": "drive.spaces.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/spaces",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "spaces.create",
+          "callPath": "drive.spaces.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/spaces",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "spaces.retrieve",
+          "callPath": "drive.spaces.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/spaces/{spaceId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "spaces.update",
+          "callPath": "drive.spaces.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/drive/spaces/{spaceId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "spaces.delete",
+          "callPath": "drive.spaces.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/drive/spaces/{spaceId}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.trash",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "trash.create",
+          "callPath": "drive.trash.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/trash",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "trash.list",
+          "callPath": "drive.trash.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/trash",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "trash.empty",
+          "callPath": "drive.trash.empty",
+          "action": "empty",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/trash/empty",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "trash.restore",
+          "callPath": "drive.trash.restore",
+          "action": "restore",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/trash/{nodeId}/restore",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.uploader.uploads",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "uploader.uploads.create",
+          "callPath": "drive.uploader.uploads.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/uploader/uploads",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.uploader.uploads.parts",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "uploader.uploads.parts.update",
+          "callPath": "drive.uploader.uploads.parts.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/drive/uploader/uploads/{uploadItemId}/parts/{partNo}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.uploads",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "uploads.list",
+          "callPath": "drive.uploads.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/uploads",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.uploads.usage",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "uploads.usage.retrieve",
+          "callPath": "drive.uploads.usage.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/uploads/usage",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.uploadSessions",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "uploadSessions.create",
+          "callPath": "drive.uploadSessions.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/upload_sessions",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "uploadSessions.retrieve",
+          "callPath": "drive.uploadSessions.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/upload_sessions/{uploadSessionId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "uploadSessions.abort",
+          "callPath": "drive.uploadSessions.abort",
+          "action": "abort",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/upload_sessions/{uploadSessionId}/abort",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "uploadSessions.complete",
+          "callPath": "drive.uploadSessions.complete",
+          "action": "complete",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/upload_sessions/{uploadSessionId}/complete",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.uploadSessions.parts",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "uploadSessions.parts.update",
+          "callPath": "drive.uploadSessions.parts.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/drive/upload_sessions/{uploadSessionId}/parts/{partNo}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.versions",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "versions.list",
+          "callPath": "drive.versions.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/versions",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "versions.retrieve",
+          "callPath": "drive.versions.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/versions/{versionId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "versions.delete",
+          "callPath": "drive.versions.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/versions/{versionId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "versions.restore",
+          "callPath": "drive.versions.restore",
+          "action": "restore",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/nodes/{nodeId}/versions/{versionId}/restore",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.watchChannels",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "watchChannels.list",
+          "callPath": "drive.watchChannels.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/watch_channels",
+          "auth": "dual-token",
+          "summary": "List Drive watch channels"
+        },
+        {
+          "operationId": "watchChannels.retrieve",
+          "callPath": "drive.watchChannels.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/watch_channels/{channelId}",
+          "auth": "dual-token",
+          "summary": "Get a Drive watch channel"
+        },
+        {
+          "operationId": "watchChannels.stop",
+          "callPath": "drive.watchChannels.stop",
+          "action": "stop",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/watch_channels/{channelId}/stop",
+          "auth": "dual-token",
+          "summary": "Stop a Drive watch channel"
+        }
+      ]
+    },
+    {
+      "name": "drive.websiteRoots",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "websiteRoots.list",
+          "callPath": "drive.websiteRoots.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/spaces/{spaceId}/website_roots",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "websiteRoots.create",
+          "callPath": "drive.websiteRoots.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/spaces/{spaceId}/website_roots",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "websiteRoots.retrieve",
+          "callPath": "drive.websiteRoots.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/website_roots/{rootUuid}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.websiteRoots.generations",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "websiteRoots.generations.activate",
+          "callPath": "drive.websiteRoots.generations.activate",
+          "action": "activate",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/website_roots/{rootUuid}/generations/{generation}/activate",
+          "auth": "dual-token",
+          "summary": "Activate a retained website generation as a new logical generation"
+        }
+      ]
+    },
+    {
+      "name": "drive.websiteRoots.syncs",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "websiteRoots.syncs.create",
+          "callPath": "drive.websiteRoots.syncs.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/website_roots/{rootUuid}/syncs",
+          "auth": "dual-token",
+          "summary": "Create an isolated atomic website synchronization"
+        },
+        {
+          "operationId": "websiteRoots.syncs.retrieve",
+          "callPath": "drive.websiteRoots.syncs.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/drive/website_roots/{rootUuid}/syncs/{syncId}",
+          "auth": "dual-token",
+          "summary": "Retrieve an atomic website synchronization"
+        },
+        {
+          "operationId": "websiteRoots.syncs.abort",
+          "callPath": "drive.websiteRoots.syncs.abort",
+          "action": "abort",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/website_roots/{rootUuid}/syncs/{syncId}/abort",
+          "auth": "dual-token",
+          "summary": "Abort an unactivated website synchronization"
+        },
+        {
+          "operationId": "websiteRoots.syncs.finalize",
+          "callPath": "drive.websiteRoots.syncs.finalize",
+          "action": "finalize",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/drive/website_roots/{rootUuid}/syncs/{syncId}/finalize",
+          "auth": "dual-token",
+          "summary": "Validate and atomically activate a complete website tree"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "workspace": "sdkwork-iam-app-sdk",
+      "role": "appbase-app-capability",
+      "required": true,
+      "apiAuthority": "sdkwork-iam-app-api",
+      "apiPrefix": "/app/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/iam-app-sdk",
+        "rust": "sdkwork-iam-app-sdk",
+        "java": "com.sdkwork:sdkwork-iam-app-sdk",
+        "python": "sdkwork-iam-app-sdk",
+        "go": "github.com/sdkwork/sdkwork-iam-app-sdk"
+      }
+    }
+  ],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/drive-app-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-drive-app-sdk-typescript/generated/server-openapi/README.md",
+      "sdkwork-drive-app-sdk-python/generated/server-openapi/README.md",
+      "sdkwork-drive-app-sdk-go/generated/server-openapi/README.md",
+      "sdkwork-drive-app-sdk-java/generated/server-openapi/README.md",
+      "sdkwork-drive-app-sdk-rust/generated/server-openapi/README.md",
+      "sdkwork-drive-app-sdk-flutter/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": "node sdks/sdkwork-drive-app-sdk/bin/generate-sdk.mjs",
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "node sdks/test/verify-sdk-ownership-boundaries.test.mjs"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}

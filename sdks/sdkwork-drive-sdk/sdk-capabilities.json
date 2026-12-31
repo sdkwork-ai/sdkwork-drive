@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:28c67f5723bdaaaf32df3fa0de41a02d064ca694384e84bc6eb8caa4b0c9d19d",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-drive-sdk",
+  "sdkName": "sdkwork-drive-sdk",
+  "title": "SDKWork Drive Open API SDK",
+  "sdkOwner": "sdkwork-drive",
+  "apiAuthority": "sdkwork-drive.open",
+  "apiPrefix": "/open/v3/api",
+  "surface": "open-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "anonymous"
+  ],
+  "primaryClient": "SdkworkDriveOpenClient",
+  "packageName": "@sdkwork/drive-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/drive-sdk",
+      "transportPackageName": "sdkwork-drive-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-sdk-typescript",
+      "generatedOutput": "sdkwork-drive-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/drive-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "python",
+      "packageName": "sdkwork-drive-sdk",
+      "transportPackageName": "sdkwork-drive-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-sdk-python",
+      "generatedOutput": "sdkwork-drive-sdk-python/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-sdk-python/generated/server-openapi/README.md",
+      "install": "pip install sdkwork-drive-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "go",
+      "packageName": "github.com/sdkwork/sdkwork-drive-sdk",
+      "transportPackageName": "sdkwork-drive-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-sdk-go",
+      "generatedOutput": "sdkwork-drive-sdk-go/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-sdk-go/generated/server-openapi/README.md",
+      "install": "go get github.com/sdkwork/sdkwork-drive-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "java",
+      "packageName": "com.sdkwork:sdkwork-drive-sdk",
+      "transportPackageName": "sdkwork-drive-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-sdk-java",
+      "generatedOutput": "sdkwork-drive-sdk-java/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-sdk-java/generated/server-openapi/README.md",
+      "install": "mvn dependency:get -Dartifact=com.sdkwork:sdkwork-drive-sdk:LATEST",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "rust",
+      "packageName": "sdkwork-drive-sdk",
+      "transportPackageName": "sdkwork-drive-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-sdk-rust",
+      "generatedOutput": "sdkwork-drive-sdk-rust/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-sdk-rust/generated/server-openapi/README.md",
+      "install": "cargo add sdkwork-drive-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "flutter",
+      "packageName": "sdkwork_drive_sdk",
+      "transportPackageName": "sdkwork-drive-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-sdk-flutter",
+      "generatedOutput": "sdkwork-drive-sdk-flutter/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-sdk-flutter/generated/server-openapi/README.md",
+      "install": "flutter pub add sdkwork_drive_sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "driveOpen.openShareLinks",
+      "tag": "driveOpen",
+      "operations": [
+        {
+          "operationId": "openShareLinks.retrieve",
+          "callPath": "driveOpen.openShareLinks.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/open/v3/api/drive/share_links/{token}",
+          "auth": "anonymous",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "driveOpen.openShareLinks.downloadUrls",
+      "tag": "driveOpen",
+      "operations": [
+        {
+          "operationId": "openShareLinks.downloadUrls.create",
+          "callPath": "driveOpen.openShareLinks.downloadUrls.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/open/v3/api/drive/share_links/{token}/download_url",
+          "auth": "anonymous",
+          "summary": ""
+        }
+      ]
+    }
+  ],
+  "dependencies": [],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/drive-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-drive-sdk-typescript/generated/server-openapi/README.md",
+      "sdkwork-drive-sdk-python/generated/server-openapi/README.md",
+      "sdkwork-drive-sdk-go/generated/server-openapi/README.md",
+      "sdkwork-drive-sdk-java/generated/server-openapi/README.md",
+      "sdkwork-drive-sdk-rust/generated/server-openapi/README.md",
+      "sdkwork-drive-sdk-flutter/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": "node sdks/sdkwork-drive-sdk/bin/generate-sdk.mjs",
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "node sdks/test/verify-sdk-ownership-boundaries.test.mjs"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}

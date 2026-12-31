@@ -1,0 +1,224 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:56e4e8593032c9978d4a5052c2620d4a96fb4dd34332baf19347c54119e66b91",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-drive-internal-sdk",
+  "sdkName": "sdkwork-drive-internal-sdk",
+  "title": "SDKWork Drive Internal API SDK",
+  "sdkOwner": "sdkwork-drive",
+  "apiAuthority": "sdkwork-drive-internal-api",
+  "apiPrefix": "/internal/v3/api",
+  "surface": "internal-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "ingress-token"
+  ],
+  "primaryClient": "SdkworkDriveInternalClient",
+  "packageName": "@sdkwork/drive-internal-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/drive-internal-sdk",
+      "transportPackageName": "sdkwork-drive-internal-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-internal-sdk-typescript",
+      "generatedOutput": "sdkwork-drive-internal-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-internal-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/drive-internal-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "python",
+      "packageName": "sdkwork-drive-internal-sdk",
+      "transportPackageName": "sdkwork-drive-internal-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-internal-sdk-python",
+      "generatedOutput": "sdkwork-drive-internal-sdk-python/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-internal-sdk-python/generated/server-openapi/README.md",
+      "install": "pip install sdkwork-drive-internal-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "go",
+      "packageName": "github.com/sdkwork/sdkwork-drive-internal-sdk",
+      "transportPackageName": "sdkwork-drive-internal-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-internal-sdk-go",
+      "generatedOutput": "sdkwork-drive-internal-sdk-go/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-internal-sdk-go/generated/server-openapi/README.md",
+      "install": "go get github.com/sdkwork/sdkwork-drive-internal-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "java",
+      "packageName": "com.sdkwork:sdkwork-drive-internal-sdk",
+      "transportPackageName": "sdkwork-drive-internal-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-internal-sdk-java",
+      "generatedOutput": "sdkwork-drive-internal-sdk-java/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-internal-sdk-java/generated/server-openapi/README.md",
+      "install": "mvn dependency:get -Dartifact=com.sdkwork:sdkwork-drive-internal-sdk:LATEST",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "rust",
+      "packageName": "sdkwork-drive-internal-sdk",
+      "transportPackageName": "sdkwork-drive-internal-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-internal-sdk-rust",
+      "generatedOutput": "sdkwork-drive-internal-sdk-rust/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-internal-sdk-rust/generated/server-openapi/README.md",
+      "install": "cargo add sdkwork-drive-internal-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "flutter",
+      "packageName": "sdkwork_drive_internal_sdk",
+      "transportPackageName": "sdkwork-drive-internal-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-internal-sdk-flutter",
+      "generatedOutput": "sdkwork-drive-internal-sdk-flutter/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-internal-sdk-flutter/generated/server-openapi/README.md",
+      "install": "flutter pub add sdkwork_drive_internal_sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "driveInternalPublishing.driveResourceContent",
+      "tag": "driveInternalPublishing",
+      "operations": [
+        {
+          "operationId": "driveResourceContent.retrieve",
+          "callPath": "driveInternalPublishing.driveResourceContent.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/internal/v3/api/drive/node_versions/{nodeVersionId}/content",
+          "auth": "ingress-token",
+          "summary": "Stream root-qualified immutable Drive content"
+        }
+      ]
+    },
+    {
+      "name": "driveInternalPublishing.driveResources",
+      "tag": "driveInternalPublishing",
+      "operations": [
+        {
+          "operationId": "driveResources.resolve",
+          "callPath": "driveInternalPublishing.driveResources.resolve",
+          "action": "resolve",
+          "httpMethod": "POST",
+          "path": "/internal/v3/api/drive/resource_resolutions",
+          "auth": "ingress-token",
+          "summary": "Resolve a root-qualified Drive resource"
+        }
+      ]
+    },
+    {
+      "name": "driveInternalPublishing.rootScopeEventDeliveries",
+      "tag": "driveInternalPublishing",
+      "operations": [
+        {
+          "operationId": "rootScopeEventDeliveries.replace",
+          "callPath": "driveInternalPublishing.rootScopeEventDeliveries.replace",
+          "action": "replace",
+          "httpMethod": "PUT",
+          "path": "/internal/v3/api/drive/root_scope_subscriptions/{subscriptionUuid}/event_delivery",
+          "auth": "ingress-token",
+          "summary": "Ensure the signed Knowledgebase event delivery channel for a root scope"
+        }
+      ]
+    },
+    {
+      "name": "driveInternalPublishing.rootScopeSubscriptions",
+      "tag": "driveInternalPublishing",
+      "operations": [
+        {
+          "operationId": "rootScopeSubscriptions.create",
+          "callPath": "driveInternalPublishing.rootScopeSubscriptions.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/internal/v3/api/drive/root_scope_subscriptions",
+          "auth": "ingress-token",
+          "summary": "Register a Knowledgebase sources/raw root scope"
+        },
+        {
+          "operationId": "rootScopeSubscriptions.retrieve",
+          "callPath": "driveInternalPublishing.rootScopeSubscriptions.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/internal/v3/api/drive/root_scope_subscriptions/{subscriptionUuid}",
+          "auth": "ingress-token",
+          "summary": "Retrieve a root scope subscription"
+        }
+      ]
+    },
+    {
+      "name": "driveInternalPublishing.websiteRootEventDeliveries",
+      "tag": "driveInternalPublishing",
+      "operations": [
+        {
+          "operationId": "websiteRootEventDeliveries.replace",
+          "callPath": "driveInternalPublishing.websiteRootEventDeliveries.replace",
+          "action": "replace",
+          "httpMethod": "PUT",
+          "path": "/internal/v3/api/drive/website_roots/{websiteRootUuid}/event_deliveries/{channelId}",
+          "auth": "ingress-token",
+          "summary": "Ensure a signed WebsiteRoot event delivery channel"
+        }
+      ]
+    },
+    {
+      "name": "driveInternalPublishing.websiteRoots",
+      "tag": "driveInternalPublishing",
+      "operations": [
+        {
+          "operationId": "websiteRoots.retrieve",
+          "callPath": "driveInternalPublishing.websiteRoots.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/internal/v3/api/drive/website_roots/{websiteRootUuid}",
+          "auth": "ingress-token",
+          "summary": "Retrieve a website delivery root"
+        }
+      ]
+    }
+  ],
+  "dependencies": [],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/drive-internal-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-drive-internal-sdk-typescript/generated/server-openapi/README.md",
+      "sdkwork-drive-internal-sdk-python/generated/server-openapi/README.md",
+      "sdkwork-drive-internal-sdk-go/generated/server-openapi/README.md",
+      "sdkwork-drive-internal-sdk-java/generated/server-openapi/README.md",
+      "sdkwork-drive-internal-sdk-rust/generated/server-openapi/README.md",
+      "sdkwork-drive-internal-sdk-flutter/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": "node sdks/sdkwork-drive-internal-sdk/bin/generate-sdk.mjs",
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "node --test tests/sdk-family-smoke.test.mjs"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}

@@ -1,0 +1,434 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:91cca4123072161a27203a7c6d9b32889dedbb33235c9dd57a9ad0a54ddd5661",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-drive-backend-sdk",
+  "sdkName": "sdkwork-drive-backend-sdk",
+  "title": "SDKWork Drive Backend API SDK",
+  "sdkOwner": "sdkwork-drive",
+  "apiAuthority": "sdkwork-drive.backend",
+  "apiPrefix": "/backend/v3/api",
+  "surface": "backend-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "dual-token"
+  ],
+  "primaryClient": "SdkworkDriveBackendClient",
+  "packageName": "@sdkwork/drive-backend-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/drive-backend-sdk",
+      "transportPackageName": "sdkwork-drive-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-backend-sdk-typescript",
+      "generatedOutput": "sdkwork-drive-backend-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-backend-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/drive-backend-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "python",
+      "packageName": "sdkwork-drive-backend-sdk",
+      "transportPackageName": "sdkwork-drive-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-backend-sdk-python",
+      "generatedOutput": "sdkwork-drive-backend-sdk-python/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-backend-sdk-python/generated/server-openapi/README.md",
+      "install": "pip install sdkwork-drive-backend-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "go",
+      "packageName": "github.com/sdkwork/sdkwork-drive-backend-sdk",
+      "transportPackageName": "sdkwork-drive-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-backend-sdk-go",
+      "generatedOutput": "sdkwork-drive-backend-sdk-go/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-backend-sdk-go/generated/server-openapi/README.md",
+      "install": "go get github.com/sdkwork/sdkwork-drive-backend-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "java",
+      "packageName": "com.sdkwork:sdkwork-drive-backend-sdk",
+      "transportPackageName": "sdkwork-drive-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-backend-sdk-java",
+      "generatedOutput": "sdkwork-drive-backend-sdk-java/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-backend-sdk-java/generated/server-openapi/README.md",
+      "install": "mvn dependency:get -Dartifact=com.sdkwork:sdkwork-drive-backend-sdk:LATEST",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "rust",
+      "packageName": "sdkwork-drive-backend-sdk",
+      "transportPackageName": "sdkwork-drive-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-backend-sdk-rust",
+      "generatedOutput": "sdkwork-drive-backend-sdk-rust/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-backend-sdk-rust/generated/server-openapi/README.md",
+      "install": "cargo add sdkwork-drive-backend-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "flutter",
+      "packageName": "sdkwork_drive_backend_sdk",
+      "transportPackageName": "sdkwork-drive-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-backend-sdk-flutter",
+      "generatedOutput": "sdkwork-drive-backend-sdk-flutter/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-backend-sdk-flutter/generated/server-openapi/README.md",
+      "install": "flutter pub add sdkwork_drive_backend_sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "drive.auditEvents",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "auditEvents.list",
+          "callPath": "drive.auditEvents.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/audit_events",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.downloadPackages",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "downloadPackages.list",
+          "callPath": "drive.downloadPackages.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/download_packages",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.files.admin",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "files.admin.list",
+          "callPath": "drive.files.admin.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/files",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.labels",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "labels.list",
+          "callPath": "drive.labels.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/labels",
+          "auth": "dual-token",
+          "summary": "List Drive label definitions"
+        },
+        {
+          "operationId": "labels.create",
+          "callPath": "drive.labels.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/labels",
+          "auth": "dual-token",
+          "summary": "Create a Drive label definition"
+        },
+        {
+          "operationId": "labels.retrieve",
+          "callPath": "drive.labels.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/labels/{labelId}",
+          "auth": "dual-token",
+          "summary": "Get a Drive label definition"
+        },
+        {
+          "operationId": "labels.update",
+          "callPath": "drive.labels.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/drive/labels/{labelId}",
+          "auth": "dual-token",
+          "summary": "Update a Drive label definition"
+        },
+        {
+          "operationId": "labels.delete",
+          "callPath": "drive.labels.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/drive/labels/{labelId}",
+          "auth": "dual-token",
+          "summary": "Delete a Drive label definition"
+        }
+      ]
+    },
+    {
+      "name": "drive.maintenance",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "maintenance.objectSweep",
+          "callPath": "drive.maintenance.objectSweep",
+          "action": "objectSweep",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/maintenance/object_sweep",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "maintenance.uploadSessionSweep",
+          "callPath": "drive.maintenance.uploadSessionSweep",
+          "action": "uploadSessionSweep",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/maintenance/upload_session_sweep",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "maintenance.expiredUploadContentSweep",
+          "callPath": "drive.maintenance.expiredUploadContentSweep",
+          "action": "expiredUploadContentSweep",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/maintenance/expired_upload_content_sweep",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "maintenance.abandonedUploadTaskSweep",
+          "callPath": "drive.maintenance.abandonedUploadTaskSweep",
+          "action": "abandonedUploadTaskSweep",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/maintenance/abandoned_upload_task_sweep",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.maintenance.jobs",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "maintenance.jobs.list",
+          "callPath": "drive.maintenance.jobs.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/maintenance/jobs",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "drive.quotas",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "quotas.retrieve",
+          "callPath": "drive.quotas.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/quotas",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "quotas.update",
+          "callPath": "drive.quotas.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/drive/quotas",
+          "auth": "dual-token",
+          "summary": "Update tenant quota policy"
+        }
+      ]
+    },
+    {
+      "name": "drive.sandboxGrants",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "sandboxGrants.list",
+          "callPath": "drive.sandboxGrants.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/sandbox_volumes/{sandboxId}/grants",
+          "auth": "dual-token",
+          "summary": "List explicit sandbox grants"
+        },
+        {
+          "operationId": "sandboxGrants.create",
+          "callPath": "drive.sandboxGrants.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/sandbox_volumes/{sandboxId}/grants",
+          "auth": "dual-token",
+          "summary": "Create an explicit sandbox grant"
+        },
+        {
+          "operationId": "sandboxGrants.retrieve",
+          "callPath": "drive.sandboxGrants.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/sandbox_volumes/{sandboxId}/grants/{grantId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a sandbox grant"
+        },
+        {
+          "operationId": "sandboxGrants.update",
+          "callPath": "drive.sandboxGrants.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/drive/sandbox_volumes/{sandboxId}/grants/{grantId}",
+          "auth": "dual-token",
+          "summary": "Update a sandbox grant"
+        },
+        {
+          "operationId": "sandboxGrants.delete",
+          "callPath": "drive.sandboxGrants.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/drive/sandbox_volumes/{sandboxId}/grants/{grantId}",
+          "auth": "dual-token",
+          "summary": "Delete a sandbox grant"
+        }
+      ]
+    },
+    {
+      "name": "drive.sandboxVolumes",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "sandboxVolumes.list",
+          "callPath": "drive.sandboxVolumes.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/sandbox_volumes",
+          "auth": "dual-token",
+          "summary": "List server sandbox volumes"
+        },
+        {
+          "operationId": "sandboxVolumes.create",
+          "callPath": "drive.sandboxVolumes.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/sandbox_volumes",
+          "auth": "dual-token",
+          "summary": "Create a server sandbox volume"
+        },
+        {
+          "operationId": "sandboxVolumes.retrieve",
+          "callPath": "drive.sandboxVolumes.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/sandbox_volumes/{sandboxId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a server sandbox volume"
+        },
+        {
+          "operationId": "sandboxVolumes.update",
+          "callPath": "drive.sandboxVolumes.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/drive/sandbox_volumes/{sandboxId}",
+          "auth": "dual-token",
+          "summary": "Update a server sandbox volume"
+        },
+        {
+          "operationId": "sandboxVolumes.delete",
+          "callPath": "drive.sandboxVolumes.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/drive/sandbox_volumes/{sandboxId}",
+          "auth": "dual-token",
+          "summary": "Delete a server sandbox volume"
+        }
+      ]
+    },
+    {
+      "name": "drive.spaces.admin",
+      "tag": "drive",
+      "operations": [
+        {
+          "operationId": "spaces.admin.list",
+          "callPath": "drive.spaces.admin.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/spaces",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "workspace": "sdkwork-iam-backend-sdk",
+      "role": "appbase-backend-management-capability",
+      "required": true,
+      "apiAuthority": "sdkwork-iam-backend-api",
+      "apiPrefix": "/backend/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/iam-backend-sdk",
+        "rust": "sdkwork-iam-backend-sdk",
+        "java": "com.sdkwork:sdkwork-iam-backend-sdk",
+        "python": "sdkwork-iam-backend-sdk",
+        "go": "github.com/sdkwork/sdkwork-iam-backend-sdk"
+      }
+    }
+  ],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/drive-backend-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-drive-backend-sdk-typescript/generated/server-openapi/README.md",
+      "sdkwork-drive-backend-sdk-python/generated/server-openapi/README.md",
+      "sdkwork-drive-backend-sdk-go/generated/server-openapi/README.md",
+      "sdkwork-drive-backend-sdk-java/generated/server-openapi/README.md",
+      "sdkwork-drive-backend-sdk-rust/generated/server-openapi/README.md",
+      "sdkwork-drive-backend-sdk-flutter/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": "node sdks/sdkwork-drive-backend-sdk/bin/generate-sdk.mjs",
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "node sdks/test/verify-sdk-ownership-boundaries.test.mjs"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}

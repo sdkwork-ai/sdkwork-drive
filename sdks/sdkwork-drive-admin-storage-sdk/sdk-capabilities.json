@@ -1,0 +1,716 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:90a7ea6b71abf69d382e20205d0ad28d62ad634183a43d042761628a6692deda",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-drive-admin-storage-sdk",
+  "sdkName": "sdkwork-drive-admin-storage-sdk",
+  "title": "SDKWork Drive Admin Storage API SDK",
+  "sdkOwner": "sdkwork-drive",
+  "apiAuthority": "sdkwork-drive.admin.storage",
+  "apiPrefix": "/backend/v3/api",
+  "surface": "backend-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "dual-token"
+  ],
+  "primaryClient": "SdkworkCustomClient",
+  "packageName": "@sdkwork/drive-admin-storage-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/drive-admin-storage-sdk",
+      "transportPackageName": "sdkwork-drive-admin-storage-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-admin-storage-sdk-typescript",
+      "generatedOutput": "sdkwork-drive-admin-storage-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-admin-storage-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/drive-admin-storage-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "python",
+      "packageName": "sdkwork-drive-admin-storage-sdk",
+      "transportPackageName": "sdkwork-drive-admin-storage-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-admin-storage-sdk-python",
+      "generatedOutput": "sdkwork-drive-admin-storage-sdk-python/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-admin-storage-sdk-python/generated/server-openapi/README.md",
+      "install": "pip install sdkwork-drive-admin-storage-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "go",
+      "packageName": "github.com/sdkwork/sdkwork-drive-admin-storage-sdk",
+      "transportPackageName": "sdkwork-drive-admin-storage-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-admin-storage-sdk-go",
+      "generatedOutput": "sdkwork-drive-admin-storage-sdk-go/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-admin-storage-sdk-go/generated/server-openapi/README.md",
+      "install": "go get github.com/sdkwork/sdkwork-drive-admin-storage-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "java",
+      "packageName": "com.sdkwork:sdkwork-drive-admin-storage-sdk",
+      "transportPackageName": "sdkwork-drive-admin-storage-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-admin-storage-sdk-java",
+      "generatedOutput": "sdkwork-drive-admin-storage-sdk-java/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-admin-storage-sdk-java/generated/server-openapi/README.md",
+      "install": "mvn dependency:get -Dartifact=com.sdkwork:sdkwork-drive-admin-storage-sdk:LATEST",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "rust",
+      "packageName": "sdkwork-drive-admin-storage-sdk",
+      "transportPackageName": "sdkwork-drive-admin-storage-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-admin-storage-sdk-rust",
+      "generatedOutput": "sdkwork-drive-admin-storage-sdk-rust/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-admin-storage-sdk-rust/generated/server-openapi/README.md",
+      "install": "cargo add sdkwork-drive-admin-storage-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "flutter",
+      "packageName": "sdkwork_drive_admin_storage_sdk",
+      "transportPackageName": "sdkwork-drive-admin-storage-sdk-generated-typescript",
+      "workspace": "sdkwork-drive-admin-storage-sdk-flutter",
+      "generatedOutput": "sdkwork-drive-admin-storage-sdk-flutter/generated/server-openapi",
+      "generatedReadme": "sdkwork-drive-admin-storage-sdk-flutter/generated/server-openapi/README.md",
+      "install": "flutter pub add sdkwork_drive_admin_storage_sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "storageAdmin.storageBusinessBindings",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageBusinessBindings.list",
+          "callPath": "storageAdmin.storageBusinessBindings.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/storage/business-bindings",
+          "auth": "dual-token",
+          "summary": "List business storage bindings"
+        },
+        {
+          "operationId": "storageBusinessBindings.update",
+          "callPath": "storageAdmin.storageBusinessBindings.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/drive/storage/business-bindings/{scopeType}/{scopeId}",
+          "auth": "dual-token",
+          "summary": "Assign a business scope to a logical storage bucket"
+        },
+        {
+          "operationId": "storageBusinessBindings.delete",
+          "callPath": "storageAdmin.storageBusinessBindings.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/drive/storage/business-bindings/{scopeType}/{scopeId}",
+          "auth": "dual-token",
+          "summary": "Clear a business storage binding"
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageLogicalBuckets",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageLogicalBuckets.list",
+          "callPath": "storageAdmin.storageLogicalBuckets.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/storage/logical-buckets",
+          "auth": "dual-token",
+          "summary": "List tenant logical storage buckets"
+        },
+        {
+          "operationId": "storageLogicalBuckets.update",
+          "callPath": "storageAdmin.storageLogicalBuckets.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/drive/storage/logical-buckets/{logicalBucketId}",
+          "auth": "dual-token",
+          "summary": "Update a logical storage bucket"
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageMigrations",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageMigrations.list",
+          "callPath": "storageAdmin.storageMigrations.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/storage/migrations",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageMigrations.create",
+          "callPath": "storageAdmin.storageMigrations.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/storage/migrations",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageMigrations.retrieve",
+          "callPath": "storageAdmin.storageMigrations.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/storage/migrations/{migrationId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageMigrations.run",
+          "callPath": "storageAdmin.storageMigrations.run",
+          "action": "run",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/storage/migrations/{migrationId}/run",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageMigrations.cancel",
+          "callPath": "storageAdmin.storageMigrations.cancel",
+          "action": "cancel",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/storage/migrations/{migrationId}/cancel",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageMigrations.items",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageMigrations.items.list",
+          "callPath": "storageAdmin.storageMigrations.items.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/storage/migrations/{migrationId}/items",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageOverview",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageOverview.retrieve",
+          "callPath": "storageAdmin.storageOverview.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/storage/overview",
+          "auth": "dual-token",
+          "summary": "Retrieve the Drive storage overview"
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageProviderAccountDefaults",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageProviderAccountDefaults.create",
+          "callPath": "storageAdmin.storageProviderAccountDefaults.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/storage/provider-account-defaults",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageProviderAccounts",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageProviderAccounts.list",
+          "callPath": "storageAdmin.storageProviderAccounts.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/storage/provider-accounts",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageProviderAccounts.create",
+          "callPath": "storageAdmin.storageProviderAccounts.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/storage/provider-accounts",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageProviderBindings",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageProviderBindings.list",
+          "callPath": "storageAdmin.storageProviderBindings.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/storage/bindings",
+          "auth": "dual-token",
+          "summary": "List Drive storage provider bindings"
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageProviderBindings.default",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageProviderBindings.default.retrieve",
+          "callPath": "storageAdmin.storageProviderBindings.default.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/storage/bindings/default",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageProviderBindings.default.update",
+          "callPath": "storageAdmin.storageProviderBindings.default.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/drive/storage/bindings/default",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageProviderBindings.default.delete",
+          "callPath": "storageAdmin.storageProviderBindings.default.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/drive/storage/bindings/default",
+          "auth": "dual-token",
+          "summary": "Delete a Drive default storage provider binding"
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageProviderKinds",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageProviderKinds.list",
+          "callPath": "storageAdmin.storageProviderKinds.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/storage/provider-kinds",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageProviderKinds.create",
+          "callPath": "storageAdmin.storageProviderKinds.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/storage/provider-kinds",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageProviderKinds.update",
+          "callPath": "storageAdmin.storageProviderKinds.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/drive/storage/provider-kinds/{providerKind}",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageProviders",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageProviders.list",
+          "callPath": "storageAdmin.storageProviders.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/storage/providers",
+          "auth": "dual-token",
+          "summary": "List storage provider configurations. Supports cursor pagination (`page_size`, `cursor`); every filter is applied before the cursor window is selected, so `provider_kind=tencent_cos` returns the tenant's COS rows as the first page of the filtered set instead of only when they happen to fall inside an unfiltered page."
+        },
+        {
+          "operationId": "storageProviders.create",
+          "callPath": "storageAdmin.storageProviders.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/storage/providers",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageProviders.retrieve",
+          "callPath": "storageAdmin.storageProviders.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageProviders.update",
+          "callPath": "storageAdmin.storageProviders.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageProviders.delete",
+          "callPath": "storageAdmin.storageProviders.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageProviders.activate",
+          "callPath": "storageAdmin.storageProviders.activate",
+          "action": "activate",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/activate",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageProviders.deactivate",
+          "callPath": "storageAdmin.storageProviders.deactivate",
+          "action": "deactivate",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/deactivate",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageProviders.test",
+          "callPath": "storageAdmin.storageProviders.test",
+          "action": "test",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/test",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageProviders.initialize",
+          "callPath": "storageAdmin.storageProviders.initialize",
+          "action": "initialize",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/initialize",
+          "auth": "dual-token",
+          "summary": "One-click initialize a storage provider"
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageProviders.bucket",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageProviders.bucket.retrieve",
+          "callPath": "storageAdmin.storageProviders.bucket.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/bucket",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageProviders.bucket.update",
+          "callPath": "storageAdmin.storageProviders.bucket.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/bucket",
+          "auth": "dual-token",
+          "summary": "Initialize storage bucket"
+        },
+        {
+          "operationId": "storageProviders.bucket.delete",
+          "callPath": "storageAdmin.storageProviders.bucket.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/bucket",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageProviders.bucket.cors",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageProviders.bucket.cors.retrieve",
+          "callPath": "storageAdmin.storageProviders.bucket.cors.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/bucket/cors",
+          "auth": "dual-token",
+          "summary": "Read a bucket CORS configuration"
+        },
+        {
+          "operationId": "storageProviders.bucket.cors.update",
+          "callPath": "storageAdmin.storageProviders.bucket.cors.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/bucket/cors",
+          "auth": "dual-token",
+          "summary": "Replace a bucket CORS configuration"
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageProviders.buckets",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageProviders.buckets.list",
+          "callPath": "storageAdmin.storageProviders.buckets.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/buckets",
+          "auth": "dual-token",
+          "summary": "List buckets visible to a Drive storage provider account"
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageProviders.capabilities",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageProviders.capabilities.list",
+          "callPath": "storageAdmin.storageProviders.capabilities.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/capabilities",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageProviders.credentials",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageProviders.credentials.rotate",
+          "callPath": "storageAdmin.storageProviders.credentials.rotate",
+          "action": "rotate",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/credentials/rotate",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageProviders.objects",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageProviders.objects.list",
+          "callPath": "storageAdmin.storageProviders.objects.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/objects",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageProviders.objects.retrieve",
+          "callPath": "storageAdmin.storageProviders.objects.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/objects/{objectKey}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageProviders.objects.delete",
+          "callPath": "storageAdmin.storageProviders.objects.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/objects/{objectKey}",
+          "auth": "dual-token",
+          "summary": ""
+        },
+        {
+          "operationId": "storageProviders.objects.copy",
+          "callPath": "storageAdmin.storageProviders.objects.copy",
+          "action": "copy",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/objects/copy",
+          "auth": "dual-token",
+          "summary": ""
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageProviders.objects.content",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageProviders.objects.content.retrieve",
+          "callPath": "storageAdmin.storageProviders.objects.content.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/object-contents/{objectKey}",
+          "auth": "dual-token",
+          "summary": "Retrieve provider object content"
+        },
+        {
+          "operationId": "storageProviders.objects.content.update",
+          "callPath": "storageAdmin.storageProviders.objects.content.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/object-contents/{objectKey}",
+          "auth": "dual-token",
+          "summary": "Write provider object content"
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageProviders.objects.multipartUpload",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageProviders.objects.multipartUpload.create",
+          "callPath": "storageAdmin.storageProviders.objects.multipartUpload.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/objects/multipart-uploads",
+          "auth": "dual-token",
+          "summary": "Start a provider object multipart upload"
+        },
+        {
+          "operationId": "storageProviders.objects.multipartUpload.complete",
+          "callPath": "storageAdmin.storageProviders.objects.multipartUpload.complete",
+          "action": "complete",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/objects/multipart-uploads/complete",
+          "auth": "dual-token",
+          "summary": "Complete a provider object multipart upload"
+        },
+        {
+          "operationId": "storageProviders.objects.multipartUpload.abort",
+          "callPath": "storageAdmin.storageProviders.objects.multipartUpload.abort",
+          "action": "abort",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/objects/multipart-uploads/abort",
+          "auth": "dual-token",
+          "summary": "Abort a provider object multipart upload"
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageProviders.objects.multipartUpload.parts",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageProviders.objects.multipartUpload.parts.presign",
+          "callPath": "storageAdmin.storageProviders.objects.multipartUpload.parts.presign",
+          "action": "presign",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/objects/multipart-uploads/parts",
+          "auth": "dual-token",
+          "summary": "Presign provider object upload parts"
+        }
+      ]
+    },
+    {
+      "name": "storageAdmin.storageProviders.objects.presignedDownload",
+      "tag": "storageAdmin",
+      "operations": [
+        {
+          "operationId": "storageProviders.objects.presignedDownload.create",
+          "callPath": "storageAdmin.storageProviders.objects.presignedDownload.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/drive/storage/providers/{providerId}/objects/download-grants",
+          "auth": "dual-token",
+          "summary": "Create a presigned download grant for a provider object"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "workspace": "sdkwork-iam-backend-sdk",
+      "role": "appbase-backend-management-capability",
+      "required": true,
+      "apiAuthority": "sdkwork-iam-backend-api",
+      "apiPrefix": "/backend/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/iam-backend-sdk",
+        "rust": "sdkwork-iam-backend-sdk",
+        "java": "com.sdkwork:sdkwork-iam-backend-sdk",
+        "python": "sdkwork-iam-backend-sdk",
+        "go": "github.com/sdkwork/sdkwork-iam-backend-sdk"
+      }
+    }
+  ],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/drive-admin-storage-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-drive-admin-storage-sdk-typescript/generated/server-openapi/README.md",
+      "sdkwork-drive-admin-storage-sdk-python/generated/server-openapi/README.md",
+      "sdkwork-drive-admin-storage-sdk-go/generated/server-openapi/README.md",
+      "sdkwork-drive-admin-storage-sdk-java/generated/server-openapi/README.md",
+      "sdkwork-drive-admin-storage-sdk-rust/generated/server-openapi/README.md",
+      "sdkwork-drive-admin-storage-sdk-flutter/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": "node sdks/sdkwork-drive-admin-storage-sdk/bin/generate-sdk.mjs",
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "node sdks/test/verify-sdk-ownership-boundaries.test.mjs"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}
