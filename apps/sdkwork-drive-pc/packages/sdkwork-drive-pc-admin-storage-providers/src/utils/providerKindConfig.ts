@@ -3,6 +3,7 @@ import type {
   StorageProviderKind,
   StorageProviderView,
 } from '../types/storageProviderAdminTypes';
+import { STORAGE_PROVIDER_ENDPOINTS } from '../generated/storageProviderEndpoints';
 
 export interface ProviderRegion {
   value: string;
@@ -71,7 +72,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     // own bootstrap row (`provider_account_defaults.rs`) writes the regional
     // form. Auto-filling the global host here made the editor disagree with the
     // row it was editing.
-    endpointHint: 'https://s3.us-east-1.amazonaws.com',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.s3_compatible,
     regionHint: 'us-east-1',
     regions: [
       { value: 'us-east-1', label: 'US East (N. Virginia) us-east-1' },
@@ -133,7 +134,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#FF6A00',
     bgClass: 'bg-orange-50 dark:bg-orange-950/30',
     textClass: 'text-orange-700 dark:text-orange-300',
-    endpointHint: 'https://oss-cn-hangzhou.aliyuncs.com',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.aliyun_oss,
     regionHint: 'cn-hangzhou',
     regions: [
       { value: 'cn-hangzhou', label: '华东1（杭州）cn-hangzhou' },
@@ -200,7 +201,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#006EFF',
     bgClass: 'bg-blue-50 dark:bg-blue-950/30',
     textClass: 'text-blue-700 dark:text-blue-300',
-    endpointHint: 'https://cos.ap-guangzhou.myqcloud.com',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.tencent_cos,
     regionHint: 'ap-guangzhou',
     regions: [
       { value: 'ap-beijing', label: '华北（北京）ap-beijing' },
@@ -254,7 +255,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#CF0A2C',
     bgClass: 'bg-red-50 dark:bg-red-950/30',
     textClass: 'text-red-700 dark:text-red-300',
-    endpointHint: 'https://obs.cn-north-1.myhuaweicloud.com',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.huawei_obs,
     regionHint: 'cn-north-1',
     regions: [
       { value: 'cn-north-1', label: '华北-北京一 cn-north-1' },
@@ -310,7 +311,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#0052D9',
     bgClass: 'bg-blue-50 dark:bg-blue-950/30',
     textClass: 'text-blue-700 dark:text-blue-300',
-    endpointHint: 'https://tos-cn-beijing.volces.com',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.volcengine_tos,
     regionHint: 'cn-beijing',
     regions: [
       { value: 'cn-beijing', label: '华北（北京）cn-beijing' },
@@ -355,7 +356,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#4285F4',
     bgClass: 'bg-blue-50 dark:bg-blue-950/30',
     textClass: 'text-blue-700 dark:text-blue-300',
-    endpointHint: 'https://storage.googleapis.com',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.google_cloud_storage,
     regionHint: 'us-central1',
     regions: [
       { value: 'us-central1', label: 'Iowa us-central1' },
@@ -433,7 +434,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#2932E1',
     bgClass: 'bg-blue-50 dark:bg-blue-950/30',
     textClass: 'text-blue-700 dark:text-blue-300',
-    endpointHint: 'https://s3.bj.bcebos.com',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.baidu_bos,
     regionHint: 'bj',
     regions: [
       { value: 'bj', label: '华北-北京 bj' },
@@ -476,7 +477,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#1E6FFF',
     bgClass: 'bg-blue-50 dark:bg-blue-950/30',
     textClass: 'text-blue-700 dark:text-blue-300',
-    endpointHint: 'https://ks3-cn-beijing.ksyuncs.com',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.kingsoft_ks3,
     regionHint: 'BEIJING',
     regions: [
       { value: 'BEIJING', label: '华北1（北京）BEIJING' },
@@ -520,7 +521,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#00AAE7',
     bgClass: 'bg-cyan-50 dark:bg-cyan-950/30',
     textClass: 'text-cyan-700 dark:text-cyan-300',
-    endpointHint: 'https://s3-cn-east-1.qiniucs.com',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.qiniu_kodo,
     regionHint: 'cn-east-1',
     regions: [
       { value: 'cn-east-1', label: '华东-浙江 cn-east-1' },
@@ -564,7 +565,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#0086D1',
     bgClass: 'bg-sky-50 dark:bg-sky-950/30',
     textClass: 'text-sky-700 dark:text-sky-300',
-    endpointHint: 'https://eos-wuxi-1.cmecloud.cn',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.china_mobile_ecloud,
     regionHint: 'wuxi-1',
     regions: [
       { value: 'wuxi-1', label: '华东-无锡 wuxi-1' },
@@ -606,7 +607,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#0068B7',
     bgClass: 'bg-indigo-50 dark:bg-indigo-950/30',
     textClass: 'text-indigo-700 dark:text-indigo-300',
-    endpointHint: 'https://ooscn-shanghai.ctyunapi.cn',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.china_telecom_eos,
     regionHint: 'shanghai',
     regions: [
       { value: 'shanghai', label: '华东-上海 shanghai' },
@@ -648,7 +649,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#E60012',
     bgClass: 'bg-red-50 dark:bg-red-950/30',
     textClass: 'text-red-700 dark:text-red-300',
-    endpointHint: 'https://oss-cn-hangzhou.wocloud.com',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.china_unicom_wo,
     regionHint: 'hangzhou',
     regions: [
       { value: 'hangzhou', label: '华东-杭州 hangzhou' },
@@ -764,7 +765,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#E21E29',
     bgClass: 'bg-red-50 dark:bg-red-950/30',
     textClass: 'text-red-700 dark:text-red-300',
-    endpointHint: 'https://s3.us-west-004.backblazeb2.com',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.backblaze_b2,
     regionHint: 'us-west-004',
     regions: [
       { value: 'us-west-000', label: 'US West (California) us-west-000' },
@@ -808,7 +809,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#01CD3E',
     bgClass: 'bg-emerald-50 dark:bg-emerald-950/30',
     textClass: 'text-emerald-700 dark:text-emerald-300',
-    endpointHint: 'https://s3.us-east-1.wasabisys.com',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.wasabi,
     regionHint: 'us-east-1',
     regions: [
       { value: 'us-east-1', label: 'US East 1 (Virginia) us-east-1' },
@@ -857,7 +858,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#0080FF',
     bgClass: 'bg-blue-50 dark:bg-blue-950/30',
     textClass: 'text-blue-700 dark:text-blue-300',
-    endpointHint: 'https://nyc3.digitaloceanspaces.com',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.digitalocean_spaces,
     regionHint: 'nyc3',
     regions: [
       { value: 'nyc3', label: 'New York 3 nyc3' },
@@ -901,7 +902,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#00A95C',
     bgClass: 'bg-emerald-50 dark:bg-emerald-950/30',
     textClass: 'text-emerald-700 dark:text-emerald-300',
-    endpointHint: 'https://us-east-1.linodeobjects.com',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.linode_object_storage,
     regionHint: 'us-east-1',
     regions: [
       { value: 'us-east-1', label: 'Newark, NJ us-east-1' },
@@ -953,7 +954,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#007BFC',
     bgClass: 'bg-blue-50 dark:bg-blue-950/30',
     textClass: 'text-blue-700 dark:text-blue-300',
-    endpointHint: 'https://ewr1.vultrobjects.com',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.vultr_object_storage,
     regionHint: 'ewr1',
     regions: [
       { value: 'ewr1', label: 'New Jersey ewr1' },
@@ -1011,7 +1012,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#5100FF',
     bgClass: 'bg-violet-50 dark:bg-violet-950/30',
     textClass: 'text-violet-700 dark:text-violet-300',
-    endpointHint: 'https://s3.fr-par.scw.cloud',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.scaleway_object_storage,
     regionHint: 'fr-par',
     regions: [
       { value: 'fr-par', label: 'Paris fr-par' },
@@ -1088,7 +1089,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#0F62FE',
     bgClass: 'bg-blue-50 dark:bg-blue-950/30',
     textClass: 'text-blue-700 dark:text-blue-300',
-    endpointHint: 'https://s3.us-east.cloud-object-storage.appdomain.cloud',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.ibm_cos,
     regionHint: 'us-east',
     regions: [
       { value: 'us-east', label: 'US East (Virginia) us-east' },
@@ -1135,7 +1136,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#FF6A00',
     bgClass: 'bg-orange-50 dark:bg-orange-950/30',
     textClass: 'text-orange-700 dark:text-orange-300',
-    endpointHint: 'https://oss-ap-southeast-1.aliyuncs.com',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.alibaba_cloud_international,
     regionHint: 'ap-southeast-1',
     regions: [
       { value: 'ap-southeast-1', label: '新加坡 ap-southeast-1' },
@@ -1185,7 +1186,7 @@ const PROVIDER_KIND_META: ProviderKindMeta[] = [
     color: '#006EFF',
     bgClass: 'bg-blue-50 dark:bg-blue-950/30',
     textClass: 'text-blue-700 dark:text-blue-300',
-    endpointHint: 'https://cos.ap-singapore.myqcloud.com',
+    endpointHint: STORAGE_PROVIDER_ENDPOINTS.tencent_cloud_international,
     regionHint: 'ap-singapore',
     regions: [
       { value: 'ap-singapore', label: '新加坡 ap-singapore' },

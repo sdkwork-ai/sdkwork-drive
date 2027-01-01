@@ -787,9 +787,6 @@ importers:
       '@radix-ui/react-tooltip':
         specifier: ^1.4.1
         version: 1.4.4(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@sdkwork/iam-credential-entry':
-        specifier: workspace:*
-        version: link:../../sdkwork-iam/apps/sdkwork-iam-common/packages/sdkwork-iam-credential-entry
       '@sdkwork/utils':
         specifier: ^0.11.0
         version: link:../../sdkwork-utils/packages/sdkwork-utils-typescript
@@ -821,6 +818,9 @@ importers:
         specifier: ^3.7.0
         version: 3.7.3
     devDependencies:
+      '@sdkwork/iam-credential-entry':
+        specifier: workspace:*
+        version: link:../../sdkwork-iam/apps/sdkwork-iam-common/packages/sdkwork-iam-credential-entry
       '@tailwindcss/vite':
         specifier: 4.2.2
         version: 4.2.2(vite@8.1.5(@types/node@25.9.13)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.0))
@@ -1158,12 +1158,6 @@ importers:
 
   apps/sdkwork-drive-pc/packages/sdkwork-drive-pc-admin-storage-buckets:
     dependencies:
-      '@aws-sdk/client-s3':
-        specifier: 'catalog:'
-        version: 3.1145.0
-      '@aws-sdk/s3-request-presigner':
-        specifier: 'catalog:'
-        version: 3.1145.0
       '@sdkwork/ui-pc-react':
         specifier: workspace:*
         version: link:../../../../../sdkwork-ui/sdkwork-ui-pc-react

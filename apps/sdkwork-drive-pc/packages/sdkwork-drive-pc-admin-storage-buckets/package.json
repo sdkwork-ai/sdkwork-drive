@@ -14,8 +14,6 @@
     "typecheck": "tsc --noEmit --project ../../tsconfig.json"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "catalog:",
-    "@aws-sdk/s3-request-presigner": "catalog:",
     "@sdkwork/ui-pc-react": "workspace:*",
     "lucide-react": "catalog:",
     "sdkwork-drive-pc-admin-core": "workspace:*",

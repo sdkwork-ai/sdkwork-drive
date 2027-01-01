@@ -19,23 +19,12 @@ It consumes the generated Drive admin storage SDK through the shared
 construct raw HTTP requests, manual auth headers, provider SDK clients, or
 generated SDK internals.
 
-**One declared exception, scoped to direct object transfer.** The package
-declares `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner` (pinned once in
-the workspace `catalog:`) so objects above the management API's inline 8 MiB
-read/write limit can move between the browser and the provider's own endpoint
-instead of through the backend. The bounds that keep this from becoming a second
-storage plane:
-
-- the client is built only from a **server-issued** claim — the S3-compatible
-  endpoint, region, path-style flag, scoped bucket and short-lived scoped
-  credentials (the same field set CloudRouter's `cloudStorageSdkConfig` returns);
-  no provider secret is ever bundled, configured, or entered in the browser;
-- every other storage call — provider configuration, bucket inventory, object
-  listing under the limit, credentials — keeps going through the service
-  boundary above;
-- the dependency is declared ahead of its caller: the transfer path lands
-  together with the presign/credential endpoint on the Drive admin storage API.
-  Until then nothing in this package imports it.
+**Direct object transfer uses server-issued presigned grants.** Objects above the
+management API's inline 8 MiB read/write limit move between the browser and the
+provider's own endpoint using short-lived URLs and headers issued by the backend.
+This package does not import or bundle a provider SDK: the browser only downloads
+or PUTs a signed grant, so the open-platform protocol and signing stay in the
+backend/open-libs boundary.
 
 ## Behaviour contracts
 
