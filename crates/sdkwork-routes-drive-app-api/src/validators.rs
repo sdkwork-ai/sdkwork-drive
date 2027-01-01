@@ -95,12 +95,12 @@ pub fn parse_nodes_list_order_clause(
         // Folders lead every ordering. `node_type ASC` is lexical, which sorts
         // `file` before `folder` and puts loose files above the folders a user
         // browses first.
-        ("name", false) => Ok(
-            "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, node_name ASC",
-        ),
-        ("name", true) => Ok(
-            "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, node_name DESC",
-        ),
+        ("name", false) => {
+            Ok("CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, node_name ASC")
+        }
+        ("name", true) => {
+            Ok("CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, node_name DESC")
+        }
         ("owner", false) => Ok(
             "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, created_by ASC, node_name ASC",
         ),
@@ -113,30 +113,22 @@ pub fn parse_nodes_list_order_clause(
         ("lastModified", true) => Ok(
             "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, updated_at DESC, node_name ASC",
         ),
-        ("contentLength", false) => {
-            Ok(concat!(
-                "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, ",
-                "COALESCE(head_content_length, 0) ASC, node_name ASC"
-            ))
-        }
-        ("contentLength", true) => {
-            Ok(concat!(
-                "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, ",
-                "COALESCE(head_content_length, 0) DESC, node_name ASC"
-            ))
-        }
-        ("type", false) => {
-            Ok(concat!(
-                "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, ",
-                "COALESCE(head_content_type_group, '') ASC, node_name ASC"
-            ))
-        }
-        ("type", true) => {
-            Ok(concat!(
-                "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, ",
-                "COALESCE(head_content_type_group, '') DESC, node_name ASC"
-            ))
-        }
+        ("contentLength", false) => Ok(concat!(
+            "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, ",
+            "COALESCE(head_content_length, 0) ASC, node_name ASC"
+        )),
+        ("contentLength", true) => Ok(concat!(
+            "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, ",
+            "COALESCE(head_content_length, 0) DESC, node_name ASC"
+        )),
+        ("type", false) => Ok(concat!(
+            "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, ",
+            "COALESCE(head_content_type_group, '') ASC, node_name ASC"
+        )),
+        ("type", true) => Ok(concat!(
+            "CASE WHEN node_type = 'folder' THEN 0 ELSE 1 END ASC, ",
+            "COALESCE(head_content_type_group, '') DESC, node_name ASC"
+        )),
         _ => Err(problem(
             StatusCode::BAD_REQUEST,
             "validation failed",

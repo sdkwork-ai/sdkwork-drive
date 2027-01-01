@@ -21,18 +21,8 @@ async fn list_spaces_and_accessible_spaces_default_to_newest_first() {
         return;
     };
     for (id, display_name, space_type, created_at) in [
-        (
-            "space-order-old",
-            "Old",
-            "personal",
-            "2026-01-01 10:00:00",
-        ),
-        (
-            "space-order-new-a",
-            "New A",
-            "team",
-            "2026-01-01 11:00:00",
-        ),
+        ("space-order-old", "Old", "personal", "2026-01-01 10:00:00"),
+        ("space-order-new-a", "New A", "team", "2026-01-01 11:00:00"),
         (
             "space-order-new-b",
             "New B",

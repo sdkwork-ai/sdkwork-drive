@@ -8,6 +8,7 @@ edition.workspace = true
 [lints]
 workspace = true
 [dependencies]
+sdkwork-open-storage = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-storage" }
 sdkwork-database-config.workspace = true
 sdkwork-database-sqlx.workspace = true
 sdkwork-drive-database-host.workspace = true

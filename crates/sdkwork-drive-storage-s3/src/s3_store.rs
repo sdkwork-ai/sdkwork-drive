@@ -514,7 +514,7 @@ impl S3DriveObjectStore {
             let mut writer = XmlWriter::new(&mut out);
             let root = writer
                 .start_el("CORSConfiguration")
-                .write_ns("http://s3.amazonaws.com/doc/2006-03-01/", None);
+                .write_ns(sdkwork_open_storage::providers::S3_XML_NAMESPACE, None);
             let mut scope = root.finish();
             for rule in &configuration.cors_rules {
                 let mut rule_scope = scope.start_el("CORSRule").finish();

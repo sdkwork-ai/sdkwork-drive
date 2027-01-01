@@ -17,7 +17,7 @@
     "identifiers": {
       "packageName": null,
       "bundleId": null,
-      "desktopAppId": "com.sdkwork.drive.pc",
+      "desktopAppId": "com.sdkwork.drive",
       "containerImage": "registry.sdkwork.com/apps/sdkwork-drive"
     }
   },

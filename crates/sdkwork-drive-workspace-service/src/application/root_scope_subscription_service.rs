@@ -70,7 +70,9 @@ impl SqlDriveKnowledgebaseRawScopeService {
                 "knowledgebase raw scope requires a knowledge_base Space".to_string(),
             ));
         }
-        if !matches!(space.owner_subject_type.as_str(), "app" | "group") || space.owner_subject_id.is_empty() {
+        if !matches!(space.owner_subject_type.as_str(), "app" | "group")
+            || space.owner_subject_id.is_empty()
+        {
             return Err(DriveServiceError::PermissionDenied(
                 "knowledge root scopes require a knowledge-owned Drive space".to_string(),
             ));
@@ -142,7 +144,9 @@ pub struct DriveKnowledgeScopeAuthorization {
 }
 
 impl DriveKnowledgeScopeAuthorization {
-    pub fn new(pool: PgPool) -> Self { Self { pool } }
+    pub fn new(pool: PgPool) -> Self {
+        Self { pool }
+    }
 
     /// Active scope restricted to its canonical knowledge owner, with its
     /// persisted creator. Used for trusted material writes, never client paths.
@@ -153,8 +157,10 @@ impl DriveKnowledgeScopeAuthorization {
         use crate::domain::space::DriveSpaceType;
         let space = SqlDriveSpaceService::new(self.pool.clone())
             .get_space(GetSpaceCommand {
-                tenant_id: command.tenant_id.clone(), space_id: command.drive_space_id.clone(),
-            }).await?;
+                tenant_id: command.tenant_id.clone(),
+                space_id: command.drive_space_id.clone(),
+            })
+            .await?;
         if space.space_type != DriveSpaceType::KnowledgeBase
             || !matches!(space.owner_subject_type.as_str(), "app" | "group")
         {
@@ -163,19 +169,36 @@ impl DriveKnowledgeScopeAuthorization {
             ));
         }
         let subscription = SqlRootScopeSubscriptionStore::new(self.pool.clone())
-            .find_by_space(&command.tenant_id, &command.drive_space_id).await?
-            .ok_or_else(|| DriveServiceError::PermissionDenied(
-                "knowledge Drive space has no active root scope".to_string(),
-            ))?;
+            .find_by_space(&command.tenant_id, &command.drive_space_id)
+            .await?
+            .ok_or_else(|| {
+                DriveServiceError::PermissionDenied(
+                    "knowledge Drive space has no active root scope".to_string(),
+                )
+            })?;
         if space.owner_subject_id != subscription.consumer_resource_id
-            && space.owner_subject_id != format!("sdkwork-knowledgebase:{}", subscription.consumer_resource_id)
-            && space.owner_subject_id != format!("sdkwork-knowledgebase:group-binding:{}", subscription.consumer_resource_id)
+            && space.owner_subject_id
+                != format!(
+                    "sdkwork-knowledgebase:{}",
+                    subscription.consumer_resource_id
+                )
+            && space.owner_subject_id
+                != format!(
+                    "sdkwork-knowledgebase:group-binding:{}",
+                    subscription.consumer_resource_id
+                )
         {
             return Err(DriveServiceError::PermissionDenied(
                 "root scope does not belong to the knowledge space".to_string(),
             ));
         }
-        if subscription.created_by.parse::<u64>().ok().filter(|id| *id != 0).is_none() {
+        if subscription
+            .created_by
+            .parse::<u64>()
+            .ok()
+            .filter(|id| *id != 0)
+            .is_none()
+        {
             return Err(DriveServiceError::PermissionDenied(
                 "knowledge root scope has no verified creator".to_string(),
             ));

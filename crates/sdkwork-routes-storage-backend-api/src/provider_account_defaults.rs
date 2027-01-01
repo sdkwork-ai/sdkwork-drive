@@ -127,47 +127,15 @@ const LOCAL_PROVIDER_BUCKET: &str = "sdkwork-drive";
 /// was never created, so the default is never a dangling reference.
 const DEFAULT_PROVIDER_KIND: &str = "tencent_cos";
 
-/// One vendor's credential-field shape: the labels an operator sees next to the
-/// two halves of the key pair, and the identifier shape each half has.
-///
-/// This exists so a built-in vendor does not arrive in the console wearing
-/// generic "Access Key ID / Secret Access Key" labels. Tencent calls its pair
-/// SecretId/SecretKey, Huawei calls it AK/SK, Backblaze calls the id an
-/// "Application Key ID" — an operator pasting keys into the wrong field is a
-/// real, avoidable failure, and the label is what prevents it.
-///
-/// It is deliberately *metadata only*: nothing here changes how a credential is
-/// sealed or sent. The account centre stores an access-key pair regardless of
-/// what the vendor calls it, and the field labels travel with the bootstrap
-/// response so the console renders the vendor's own vocabulary without a second
-/// hand-maintained table.
-#[derive(Clone, Copy)]
-struct VendorCredentialFields {
-    /// Label for the public half (`SecretId`, `AK`, `Application Key ID`, …).
-    access_key_label: &'static str,
-    /// Label for the private half (`SecretKey`, `SK`, …).
-    secret_key_label: &'static str,
-    /// Vendor-namespaced environment variable an operator may prefer over a
-    /// literal, e.g. `COS_SECRET_ID`. Mirrors the console's default.
-    default_env_access_key: &'static str,
-    default_env_secret_key: &'static str,
-    /// Console deep link where the operator mints the key pair.
-    console_url: &'static str,
-}
-
 /// A built-in cloud provider kind, with the account it is bound to.
 ///
-/// The endpoint and region mirror the console's kind picker
-/// (`providerKindConfig.ts`), but they are *not* the same thing: that table is
-/// presentation (it auto-fills a form the operator then edits), while these are
-/// the values written into a row. Keeping the whole bootstrap — kind, vendor,
-/// endpoint, key shape — in one table here is what keeps it readable.
+/// Provider protocol metadata (endpoint, region, console link, credential labels,
+/// and S3 compatibility defaults) comes from `sdkwork-open-libs`; this table only
+/// keeps Drive's bootstrap policy and placeholder account data.
 struct BuiltinCloudProvider {
     /// `dr_drive_storage_provider.provider_kind`, and the suffix of the row id.
     provider_kind: &'static str,
     provider_name: &'static str,
-    endpoint_url: &'static str,
-    region: &'static str,
     bucket: &'static str,
     /// `iam_provider_account.vendor_code`.
     vendor_code: &'static str,
@@ -179,8 +147,8 @@ struct BuiltinCloudProvider {
     /// operator can see at a glance that it is a placeholder.
     access_key_id: &'static str,
     secret_access_key: &'static str,
-    /// The vendor's own field labels, so the console shows the right vocabulary.
-    credential_fields: VendorCredentialFields,
+    /// Open-libs provider metadata shared with the S3 adapter and console.
+    metadata: &'static sdkwork_open_storage::providers::StorageProviderDescriptor,
 }
 
 /// The built-in cloud providers bootstrapped on a fresh plane.
@@ -197,468 +165,268 @@ const BUILTIN_CLOUD_PROVIDERS: [BuiltinCloudProvider; 24] = [
     BuiltinCloudProvider {
         provider_kind: "s3_compatible",
         provider_name: "Built-in Amazon S3",
-        endpoint_url: "https://s3.us-east-1.amazonaws.com",
-        region: "us-east-1",
         bucket: "sdkwork-drive-s3-compatible",
         vendor_code: "aws",
         account_code: "builtin-aws-storage",
         account_display_name: "Built-in AWS storage account",
-        // AWS's own documentation sample pair: unmistakably a placeholder, and
-        // shaped exactly like a real access key id / secret.
         access_key_id: "AKIAIOSFODNN7EXAMPLE",
         secret_access_key: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "Access Key ID",
-            secret_key_label: "Secret Access Key",
-            default_env_access_key: "AWS_ACCESS_KEY_ID",
-            default_env_secret_key: "AWS_SECRET_ACCESS_KEY",
-            console_url: "https://console.aws.amazon.com/iam/home#/security_credentials",
-        },
+        metadata: &sdkwork_open_storage::providers::S3_COMPATIBLE,
     },
     BuiltinCloudProvider {
         provider_kind: "aliyun_oss",
         provider_name: "Built-in Alibaba Cloud OSS",
-        endpoint_url: "https://oss-cn-hangzhou.aliyuncs.com",
-        region: "cn-hangzhou",
         bucket: "sdkwork-drive-aliyun-oss",
         vendor_code: "aliyun",
         account_code: "builtin-aliyun-storage",
         account_display_name: "Built-in Alibaba Cloud storage account",
         access_key_id: "LTAI5tPLACEHOLDER0000",
         secret_access_key: "PLACEHOLDER0000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "AccessKey ID",
-            secret_key_label: "AccessKey Secret",
-            default_env_access_key: "ALIBABA_CLOUD_ACCESS_KEY_ID",
-            default_env_secret_key: "ALIBABA_CLOUD_ACCESS_KEY_SECRET",
-            console_url: "https://ram.console.aliyun.com/manage/ak",
-        },
+        metadata: &sdkwork_open_storage::providers::ALIYUN_OSS,
     },
     BuiltinCloudProvider {
         provider_kind: "tencent_cos",
         provider_name: "Built-in Tencent Cloud COS",
-        endpoint_url: "https://cos.ap-guangzhou.myqcloud.com",
-        region: "ap-guangzhou",
-        // No APPID suffix on purpose: Tencent COS addresses a bucket as
-        // `<name>-<APPID>`, and only the operator's own account knows its APPID.
-        // Hard-coding the vendor documentation's example value here made every
-        // fresh plane address another account's namespace and answer
-        // `Access Denied.` even with a fully privileged key pair. Initialization
-        // appends the APPID derived from the bound account's own inventory.
         bucket: "sdkwork-drive-cos",
         vendor_code: "tencent",
         account_code: "builtin-tencent-storage",
         account_display_name: "Built-in Tencent Cloud storage account",
         access_key_id: "AKIDPLACEHOLDER00000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "SecretId",
-            secret_key_label: "SecretKey",
-            default_env_access_key: "COS_SECRET_ID",
-            default_env_secret_key: "COS_SECRET_KEY",
-            console_url: "https://console.cloud.tencent.com/cam/capi",
-        },
+        metadata: &sdkwork_open_storage::providers::TENCENT_COS,
     },
     BuiltinCloudProvider {
         provider_kind: "huawei_obs",
         provider_name: "Built-in Huawei Cloud OBS",
-        endpoint_url: "https://obs.cn-north-1.myhuaweicloud.com",
-        region: "cn-north-1",
         bucket: "sdkwork-drive-huawei-obs",
         vendor_code: "huawei",
         account_code: "builtin-huawei-storage",
         account_display_name: "Built-in Huawei Cloud storage account",
         access_key_id: "PLACEHOLDER00000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "Access Key ID (AK)",
-            secret_key_label: "Secret Access Key (SK)",
-            default_env_access_key: "HUAWEI_ACCESS_KEY_ID",
-            default_env_secret_key: "HUAWEI_SECRET_ACCESS_KEY",
-            console_url: "https://console.huaweicloud.com/iam/#/myCredential",
-        },
+        metadata: &sdkwork_open_storage::providers::HUAWEI_OBS,
     },
     BuiltinCloudProvider {
         provider_kind: "volcengine_tos",
         provider_name: "Built-in Volcengine TOS",
-        endpoint_url: "https://tos-cn-beijing.volces.com",
-        region: "cn-beijing",
         bucket: "sdkwork-drive-volcengine-tos",
         vendor_code: "volcengine",
         account_code: "builtin-volcengine-storage",
         account_display_name: "Built-in Volcengine storage account",
         access_key_id: "AKPLACEHOLDER00000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "Access Key ID (AK)",
-            secret_key_label: "Secret Access Key (SK)",
-            default_env_access_key: "VOLC_ACCESSKEY",
-            default_env_secret_key: "VOLC_SECRETKEY",
-            console_url: "https://console.volcengine.com/iam/keymanage/",
-        },
+        metadata: &sdkwork_open_storage::providers::VOLCENGINE_TOS,
     },
     BuiltinCloudProvider {
         provider_kind: "google_cloud_storage",
         provider_name: "Built-in Google Cloud Storage",
-        endpoint_url: "https://storage.googleapis.com",
-        region: "us-central1",
         bucket: "sdkwork-drive-gcs",
         vendor_code: "google",
         account_code: "builtin-google-storage",
         account_display_name: "Built-in Google Cloud storage account",
         access_key_id: "GOOGPLACEHOLDER0000000000000000000000000000000000000000000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "HMAC Access ID",
-            secret_key_label: "HMAC Secret",
-            default_env_access_key: "GOOGLE_ACCESS_KEY_ID",
-            default_env_secret_key: "GOOGLE_SECRET_ACCESS_KEY",
-            console_url: "https://console.cloud.google.com/storage/settings;tab=interoperability",
-        },
+        metadata: &sdkwork_open_storage::providers::GOOGLE_CLOUD_STORAGE,
     },
     // --- Mainland China ---------------------------------------------------
     BuiltinCloudProvider {
         provider_kind: "baidu_bos",
         provider_name: "Built-in Baidu Cloud BOS",
-        endpoint_url: "https://s3.bj.bcebos.com",
-        region: "bj",
         bucket: "sdkwork-drive-baidu-bos",
         vendor_code: "baidu",
         account_code: "builtin-baidu-storage",
         account_display_name: "Built-in Baidu Cloud storage account",
         access_key_id: "ALTAKPLACEHOLDER00000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "Access Key ID (AK)",
-            secret_key_label: "Secret Access Key (SK)",
-            default_env_access_key: "BCE_ACCESS_KEY_ID",
-            default_env_secret_key: "BCE_SECRET_ACCESS_KEY",
-            console_url: "https://console.bce.baidu.com/iam/#/iam/accesslist",
-        },
+        metadata: &sdkwork_open_storage::providers::BAIDU_BOS,
     },
     BuiltinCloudProvider {
         provider_kind: "kingsoft_ks3",
         provider_name: "Built-in Kingsoft Cloud KS3",
-        endpoint_url: "https://ks3-cn-beijing.ksyuncs.com",
-        region: "BEIJING",
         bucket: "sdkwork-drive-ks3",
         vendor_code: "kingsoft",
         account_code: "builtin-kingsoft-storage",
         account_display_name: "Built-in Kingsoft Cloud storage account",
         access_key_id: "AKLTPLACEHOLDER000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "Access Key ID",
-            secret_key_label: "Secret Access Key",
-            default_env_access_key: "KS3_ACCESS_KEY_ID",
-            default_env_secret_key: "KS3_SECRET_ACCESS_KEY",
-            console_url: "https://console.ksyun.com/#/accessKey/list",
-        },
+        metadata: &sdkwork_open_storage::providers::KINGSOFT_KS3,
     },
     BuiltinCloudProvider {
         provider_kind: "qiniu_kodo",
         provider_name: "Built-in Qiniu Kodo",
-        endpoint_url: "https://s3-cn-east-1.qiniucs.com",
-        region: "cn-east-1",
         bucket: "sdkwork-drive-qiniu-kodo",
         vendor_code: "qiniu",
         account_code: "builtin-qiniu-storage",
         account_display_name: "Built-in Qiniu storage account",
         access_key_id: "PLACEHOLDER0000000000000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "AccessKey",
-            secret_key_label: "SecretKey",
-            default_env_access_key: "QINIU_ACCESS_KEY",
-            default_env_secret_key: "QINIU_SECRET_KEY",
-            console_url: "https://portal.qiniu.com/user/key",
-        },
+        metadata: &sdkwork_open_storage::providers::QINIU_KODO,
     },
     BuiltinCloudProvider {
         provider_kind: "china_mobile_ecloud",
         provider_name: "Built-in China Mobile Ecloud",
-        endpoint_url: "https://eos-wuxi-1.cmecloud.cn",
-        region: "wuxi-1",
         bucket: "sdkwork-drive-ecloud",
         vendor_code: "china_mobile",
         account_code: "builtin-china-mobile-storage",
         account_display_name: "Built-in China Mobile Ecloud storage account",
         access_key_id: "PLACEHOLDER0000000000000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "Access Key (AK)",
-            secret_key_label: "Secret Key (SK)",
-            default_env_access_key: "ECLOUD_ACCESS_KEY",
-            default_env_secret_key: "ECLOUD_SECRET_KEY",
-            console_url: "https://ecloud.10086.cn/",
-        },
+        metadata: &sdkwork_open_storage::providers::CHINA_MOBILE_ECLOUD,
     },
     BuiltinCloudProvider {
         provider_kind: "china_telecom_eos",
         provider_name: "Built-in China Telecom EOS",
-        endpoint_url: "https://ooscn-shanghai.ctyunapi.cn",
-        region: "shanghai",
         bucket: "sdkwork-drive-ctyun-eos",
         vendor_code: "china_telecom",
         account_code: "builtin-china-telecom-storage",
         account_display_name: "Built-in China Telecom EOS storage account",
         access_key_id: "PLACEHOLDER0000000000000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "Access Key (AK)",
-            secret_key_label: "Secret Key (SK)",
-            default_env_access_key: "CTYUN_ACCESS_KEY",
-            default_env_secret_key: "CTYUN_SECRET_KEY",
-            console_url: "https://www.ctyun.cn/console/user/aksk",
-        },
+        metadata: &sdkwork_open_storage::providers::CHINA_TELECOM_EOS,
     },
     BuiltinCloudProvider {
         provider_kind: "china_unicom_wo",
         provider_name: "Built-in China Unicom Wo Cloud",
-        endpoint_url: "https://oss-cn-hangzhou.wocloud.com",
-        region: "hangzhou",
         bucket: "sdkwork-drive-unicom-wo",
         vendor_code: "china_unicom",
         account_code: "builtin-china-unicom-storage",
         account_display_name: "Built-in China Unicom Wo Cloud storage account",
         access_key_id: "PLACEHOLDER0000000000000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "Access Key (AK)",
-            secret_key_label: "Secret Key (SK)",
-            default_env_access_key: "WO_ACCESS_KEY",
-            default_env_secret_key: "WO_SECRET_KEY",
-            console_url: "https://www.wocloud.com.cn/",
-        },
+        metadata: &sdkwork_open_storage::providers::CHINA_UNICOM_WO,
     },
     // --- Rest of world ----------------------------------------------------
     BuiltinCloudProvider {
         provider_kind: "minio",
         provider_name: "Built-in MinIO",
-        endpoint_url: "https://minio.internal.sdkwork.local",
-        region: "us-east-1",
         bucket: "sdkwork-drive-minio",
         vendor_code: "minio",
         account_code: "builtin-minio-storage",
         account_display_name: "Built-in MinIO storage account",
         access_key_id: "minioadmin-placeholder",
         secret_access_key: "minioadmin-placeholder-secret",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "Access Key",
-            secret_key_label: "Secret Key",
-            default_env_access_key: "MINIO_ROOT_USER",
-            default_env_secret_key: "MINIO_ROOT_PASSWORD",
-            console_url: "https://min.io/docs/minio/linux/administration/identity-access-management/minio-user-management.html",
-        },
+        metadata: &sdkwork_open_storage::providers::MINIO,
     },
     BuiltinCloudProvider {
         provider_kind: "cloudflare_r2",
         provider_name: "Built-in Cloudflare R2",
-        endpoint_url: "https://placeholder.r2.cloudflarestorage.com",
-        region: "auto",
         bucket: "sdkwork-drive-r2",
         vendor_code: "cloudflare",
         account_code: "builtin-cloudflare-r2-storage",
         account_display_name: "Built-in Cloudflare R2 storage account",
         access_key_id: "PLACEHOLDER0000000000000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "Access Key ID",
-            secret_key_label: "Secret Access Key",
-            default_env_access_key: "R2_ACCESS_KEY_ID",
-            default_env_secret_key: "R2_SECRET_ACCESS_KEY",
-            console_url: "https://dash.cloudflare.com/?to=/:account/r2/api-tokens",
-        },
+        metadata: &sdkwork_open_storage::providers::CLOUDFLARE_R2,
     },
     BuiltinCloudProvider {
         provider_kind: "backblaze_b2",
         provider_name: "Built-in Backblaze B2",
-        endpoint_url: "https://s3.us-west-004.backblazeb2.com",
-        region: "us-west-004",
         bucket: "sdkwork-drive-b2",
         vendor_code: "backblaze",
         account_code: "builtin-backblaze-storage",
         account_display_name: "Built-in Backblaze B2 storage account",
         access_key_id: "PLACEHOLDER0000000000000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "Application Key ID",
-            secret_key_label: "Application Key",
-            default_env_access_key: "B2_APPLICATION_KEY_ID",
-            default_env_secret_key: "B2_APPLICATION_KEY",
-            console_url: "https://secure.backblaze.com/app_keys.htm",
-        },
+        metadata: &sdkwork_open_storage::providers::BACKBLAZE_B2,
     },
     BuiltinCloudProvider {
         provider_kind: "wasabi",
         provider_name: "Built-in Wasabi",
-        endpoint_url: "https://s3.us-east-1.wasabisys.com",
-        region: "us-east-1",
         bucket: "sdkwork-drive-wasabi",
         vendor_code: "wasabi",
         account_code: "builtin-wasabi-storage",
         account_display_name: "Built-in Wasabi storage account",
         access_key_id: "PLACEHOLDER0000000000000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "Access Key",
-            secret_key_label: "Secret Key",
-            default_env_access_key: "WASABI_ACCESS_KEY",
-            default_env_secret_key: "WASABI_SECRET_KEY",
-            console_url: "https://console.wasabisys.com/#/access_keys",
-        },
+        metadata: &sdkwork_open_storage::providers::WASABI,
     },
     BuiltinCloudProvider {
         provider_kind: "digitalocean_spaces",
         provider_name: "Built-in DigitalOcean Spaces",
-        endpoint_url: "https://nyc3.digitaloceanspaces.com",
-        region: "nyc3",
         bucket: "sdkwork-drive-do-spaces",
         vendor_code: "digitalocean",
         account_code: "builtin-digitalocean-storage",
         account_display_name: "Built-in DigitalOcean Spaces storage account",
         access_key_id: "DO00PLACEHOLDER0000000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "Access Key",
-            secret_key_label: "Secret Key",
-            default_env_access_key: "SPACES_ACCESS_KEY_ID",
-            default_env_secret_key: "SPACES_SECRET_ACCESS_KEY",
-            console_url: "https://cloud.digitalocean.com/account/api/tokens",
-        },
+        metadata: &sdkwork_open_storage::providers::DIGITALOCEAN_SPACES,
     },
     BuiltinCloudProvider {
         provider_kind: "linode_object_storage",
         provider_name: "Built-in Akamai / Linode Object Storage",
-        endpoint_url: "https://us-east-1.linodeobjects.com",
-        region: "us-east-1",
         bucket: "sdkwork-drive-linode",
         vendor_code: "linode",
         account_code: "builtin-linode-storage",
         account_display_name: "Built-in Linode Object Storage account",
         access_key_id: "PLACEHOLDER0000000000000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "Access Key",
-            secret_key_label: "Secret Key",
-            default_env_access_key: "LINODE_ACCESS_KEY",
-            default_env_secret_key: "LINODE_SECRET_KEY",
-            console_url: "https://cloud.linode.com/object-storage/access-keys",
-        },
+        metadata: &sdkwork_open_storage::providers::LINODE_OBJECT_STORAGE,
     },
     BuiltinCloudProvider {
         provider_kind: "vultr_object_storage",
         provider_name: "Built-in Vultr Object Storage",
-        endpoint_url: "https://ewr1.vultrobjects.com",
-        region: "ewr1",
         bucket: "sdkwork-drive-vultr",
         vendor_code: "vultr",
         account_code: "builtin-vultr-storage",
         account_display_name: "Built-in Vultr Object Storage account",
         access_key_id: "PLACEHOLDER0000000000000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "Access Key",
-            secret_key_label: "Secret Key",
-            default_env_access_key: "VULTR_ACCESS_KEY",
-            default_env_secret_key: "VULTR_SECRET_KEY",
-            console_url: "https://my.vultr.com/objectstorage/",
-        },
+        metadata: &sdkwork_open_storage::providers::VULTR_OBJECT_STORAGE,
     },
     BuiltinCloudProvider {
         provider_kind: "scaleway_object_storage",
         provider_name: "Built-in Scaleway Object Storage",
-        endpoint_url: "https://s3.fr-par.scw.cloud",
-        region: "fr-par",
         bucket: "sdkwork-drive-scaleway",
         vendor_code: "scaleway",
         account_code: "builtin-scaleway-storage",
         account_display_name: "Built-in Scaleway Object Storage account",
         access_key_id: "SCWPLACEHOLDER00000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "Access Key",
-            secret_key_label: "Secret Key",
-            default_env_access_key: "SCW_ACCESS_KEY",
-            default_env_secret_key: "SCW_SECRET_KEY",
-            console_url: "https://console.scaleway.com/iam/api-keys",
-        },
+        metadata: &sdkwork_open_storage::providers::SCALEWAY_OBJECT_STORAGE,
     },
     BuiltinCloudProvider {
         provider_kind: "oracle_cloud_storage",
         provider_name: "Built-in Oracle Cloud Object Storage",
-        endpoint_url: "https://placeholder.oraclecloud.com",
-        region: "us-ashburn-1",
         bucket: "sdkwork-drive-oci",
         vendor_code: "oracle",
         account_code: "builtin-oracle-storage",
         account_display_name: "Built-in Oracle Cloud storage account",
         access_key_id: "PLACEHOLDER0000000000000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "Access Key",
-            secret_key_label: "Secret Key",
-            default_env_access_key: "OCI_ACCESS_KEY",
-            default_env_secret_key: "OCI_SECRET_KEY",
-            console_url: "https://cloud.oracle.com/identity/domains/my-profile/api-keys",
-        },
+        metadata: &sdkwork_open_storage::providers::ORACLE_CLOUD_STORAGE,
     },
     BuiltinCloudProvider {
         provider_kind: "ibm_cos",
         provider_name: "Built-in IBM Cloud Object Storage",
-        endpoint_url: "https://s3.us-east.cloud-object-storage.appdomain.cloud",
-        region: "us-east",
         bucket: "sdkwork-drive-ibm-cos",
         vendor_code: "ibm",
         account_code: "builtin-ibm-storage",
         account_display_name: "Built-in IBM Cloud Object Storage account",
         access_key_id: "PLACEHOLDER0000000000000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "Access Key ID",
-            secret_key_label: "Secret Access Key",
-            default_env_access_key: "IBM_COS_ACCESS_KEY_ID",
-            default_env_secret_key: "IBM_COS_SECRET_ACCESS_KEY",
-            console_url: "https://cloud.ibm.com/iam/apikeys",
-        },
+        metadata: &sdkwork_open_storage::providers::IBM_COS,
     },
     BuiltinCloudProvider {
         provider_kind: "alibaba_cloud_international",
         provider_name: "Built-in Alibaba Cloud OSS (International)",
-        endpoint_url: "https://oss-ap-southeast-1.aliyuncs.com",
-        region: "ap-southeast-1",
         bucket: "sdkwork-drive-aliyun-intl",
         vendor_code: "aliyun",
         account_code: "builtin-aliyun-intl-storage",
         account_display_name: "Built-in Alibaba Cloud international storage account",
         access_key_id: "LTAI5tPLACEHOLDER0000",
         secret_access_key: "PLACEHOLDER0000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "AccessKey ID",
-            secret_key_label: "AccessKey Secret",
-            default_env_access_key: "ALIBABA_CLOUD_ACCESS_KEY_ID",
-            default_env_secret_key: "ALIBABA_CLOUD_ACCESS_KEY_SECRET",
-            console_url: "https://account.alibabacloud.com/",
-        },
+        metadata: &sdkwork_open_storage::providers::ALIBABA_CLOUD_INTERNATIONAL,
     },
     BuiltinCloudProvider {
         provider_kind: "tencent_cloud_international",
         provider_name: "Built-in Tencent Cloud COS (International)",
-        endpoint_url: "https://cos.ap-singapore.myqcloud.com",
-        region: "ap-singapore",
         bucket: "sdkwork-drive-cos-intl",
         vendor_code: "tencent",
         account_code: "builtin-tencent-intl-storage",
         account_display_name: "Built-in Tencent Cloud international storage account",
         access_key_id: "AKIDPLACEHOLDER00000000",
         secret_access_key: "PLACEHOLDER0000000000000000000000",
-        credential_fields: VendorCredentialFields {
-            access_key_label: "SecretId",
-            secret_key_label: "SecretKey",
-            default_env_access_key: "COS_SECRET_ID",
-            default_env_secret_key: "COS_SECRET_KEY",
-            console_url: "https://console.intl.cloud.tencent.com/cam/capi",
-        },
+        metadata: &sdkwork_open_storage::providers::TENCENT_CLOUD_INTERNATIONAL,
     },
 ];
 
@@ -723,11 +491,11 @@ fn default_provider_id_for(tenant_id: &str) -> String {
 /// or the bootstrap produced the row.
 fn vendor_credential_fields_for(builtin: &BuiltinCloudProvider) -> VendorCredentialFieldResponse {
     VendorCredentialFieldResponse {
-        access_key_label: builtin.credential_fields.access_key_label.to_owned(),
-        secret_key_label: builtin.credential_fields.secret_key_label.to_owned(),
-        default_env_access_key: builtin.credential_fields.default_env_access_key.to_owned(),
-        default_env_secret_key: builtin.credential_fields.default_env_secret_key.to_owned(),
-        console_url: builtin.credential_fields.console_url.to_owned(),
+        access_key_label: builtin.metadata.access_key_label.to_owned(),
+        secret_key_label: builtin.metadata.secret_key_label.to_owned(),
+        default_env_access_key: builtin.metadata.default_env_access_key.to_owned(),
+        default_env_secret_key: builtin.metadata.default_env_secret_key.to_owned(),
+        console_url: builtin.metadata.console_url.to_owned(),
     }
 }
 
@@ -904,7 +672,7 @@ async fn ensure_vendor_account(
             environment: "production".to_owned(),
             external_account_id: None,
             capability_codes: vec![CAPABILITY_OBJECT_STORAGE.to_owned()],
-            region_code: Some(builtin.region.to_owned()),
+            region_code: Some(builtin.metadata.default_region.to_owned()),
             actor_id: operator_id.to_owned(),
         },
         &caller,
@@ -1649,8 +1417,8 @@ pub(crate) async fn initialize_storage_provider_account_defaults(
             &provider_id,
             builtin.provider_kind,
             builtin.provider_name,
-            builtin.endpoint_url,
-            Some(builtin.region),
+            builtin.metadata.endpoint_url,
+            Some(builtin.metadata.default_region),
             builtin.bucket,
             Some(&account_id),
         )
@@ -1962,8 +1730,8 @@ pub async fn bootstrap_storage_provider_defaults(
         // the catalog too; they are edited on the provider row in the console,
         // never overridden from the deployment environment.
         let bucket = builtin.bucket;
-        let region = builtin.region;
-        let endpoint = builtin.endpoint_url;
+        let region = builtin.metadata.default_region;
+        let endpoint = builtin.metadata.endpoint_url;
 
         let (account_id, account_created, credential_seeded) =
             ensure_vendor_account(&state, tenant_id, operator_id, builtin)
@@ -2602,7 +2370,7 @@ mod tests {
     fn bootstrap_provider_rows_satisfy_the_storage_ddl_contracts() {
         for builtin in &BUILTIN_CLOUD_PROVIDERS {
             assert!(
-                builtin.endpoint_url.starts_with("https://"),
+                builtin.metadata.endpoint_url.starts_with("https://"),
                 "{} must bootstrap a TLS endpoint",
                 builtin.provider_kind
             );
@@ -2612,7 +2380,7 @@ mod tests {
                 builtin.provider_kind,
                 builtin.bucket
             );
-            assert!(!builtin.region.is_empty());
+            assert!(!builtin.metadata.default_region.is_empty());
             assert_eq!(builtin.provider_name.trim(), builtin.provider_name);
         }
 
@@ -2645,7 +2413,7 @@ mod tests {
     #[test]
     fn every_builtin_cloud_provider_names_its_credential_fields() {
         for builtin in &BUILTIN_CLOUD_PROVIDERS {
-            let fields = &builtin.credential_fields;
+            let fields = builtin.metadata;
             assert!(
                 !fields.access_key_label.trim().is_empty(),
                 "{} ships no access-key label",
@@ -2737,8 +2505,8 @@ mod tests {
                 format!("'{provider_id}'"),
                 format!("'{}'", builtin.provider_kind),
                 format!("'{}'", builtin.provider_name),
-                format!("'{}'", builtin.endpoint_url),
-                format!("'{}'", builtin.region),
+                format!("'{}'", builtin.metadata.endpoint_url),
+                format!("'{}'", builtin.metadata.default_region),
                 format!("'{}'", builtin.bucket),
             ] {
                 assert!(

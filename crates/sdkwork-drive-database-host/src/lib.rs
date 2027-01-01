@@ -66,7 +66,7 @@ pub fn resolve_app_root() -> PathBuf {
 /// `database/seeds/common/002_storage_provider_catalog.sql` land during an
 /// explicit lifecycle command instead of only at gateway boot.
 pub fn database_module() -> Result<DefaultDatabaseModule, String> {
-    DefaultDatabaseModule::from_app_root(&resolve_app_root())
+    DefaultDatabaseModule::from_app_root(resolve_app_root())
         .map_err(|error| format!("load drive database module failed: {error}"))
 }
 

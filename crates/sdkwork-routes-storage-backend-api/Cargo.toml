@@ -12,6 +12,7 @@ default = []
 opendal-s3-plugin = ["dep:sdkwork-drive-storage-opendal"]
 
 [dependencies]
+sdkwork-open-storage = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-storage" }
 async-trait.workspace = true
 axum.workspace = true
 http.workspace = true

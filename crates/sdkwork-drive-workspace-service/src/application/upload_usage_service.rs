@@ -73,7 +73,9 @@ where
 fn require_identifier(value: String, field: &str) -> Result<String, DriveServiceError> {
     let trimmed = value.trim().to_string();
     if trimmed.is_empty() {
-        return Err(DriveServiceError::Validation(format!("{field} is required")));
+        return Err(DriveServiceError::Validation(format!(
+            "{field} is required"
+        )));
     }
     Ok(trimmed)
 }
@@ -98,10 +100,12 @@ mod tests {
             tenant_id: &str,
             user_id: &str,
         ) -> Result<DriveUploadUsageSummary, DriveServiceError> {
-            self.calls
-                .lock()
-                .expect("calls lock")
-                .push((tenant_id.to_string(), user_id.to_string(), 0, 0));
+            self.calls.lock().expect("calls lock").push((
+                tenant_id.to_string(),
+                user_id.to_string(),
+                0,
+                0,
+            ));
             Ok(self.summary.clone())
         }
 
@@ -112,10 +116,12 @@ mod tests {
             limit: i64,
             offset: i64,
         ) -> Result<Vec<DriveUploadRecord>, DriveServiceError> {
-            self.calls
-                .lock()
-                .expect("calls lock")
-                .push((tenant_id.to_string(), user_id.to_string(), limit, offset));
+            self.calls.lock().expect("calls lock").push((
+                tenant_id.to_string(),
+                user_id.to_string(),
+                limit,
+                offset,
+            ));
             Ok(self.records.clone())
         }
     }

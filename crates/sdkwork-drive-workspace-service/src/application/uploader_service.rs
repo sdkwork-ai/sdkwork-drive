@@ -222,28 +222,37 @@ where
                 let parent_node_id =
                     normalize_optional_identifier(parent_node_id, "parent_node_id")?;
                 let share_token = normalize_optional_share_token(share_token)?;
-                let (resolved_space_id, resolved_parent_id) = self.resolve_upload_target(TargetSpaceUploadAccess {
-                    tenant_id: &tenant_id,
-                    space_id: &space_id,
-                    parent_node_id: parent_node_id.as_deref(),
-                    actor_type: &actor_type,
-                    actor_id: &actor_id,
-                    app_id: &app_id,
-                    app_resource_type: &app_resource_type,
-                    app_resource_id: &app_resource_id,
-                    owner_subject_type: &owner_subject_type,
-                    owner_subject_id: &owner_subject_id,
-                    share_token: share_token.as_deref(),
-                    now_epoch_ms: command.now_epoch_ms,
-                })
-                .await?;
+                let (resolved_space_id, resolved_parent_id) = self
+                    .resolve_upload_target(TargetSpaceUploadAccess {
+                        tenant_id: &tenant_id,
+                        space_id: &space_id,
+                        parent_node_id: parent_node_id.as_deref(),
+                        actor_type: &actor_type,
+                        actor_id: &actor_id,
+                        app_id: &app_id,
+                        app_resource_type: &app_resource_type,
+                        app_resource_id: &app_resource_id,
+                        owner_subject_type: &owner_subject_type,
+                        owner_subject_id: &owner_subject_id,
+                        share_token: share_token.as_deref(),
+                        now_epoch_ms: command.now_epoch_ms,
+                    })
+                    .await?;
                 (resolved_space_id, resolved_parent_id)
             }
         };
-        if let Some(existing) = self.store.find_upload_item_by_task(&tenant_id, &task_id).await? {
+        if let Some(existing) = self
+            .store
+            .find_upload_item_by_task(&tenant_id, &task_id)
+            .await?
+        {
             if existing.space_id != space_id
-                || self.store.find_active_node(&tenant_id, &existing.node_id).await?
-                    .map(|node| node.parent_node_id) != Some(parent_node_id.clone())
+                || self
+                    .store
+                    .find_active_node(&tenant_id, &existing.node_id)
+                    .await?
+                    .map(|node| node.parent_node_id)
+                    != Some(parent_node_id.clone())
                 || existing.actor_type != actor_type
                 || existing.actor_id != actor_id
                 || existing.app_id != app_id
@@ -664,16 +673,14 @@ where
         }
 
         // Never adopt a permissive share for a different application or resource.
-        if let (Some(token), Some(anchor)) = (access.share_token, parent_node_id.filter(|id| !id.is_empty())) {
+        if let (Some(token), Some(anchor)) = (
+            access.share_token,
+            parent_node_id.filter(|id| !id.is_empty()),
+        ) {
             let token_hash = drive_share_token_hash(token);
             if self
                 .store
-                .has_writer_share_token(
-                    access.tenant_id,
-                    anchor,
-                    &token_hash,
-                    access.now_epoch_ms,
-                )
+                .has_writer_share_token(access.tenant_id, anchor, &token_hash, access.now_epoch_ms)
                 .await?
             {
                 return Ok(space.id);
@@ -702,7 +709,9 @@ where
         // is resolved by its service attribution.
         let (_, auto_space_type) = resolve_auto_upload_space_profile(None);
         if access.parent_node_id == Some("") {
-            return Err(DriveServiceError::Validation("parent_node_id must not be blank".to_string()));
+            return Err(DriveServiceError::Validation(
+                "parent_node_id must not be blank".to_string(),
+            ));
         }
         let personal_upload_space = self
             .store
@@ -714,15 +723,19 @@ where
             )
             .await?;
         if personal_upload_space.as_deref() != Some(access.space_id) {
-            let space_id = self.ensure_upload_access(
-                &access,
-                access.space_id,
-                Some(access.parent_node_id.unwrap_or("")),
-            )
-            .await?;
+            let space_id = self
+                .ensure_upload_access(
+                    &access,
+                    access.space_id,
+                    Some(access.parent_node_id.unwrap_or("")),
+                )
+                .await?;
             return Ok((space_id, access.parent_node_id.map(str::to_string)));
         }
-        Ok((access.space_id.to_string(), access.parent_node_id.map(str::to_string)))
+        Ok((
+            access.space_id.to_string(),
+            access.parent_node_id.map(str::to_string),
+        ))
     }
 }
 
@@ -1031,8 +1044,7 @@ fn require_non_empty(value: String, field_name: &str) -> Result<String, DriveSer
 /// for this field; retain bounded nonempty identifiers so a resumed task compares the same value.
 pub fn normalize_file_fingerprint(value: String) -> Result<String, DriveServiceError> {
     let value = require_non_empty(value, "file_fingerprint")?;
-    if value.len() > 255 || value.chars().any(char::is_control)
-    {
+    if value.len() > 255 || value.chars().any(char::is_control) {
         return Err(DriveServiceError::Validation(
             "file_fingerprint must be a nonempty opaque value up to 255 characters without control characters".to_string(),
         ));

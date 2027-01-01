@@ -8,6 +8,7 @@ edition.workspace = true
 [lints]
 workspace = true
 [dependencies]
+sdkwork-open-storage = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-storage" }
 async-trait.workspace = true
 aws-config.workspace = true
 aws-credential-types.workspace = true

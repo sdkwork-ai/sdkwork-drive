@@ -223,6 +223,7 @@ pub async fn insert_ready_file_node(
 
 /// Insert a non-file (folder/shortcut/virtual_reference) node with no head metadata,
 /// satisfying `ck_dr_drive_node_head_metadata_shape`.
+#[allow(clippy::too_many_arguments)]
 pub async fn insert_plain_folder_node(
     pool: &PgPool,
     id: &str,

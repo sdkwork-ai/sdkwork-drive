@@ -3413,8 +3413,8 @@ async fn scan_upload_session_end_to_end_records_user_usage() {
         "prepare must accept the signed-in uploader with the writer share token; body: {}",
         String::from_utf8_lossy(&prepare_body_bytes),
     );
-    let prepare_payload: serde_json::Value = serde_json::from_slice(&prepare_body_bytes)
-        .expect("prepare body should be json");
+    let prepare_payload: serde_json::Value =
+        serde_json::from_slice(&prepare_body_bytes).expect("prepare body should be json");
     let session_id = common::envelope_data(&prepare_payload)["uploadSession"]["id"]
         .as_str()
         .expect("prepare should return the upload session id")
@@ -3598,9 +3598,15 @@ async fn scan_upload_session_end_to_end_records_user_usage() {
             Request::builder()
                 .header(
                     "authorization",
-                    format!("Bearer {}", common::auth_token(tenant, "user-scan-pc", app_id)),
+                    format!(
+                        "Bearer {}",
+                        common::auth_token(tenant, "user-scan-pc", app_id)
+                    ),
                 )
-                .header("access-token", common::access_token(tenant, "user-scan-pc", app_id))
+                .header(
+                    "access-token",
+                    common::access_token(tenant, "user-scan-pc", app_id),
+                )
                 .method(Method::DELETE)
                 .uri(format!("/app/v3/api/drive/nodes/{node_id}"))
                 .body(Body::empty())

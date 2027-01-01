@@ -81,11 +81,21 @@ impl ScanUploadConfig {
             .map(|value| value.trim().trim_end_matches('/').to_string())
             .filter(|value| !value.is_empty());
         Self::from_values(
-            std::env::var("SDKWORK_DRIVE_SCAN_UPLOAD_ENTRY_MODE").ok().as_deref(),
-            std::env::var("SDKWORK_DRIVE_SCAN_UPLOAD_LANDING_URL_TEMPLATE").ok().as_deref(),
-            std::env::var("SDKWORK_DRIVE_SCAN_UPLOAD_MINI_PROGRAM_URL_TEMPLATE").ok().as_deref(),
-            std::env::var("SDKWORK_DRIVE_SCAN_UPLOAD_TTL_SECONDS").ok().as_deref(),
-            std::env::var("SDKWORK_DRIVE_SCAN_UPLOAD_MAX_IMAGE_BYTES").ok().as_deref(),
+            std::env::var("SDKWORK_DRIVE_SCAN_UPLOAD_ENTRY_MODE")
+                .ok()
+                .as_deref(),
+            std::env::var("SDKWORK_DRIVE_SCAN_UPLOAD_LANDING_URL_TEMPLATE")
+                .ok()
+                .as_deref(),
+            std::env::var("SDKWORK_DRIVE_SCAN_UPLOAD_MINI_PROGRAM_URL_TEMPLATE")
+                .ok()
+                .as_deref(),
+            std::env::var("SDKWORK_DRIVE_SCAN_UPLOAD_TTL_SECONDS")
+                .ok()
+                .as_deref(),
+            std::env::var("SDKWORK_DRIVE_SCAN_UPLOAD_MAX_IMAGE_BYTES")
+                .ok()
+                .as_deref(),
             public_base.as_deref(),
         )
     }
@@ -135,7 +145,10 @@ fn non_empty(value: Option<&str>) -> Option<String> {
 }
 
 fn positive_i64(value: Option<&str>) -> Option<i64> {
-    non_empty(value)?.parse::<i64>().ok().filter(|value| *value > 0)
+    non_empty(value)?
+        .parse::<i64>()
+        .ok()
+        .filter(|value| *value > 0)
 }
 
 #[cfg(test)]
@@ -173,7 +186,10 @@ mod tests {
             Some("https://drive.example.com"),
         );
         assert_eq!(config.entry_mode, ScanUploadEntryMode::MiniProgram);
-        assert_eq!(config.landing_url_template.as_deref(), Some("https://mp.example.com/open?t={token}"));
+        assert_eq!(
+            config.landing_url_template.as_deref(),
+            Some("https://mp.example.com/open?t={token}")
+        );
         assert_eq!(
             config.mini_program_landing_url_template.as_deref(),
             Some("https://mp.example.com/fallback"),
@@ -195,6 +211,9 @@ mod tests {
         assert_eq!(config.ttl_seconds, DEFAULT_SCAN_UPLOAD_TTL_SECONDS);
         assert_eq!(config.max_image_bytes, DEFAULT_SCAN_UPLOAD_MAX_IMAGE_BYTES);
         assert_eq!(ScanUploadEntryMode::parse(" H5 "), ScanUploadEntryMode::H5);
-        assert_eq!(ScanUploadEntryMode::parse("mini-program"), ScanUploadEntryMode::MiniProgram);
+        assert_eq!(
+            ScanUploadEntryMode::parse("mini-program"),
+            ScanUploadEntryMode::MiniProgram
+        );
     }
 }

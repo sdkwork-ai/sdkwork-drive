@@ -300,7 +300,7 @@ async fn find_storage_provider_binding(
         return Ok(None);
     };
     let provider_id: String = row.get("provider_id");
-    let provider = get_provider(state, &tenant_id, &provider_id).await?;
+    let provider = get_provider(state, tenant_id, &provider_id).await?;
     Ok(Some(map_storage_provider_binding_row_with_provider(
         row, provider,
     )))
@@ -312,7 +312,7 @@ pub(crate) async fn map_storage_provider_binding_row(
     row: &sqlx::postgres::PgRow,
 ) -> Result<StorageProviderBindingResponse, (StatusCode, Json<ProblemDetail>)> {
     let provider_id: String = row.get("provider_id");
-    let provider = get_provider(state, &tenant_id, &provider_id).await?;
+    let provider = get_provider(state, tenant_id, &provider_id).await?;
     Ok(map_storage_provider_binding_row_with_provider(
         row, provider,
     ))

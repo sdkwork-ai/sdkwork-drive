@@ -499,7 +499,6 @@ async fn prepare_anonymous_upload_uses_app_owned_upload_space() {
     );
 }
 
-
 #[tokio::test]
 async fn prepare_im_upload_uses_im_space_type_for_auto_upload_space() {
     let Some((pool, _database_guard)) = sdkwork_drive_test_support::postgres_test_database().await
@@ -1974,7 +1973,13 @@ async fn prepare_upload_routes_through_the_logical_bucket_before_legacy_bindings
 fn default_sdk_fingerprint_is_an_opaque_uploader_identifier() {
     // Same value emitted by DriveUploaderClient::defaultFileFingerprint in the App SDK.
     let sdk = "name:品牌资产.svg:size:247:type:image.svg";
-    assert_eq!(sdkwork_drive_workspace_service::application::uploader_service::normalize_file_fingerprint(sdk.to_owned()).expect("SDK payload must be accepted"), sdk);
+    assert_eq!(
+        sdkwork_drive_workspace_service::application::uploader_service::normalize_file_fingerprint(
+            sdk.to_owned()
+        )
+        .expect("SDK payload must be accepted"),
+        sdk
+    );
     for invalid in ["", "   ", "sha256:abc\nextra"] {
         assert!(sdkwork_drive_workspace_service::application::uploader_service::normalize_file_fingerprint(invalid.to_owned()).is_err());
     }

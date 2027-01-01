@@ -1,6 +1,6 @@
 use crate::app_context::DriveRequestContext;
 use crate::dto::{PageQuery, UploadRecordResponse, UploadUsageSummaryResponse};
-use crate::error::{problem, map_service_error, ProblemDetail, SdkWorkResultCode};
+use crate::error::{map_service_error, problem, ProblemDetail, SdkWorkResultCode};
 use crate::response::{success_list_page_simple, success_resource, DriveListHttpResponse};
 use crate::state::AppState;
 use crate::validators::{next_page_token, parse_page_request};
@@ -61,9 +61,7 @@ pub(crate) async fn list_user_uploads(
     Ok(success_list_page_simple(items, page, next_page_token))
 }
 
-fn require_user_id(
-    ctx: &DriveRequestContext,
-) -> Result<String, (StatusCode, Json<ProblemDetail>)> {
+fn require_user_id(ctx: &DriveRequestContext) -> Result<String, (StatusCode, Json<ProblemDetail>)> {
     let user_id = ctx.user_id.trim().to_string();
     if user_id.is_empty() {
         return Err(problem(

@@ -168,7 +168,6 @@ pub trait DriveUploaderStore: Send + Sync {
         subject_id: &str,
     ) -> Result<bool, DriveServiceError>;
 
-
     /// Check only active writer/owner grants made to this subject, not ownership
     /// by a shared app or organization, or ownership by a different user.
     async fn has_space_writer_permission(

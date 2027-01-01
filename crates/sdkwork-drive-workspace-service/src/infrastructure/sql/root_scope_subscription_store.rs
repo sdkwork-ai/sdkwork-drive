@@ -111,10 +111,14 @@ impl DriveRootScopeSubscriptionStore for SqlRootScopeSubscriptionStore {
              ORDER BY created_at ASC, id ASC
              LIMIT 1",
         )))
-        .bind(tenant_id).bind(space_id)
+        .bind(tenant_id)
+        .bind(space_id)
         .bind(KNOWLEDGEBASE_RAW_CONSUMER_KIND)
-        .fetch_optional(&self.pool).await
-        .map_err(|error| DriveServiceError::Internal(format!("find root scope for drive space failed: {error}")))?;
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|error| {
+            DriveServiceError::Internal(format!("find root scope for drive space failed: {error}"))
+        })?;
         row.as_ref().map(map_subscription).transpose()
     }
 }
@@ -293,8 +297,8 @@ fn map_subscription(row: &PgRow) -> Result<DriveRootScopeSubscription, DriveServ
         consumer_resource_id: row.get("consumer_resource_id"),
         root_node_id: row.get("root_node_id"),
         scope_status: row.get("scope_status"),
-            version: row.get("version"),
-            created_by: row.get("created_by"),
+        version: row.get("version"),
+        created_by: row.get("created_by"),
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
     })

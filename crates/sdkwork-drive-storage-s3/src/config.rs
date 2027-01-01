@@ -3,6 +3,14 @@ use sdkwork_drive_storage_contract::{
     DriveObjectStoreError, DriveObjectStoreErrorKind, DriveStorageCredentialSnapshot,
     DriveStorageProviderKind,
 };
+use sdkwork_open_storage::providers::{
+    StorageProviderDescriptor, ALIBABA_CLOUD_INTERNATIONAL, ALIYUN_OSS, BACKBLAZE_B2,
+    BAIDU_BOS, CHINA_MOBILE_ECLOUD, CHINA_TELECOM_EOS, CHINA_UNICOM_WO, CLOUDFLARE_R2,
+    DIGITALOCEAN_SPACES, GOOGLE_CLOUD_STORAGE, HUAWEI_OBS, IBM_COS, KINGSOFT_KS3,
+    LINODE_OBJECT_STORAGE, MINIO, ORACLE_CLOUD_STORAGE, QINIU_KODO, S3_COMPATIBLE,
+    SCALEWAY_OBJECT_STORAGE, TENCENT_CLOUD_INTERNATIONAL, TENCENT_COS, VULTR_OBJECT_STORAGE,
+    VOLCENGINE_TOS, WASABI,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum S3ProviderProfile {
@@ -35,6 +43,40 @@ pub enum S3ProviderProfile {
 
 impl S3ProviderProfile {
     const CUSTOM_PREFIX: &'static str = "custom:";
+
+    /// Open-libs metadata for this vendor profile.
+    ///
+    /// Generic S3-compatible endpoints have no named vendor descriptor and use
+    /// the profile defaults below.
+    fn metadata(self) -> Option<&'static StorageProviderDescriptor> {
+        match self {
+            Self::AwsS3 => Some(&S3_COMPATIBLE),
+            Self::Minio => Some(&MINIO),
+            Self::CloudflareR2 => Some(&CLOUDFLARE_R2),
+            Self::AliyunOss => Some(&ALIYUN_OSS),
+            Self::AliyunOssInternational => Some(&ALIBABA_CLOUD_INTERNATIONAL),
+            Self::TencentCos => Some(&TENCENT_COS),
+            Self::TencentCosInternational => Some(&TENCENT_CLOUD_INTERNATIONAL),
+            Self::HuaweiObs => Some(&HUAWEI_OBS),
+            Self::VolcengineTos => Some(&VOLCENGINE_TOS),
+            Self::BaiduBos => Some(&BAIDU_BOS),
+            Self::KingsoftKs3 => Some(&KINGSOFT_KS3),
+            Self::QiniuKodo => Some(&QINIU_KODO),
+            Self::ChinaMobileEcloud => Some(&CHINA_MOBILE_ECLOUD),
+            Self::ChinaTelecomEos => Some(&CHINA_TELECOM_EOS),
+            Self::ChinaUnicomWo => Some(&CHINA_UNICOM_WO),
+            Self::GoogleCloudStorage => Some(&GOOGLE_CLOUD_STORAGE),
+            Self::BackblazeB2 => Some(&BACKBLAZE_B2),
+            Self::Wasabi => Some(&WASABI),
+            Self::DigitalOceanSpaces => Some(&DIGITALOCEAN_SPACES),
+            Self::LinodeObjectStorage => Some(&LINODE_OBJECT_STORAGE),
+            Self::VultrObjectStorage => Some(&VULTR_OBJECT_STORAGE),
+            Self::ScalewayObjectStorage => Some(&SCALEWAY_OBJECT_STORAGE),
+            Self::OracleCloudStorage => Some(&ORACLE_CLOUD_STORAGE),
+            Self::IbmCos => Some(&IBM_COS),
+            Self::GenericCompatible => None,
+        }
+    }
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -73,10 +115,8 @@ impl S3ProviderProfile {
     /// own default or ignore the field because the endpoint carries the real
     /// region.
     pub fn default_region(self) -> &'static str {
-        match self {
-            Self::CloudflareR2 => "auto",
-            _ => "us-east-1",
-        }
+        self.metadata()
+            .map_or("us-east-1", |metadata| metadata.s3_default_region)
     }
 
     /// Whether the vendor serves bucket-in-path (`true`) or bucket-in-host
@@ -85,19 +125,8 @@ impl S3ProviderProfile {
     /// Self-hosted and generic endpoints default to path style; the named cloud
     /// vendors all publish virtual-hosted-style endpoints.
     pub fn default_force_path_style(self) -> bool {
-        match self {
-            Self::Minio
-            | Self::CloudflareR2
-            | Self::GenericCompatible
-            | Self::ChinaMobileEcloud
-            | Self::ChinaTelecomEos
-            | Self::ChinaUnicomWo
-            | Self::LinodeObjectStorage
-            | Self::VultrObjectStorage
-            | Self::IbmCos
-            | Self::OracleCloudStorage => true,
-            _ => false,
-        }
+        self.metadata()
+            .is_none_or(|metadata| metadata.force_path_style)
     }
 
     /// Whether the vendor's bucket-name rules allow a dot.
@@ -107,20 +136,8 @@ impl S3ProviderProfile {
     /// dotted name passes the generic S3 check but is rejected by those
     /// vendors, so reject it at save time.
     pub fn bucket_name_allows_dots(self) -> bool {
-        !matches!(
-            self,
-            Self::AliyunOss
-                | Self::AliyunOssInternational
-                | Self::TencentCos
-                | Self::TencentCosInternational
-                | Self::VolcengineTos
-                | Self::BaiduBos
-                | Self::KingsoftKs3
-                | Self::QiniuKodo
-                | Self::ChinaMobileEcloud
-                | Self::ChinaTelecomEos
-                | Self::ChinaUnicomWo
-        )
+        self.metadata()
+            .is_none_or(|metadata| metadata.bucket_name_allows_dots)
     }
 
     /// Maximum size of the `PutBucketCors` XML document this vendor accepts.
@@ -130,11 +147,8 @@ impl S3ProviderProfile {
     /// "entity too large" error with no rule index, so the adapter refuses the
     /// payload with a size message the operator can act on.
     pub fn bucket_cors_max_payload_bytes(self) -> Option<usize> {
-        match self {
-            Self::TencentCos | Self::TencentCosInternational | Self::HuaweiObs => Some(64 * 1024),
-            Self::VolcengineTos | Self::BaiduBos => Some(20 * 1024),
-            _ => None,
-        }
+        self.metadata()
+            .and_then(|metadata| metadata.bucket_cors_max_payload_bytes)
     }
 
     /// Account-level ("service") host the vendor answers its bucket inventory
@@ -152,12 +166,8 @@ impl S3ProviderProfile {
     /// Vendors whose regional endpoint already answers the inventory (AWS S3,
     /// MinIO, Aliyun OSS, ...) return `None` and keep listing unchanged.
     pub fn service_endpoint(self) -> Option<&'static str> {
-        match self {
-            Self::TencentCos | Self::TencentCosInternational => {
-                Some("https://service.cos.myqcloud.com")
-            }
-            _ => None,
-        }
+        self.metadata()
+            .and_then(|metadata| metadata.service_endpoint)
     }
 
     /// Whether `endpoint` is this vendor's own endpoint.
@@ -600,9 +610,7 @@ impl S3StoreConfig {
         // disabled the whole bucket-own-endpoint derivation for those vendors.
         let host_lower = host.to_ascii_lowercase();
         let configured_lower = configured_region.to_ascii_lowercase();
-        let Some(index) = host_lower.find(&configured_lower) else {
-            return None;
-        };
+        let index = host_lower.find(&configured_lower)?;
         // Hostnames are case-insensitive and every vendor publishes a lowercase
         // host, so the swapped-in token is lowercased even when the region code
         // is stored uppercase (`SHANGHAI` → `ks3-cn-shanghai...`).

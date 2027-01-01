@@ -6,7 +6,7 @@ pub fn create_test_s3_provider(provider_id: &str) -> serde_json::Value {
         "id": provider_id,
         "provider_kind": "s3_compatible",
         "name": "Test S3 Provider",
-        "endpoint_url": "https://s3.amazonaws.com",
+        "endpoint_url": sdkwork_open_storage::providers::S3_COMPATIBLE.endpoint_url,
         "region": "us-east-1",
         "bucket": "test-bucket",
         "path_style": false,

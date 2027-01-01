@@ -41,7 +41,9 @@ impl DriveUploadUsageStore for SqlUploadUsageStore {
         .fetch_one(&self.pool)
         .await
         .map_err(|error| {
-            DriveServiceError::Internal(format!("summarize dr_drive_upload_item usage failed: {error}"))
+            DriveServiceError::Internal(format!(
+                "summarize dr_drive_upload_item usage failed: {error}"
+            ))
         })?;
 
         Ok(DriveUploadUsageSummary {
@@ -83,7 +85,9 @@ impl DriveUploadUsageStore for SqlUploadUsageStore {
         .fetch_all(&self.pool)
         .await
         .map_err(|error| {
-            DriveServiceError::Internal(format!("list dr_drive_upload_item history failed: {error}"))
+            DriveServiceError::Internal(format!(
+                "list dr_drive_upload_item history failed: {error}"
+            ))
         })?;
 
         Ok(rows

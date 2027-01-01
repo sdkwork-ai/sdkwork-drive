@@ -608,23 +608,46 @@ impl DrivePermissionStore for SqlDrivePermissionStore {
             DriveServiceError::Internal(format!("lock knowledge drive space failed: {error}"))
         })?.ok_or_else(|| DriveServiceError::NotFound("knowledge Drive space not found".to_string()))?;
         if space.0 != "app" && space.0 != "group" {
-            return Err(DriveServiceError::PermissionDenied("application-owned knowledge space required".to_string()));
+            return Err(DriveServiceError::PermissionDenied(
+                "application-owned knowledge space required".to_string(),
+            ));
         }
         let rows = sqlx::query(
             "SELECT id, parent_node_id, node_type, lifecycle_status FROM dr_drive_node
              WHERE tenant_id=$1 AND space_id=$2 ORDER BY id FOR UPDATE",
-        ).bind(tenant_id).bind(space_id).fetch_all(&mut *tx).await.map_err(|error| {
+        )
+        .bind(tenant_id)
+        .bind(space_id)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(|error| {
             DriveServiceError::Internal(format!("lock knowledge nodes failed: {error}"))
         })?;
-        if rows.iter().any(|row| row.get::<String, _>("lifecycle_status") == "deleted"
-            || rows.iter().any(|row| row.get::<String, _>("node_type") != "folder"
-                && row.get::<Option<String>, _>("parent_node_id").is_none())) {
-            return Err(DriveServiceError::Conflict("knowledge tree contains deleted or unexpected nodes".to_string()));
+        if rows.iter().any(|row| {
+            row.get::<String, _>("lifecycle_status") == "deleted"
+                || rows.iter().any(|row| {
+                    row.get::<String, _>("node_type") != "folder"
+                        && row.get::<Option<String>, _>("parent_node_id").is_none()
+                })
+        }) {
+            return Err(DriveServiceError::Conflict(
+                "knowledge tree contains deleted or unexpected nodes".to_string(),
+            ));
         }
-        let mut parents: HashMap<String, Option<String>> = rows.iter().map(|row| (row.get("id"), row.get("parent_node_id"))).collect();
-        let mut roots: Vec<String> = parents.iter().filter(|(_, parent)| parent.is_none()).map(|(id, _)| id.clone()).collect();
+        let mut parents: HashMap<String, Option<String>> = rows
+            .iter()
+            .map(|row| (row.get("id"), row.get("parent_node_id")))
+            .collect();
+        let mut roots: Vec<String> = parents
+            .iter()
+            .filter(|(_, parent)| parent.is_none())
+            .map(|(id, _)| id.clone())
+            .collect();
         roots.sort();
-        let anchor = roots.first().cloned().ok_or_else(|| DriveServiceError::NotFound("knowledge tree has no root".to_string()))?;
+        let anchor = roots
+            .first()
+            .cloned()
+            .ok_or_else(|| DriveServiceError::NotFound("knowledge tree has no root".to_string()))?;
         let mut grants = sqlx::query(
             "SELECT permission.node_id, permission.role FROM dr_drive_node_permission permission
              INNER JOIN dr_drive_node node ON node.tenant_id=permission.tenant_id AND node.id=permission.node_id
@@ -635,9 +658,12 @@ impl DrivePermissionStore for SqlDrivePermissionStore {
         })?;
         if grants.is_empty() && !rows.is_empty() {
             if roots.len() > 1 {
-                return Err(DriveServiceError::Conflict("knowledge tree has multiple roots".to_string()));
+                return Err(DriveServiceError::Conflict(
+                    "knowledge tree has multiple roots".to_string(),
+                ));
             }
-            let id = crate::infrastructure::sql::next_drive_runtime_id("Drive permission")?.to_string();
+            let id =
+                crate::infrastructure::sql::next_drive_runtime_id("Drive permission")?.to_string();
             sqlx::query(
                 "INSERT INTO dr_drive_node_permission (id, tenant_id, node_id, subject_type, subject_id, role,
                    inherited, lifecycle_status, version, created_by, updated_by)
@@ -653,21 +679,38 @@ impl DrivePermissionStore for SqlDrivePermissionStore {
             let mut found = false;
             let mut steps = 0;
             for _ in 0..256 {
-                let Some(current) = cursor else { break; };
+                let Some(current) = cursor else {
+                    break;
+                };
                 steps += 1;
-                if grants.iter().any(|row| row.get::<String, _>("node_id") == current) {
-                    found = true; break;
+                if grants
+                    .iter()
+                    .any(|row| row.get::<String, _>("node_id") == current)
+                {
+                    found = true;
+                    break;
                 }
                 cursor = parents.get(&current).cloned().flatten();
             }
             let exceeded = steps == 256;
             if exceeded {
-                tx.rollback().await.map_err(|error| DriveServiceError::Internal(error.to_string()))?;
-                return Err(DriveServiceError::Conflict("knowledge node ancestry is too deep".to_string()));
+                tx.rollback()
+                    .await
+                    .map_err(|error| DriveServiceError::Internal(error.to_string()))?;
+                return Err(DriveServiceError::Conflict(
+                    "knowledge node ancestry is too deep".to_string(),
+                ));
             }
-            if !rows.is_empty() && !found { tx.rollback().await.map_err(|error| DriveServiceError::Internal(error.to_string()))?; return Ok(false); }
+            if !rows.is_empty() && !found {
+                tx.rollback()
+                    .await
+                    .map_err(|error| DriveServiceError::Internal(error.to_string()))?;
+                return Ok(false);
+            }
         }
-        tx.commit().await.map_err(|error| DriveServiceError::Internal(format!("commit drive anchor graft failed: {error}")))?;
+        tx.commit().await.map_err(|error| {
+            DriveServiceError::Internal(format!("commit drive anchor graft failed: {error}"))
+        })?;
         Ok(true)
     }
 
