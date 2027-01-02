@@ -4,14 +4,11 @@ name = "sdkwork-drive-storage-opendal"
 version.workspace = true
 edition.workspace = true
 
-
 [lints]
 workspace = true
 [dependencies]
-async-trait.workspace = true
-http.workspace = true
-opendal.workspace = true
-sdkwork-drive-storage-contract.workspace = true
+sdkwork-open-storage-opendal = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-storage-opendal" }
 
 [dev-dependencies]
+sdkwork-drive-storage-contract.workspace = true
 tokio.workspace = true

@@ -2,18 +2,5 @@
   "schemaVersion": 1,
   "standard": "OPEN_LIBS_SPEC.md",
   "repository": "sdkwork-drive",
-  "exceptions": [
-    {
-      "path": "Cargo.toml",
-      "capability": "storage.s3.rust-adapters",
-      "providers": [
-        "aws",
-        "opendal"
-      ],
-      "reason": "Drive's optional S3/OpenDAL plugins need bucket CORS, inventory-region lookup, presigning, multipart, checksum, and multi-vendor compatibility behaviors that open-libs does not yet expose as a rich storage capability.",
-      "owner": "sdkwork-drive maintainers",
-      "expires": "2027-06-30",
-      "replacement": "Replace the plugin internals with open-libs storage/S3 capabilities once bucket lifecycle, CORS, presign, and multipart contracts are available."
-    }
-  ]
+  "exceptions": []
 }

@@ -3888,11 +3888,7 @@ dependencies = [
 name = "sdkwork-drive-storage-contract"
 version = "0.1.0"
 dependencies = [
- "anyhow",
- "async-trait",
- "sdkwork-drive-config",
- "serde",
- "tokio",
+ "sdkwork-open-storage-contract",
 ]
 
 [[package]]
@@ -3912,10 +3908,8 @@ dependencies = [
 name = "sdkwork-drive-storage-opendal"
 version = "0.1.0"
 dependencies = [
- "async-trait",
- "http",
- "opendal",
  "sdkwork-drive-storage-contract",
+ "sdkwork-open-storage-opendal",
  "tokio",
 ]
 
@@ -3923,19 +3917,8 @@ dependencies = [
 name = "sdkwork-drive-storage-s3"
 version = "0.1.0"
 dependencies = [
- "async-trait",
- "aws-config",
- "aws-credential-types",
- "aws-sdk-s3",
- "aws-smithy-http-client",
- "aws-smithy-runtime-api",
- "aws-smithy-types",
- "aws-smithy-xml",
- "aws-types",
- "futures-util",
- "md-5 0.11.0",
  "sdkwork-drive-storage-contract",
- "sdkwork-open-storage",
+ "sdkwork-open-storage-s3",
  "tokio",
 ]
 
@@ -4168,11 +4151,14 @@ dependencies = [
  "sdkwork-open-azure",
  "sdkwork-open-cloud",
  "sdkwork-open-core",
+ "sdkwork-open-github",
  "sdkwork-open-google",
+ "sdkwork-open-huawei",
  "sdkwork-open-livekit",
  "sdkwork-open-mailgun",
  "sdkwork-open-messaging",
  "sdkwork-open-meta",
+ "sdkwork-open-model",
  "sdkwork-open-payment",
  "sdkwork-open-paypal",
  "sdkwork-open-postmark",
@@ -4320,6 +4306,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-open-github"
+version = "0.4.0"
+dependencies = [
+ "percent-encoding",
+ "sdkwork-open-core",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "sdkwork-open-google"
 version = "0.4.0"
 dependencies = [
@@ -4332,6 +4329,15 @@ dependencies = [
  "sha2 0.10.9",
  "tokio",
  "url",
+]
+
+[[package]]
+name = "sdkwork-open-huawei"
+version = "0.4.0"
+dependencies = [
+ "percent-encoding",
+ "sdkwork-open-core",
+ "serde_json",
 ]
 
 [[package]]
@@ -4381,6 +4387,10 @@ dependencies = [
  "sha2 0.10.9",
  "url",
 ]
+
+[[package]]
+name = "sdkwork-open-model"
+version = "0.4.0"
 
 [[package]]
 name = "sdkwork-open-payment"
@@ -4463,6 +4473,45 @@ dependencies = [
  "serde",
  "serde_json",
  "url",
+]
+
+[[package]]
+name = "sdkwork-open-storage-contract"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "serde",
+ "tokio",
+]
+
+[[package]]
+name = "sdkwork-open-storage-opendal"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "http",
+ "opendal",
+ "sdkwork-open-storage-contract",
+]
+
+[[package]]
+name = "sdkwork-open-storage-s3"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "aws-config",
+ "aws-credential-types",
+ "aws-sdk-s3",
+ "aws-smithy-http-client",
+ "aws-smithy-runtime-api",
+ "aws-smithy-types",
+ "aws-smithy-xml",
+ "aws-types",
+ "futures-util",
+ "md-5 0.11.0",
+ "sdkwork-open-storage",
+ "sdkwork-open-storage-contract",
+ "tokio",
 ]
 
 [[package]]

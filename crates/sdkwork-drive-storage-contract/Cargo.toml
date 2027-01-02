@@ -4,12 +4,7 @@ name = "sdkwork-drive-storage-contract"
 version.workspace = true
 edition.workspace = true
 
-
 [lints]
 workspace = true
 [dependencies]
-anyhow.workspace = true
-async-trait.workspace = true
-sdkwork-drive-config.workspace = true
-serde.workspace = true
-tokio.workspace = true
+sdkwork-open-storage-contract = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-storage-contract" }

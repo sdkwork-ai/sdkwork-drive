@@ -1,7 +1,6 @@
-mod config;
-mod inventory_region;
-mod s3_store;
+//! Drive S3 object-store adapter.
+//!
+//! The implementation lives in open-libs; this crate keeps the existing Drive
+//! module path as a compatibility re-export.
 
-pub use config::{S3ProviderProfile, S3StoreConfig};
-pub use inventory_region::{bucket_locations, InventoryHttpClient, InventoryRegionCapture};
-pub use s3_store::S3DriveObjectStore;
+pub use sdkwork_open_storage_s3::*;
